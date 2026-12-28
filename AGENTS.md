@@ -7,7 +7,8 @@ Przewodnik dla kolejnych iteracji i agentów pracujących nad repozytorium `bloo
 - **Kompilator:** `blood 0.0.26 (#9278c48e, store vintage #33f2e756)` z oficjalnego repozytorium **`anomalyco/blood`** (nie `jkindrix/blood`).
 - **Instalacja:** `curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.26` (`export PATH="$HOME/.blood/bin:$PATH"`).
 - **Host/linker WASM:** `clang` 16+, `lld` / `wasm-ld` (target: `wasm32-unknown-unknown --emit cdylib --opt z`).
-- **Workspace:** `workspace.blood` przypina `toolchain: "0.0.26"` dla członków `engine` i `games/horror-cards`.
+- **Workspace:** `workspace.blood` przypina `toolchain: "0.0.26"` dla członków `engine`, `ui` (`engine_ui` — biblioteka UI), `games/horror-cards`, `games/sektor-hs`, `games/sector-runner`.
+- **Skill UI:** `skills/game-ui-designer/SKILL.md` opisuje standardy diegetycznego UI, assetów 9-slice i architektury `BloodUI`.
 
 ## Zasady architektury
 

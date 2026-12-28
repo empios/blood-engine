@@ -1,0 +1,77 @@
+namespace engine_ui.prop_tests
+
+test "prop: hbox, vbox, and grid children stay inside bounds with zero pairwise overlap" (_seed: u64, mut t: std.Tape) {
+    let bx = t.pick(80).to_f32()
+    let by = t.pick(60).to_f32()
+    let bw = 180.0 + t.pick(800).to_f32()
+    let bh = 120.0 + t.pick(500).to_f32()
+    let gap = t.pick(12).to_f32()
+    let bounds = engine.physics.Rect2.new(bx, by, bw, bh)
+
+    let count = t.pick(5) + 2
+    let weights: Vec<f32> = Vec.with_capacity<f32>(count)
+    for _ in 0..count {
+        weights.push((t.pick(5) + 1).to_f32())
+    }
+    let out: Vec<engine.physics.Rect2> = Vec.with_capacity<engine.physics.Rect2>(16)
+
+    engine_ui.layout.hbox_layout(bounds, weights.view_of(), gap, mut out)
+    assert out.len() == count
+    for i in 0..out.len() {
+        assert engine_ui.layout.rect_is_finite(out[i])
+        assert engine_ui.layout.rect_inside(out[i], bounds)
+        for j in (i + 1)..out.len() {
+            assert !engine_ui.layout.rects_overlap_strict(out[i], out[j])
+        }
+    }
+
+    engine_ui.layout.vbox_layout(bounds, weights.view_of(), gap, mut out)
+    assert out.len() == count
+    for i in 0..out.len() {
+        assert engine_ui.layout.rect_inside(out[i], bounds)
+        for j in (i + 1)..out.len() {
+            assert !engine_ui.layout.rects_overlap_strict(out[i], out[j])
+        }
+    }
+
+    let cols = (t.pick(4) + 1).to_u32()
+    let rows = (t.pick(3) + 1).to_u32()
+    engine_ui.layout.grid_layout(bounds, cols, rows, gap, mut out)
+    assert out.len() == (cols * rows).to_u64()
+    for i in 0..out.len() {
+        assert engine_ui.layout.rect_inside(out[i], bounds)
+        for j in (i + 1)..out.len() {
+            assert !engine_ui.layout.rects_overlap_strict(out[i], out[j])
+        }
+    }
+}
+
+test "prop: UiTree draw commands stay finite across random bars, leds, and clicks" (_seed: u64, mut t: std.Tape) {
+    let vp = engine.physics.Rect2.new(0.0, 0.0, 1280.0, 720.0)
+    let tree = engine_ui.widgets.UiTree.new(vp.w, vp.h, 24)
+    let n = t.pick(8) + 1
+    let cells: Vec<engine.physics.Rect2> = Vec.with_capacity<engine.physics.Rect2>(16)
+    engine_ui.layout.grid_layout(engine_ui.layout.inset(vp, engine_ui.layout.Margins.all(16.0)), 4, 2, 10.0, mut cells)
+    for i in 0..n {
+        let r = cells[i]
+        let kind = t.pick(3)
+        if kind == 0 {
+            let _ = tree.add_button(r, (i + 1).to_u32(), i.to_u32(), 0, (t.pick(4)).to_u8(), t.pick(2) == 1)
+        } else if kind == 1 {
+            let ratio = t.pick(101).to_f32() * 0.01
+            let _ = tree.add_bar(r, ratio, i.to_u32(), 1, (t.pick(4)).to_u8())
+        } else {
+            let total = (t.pick(8) + 1).to_u32()
+            let lit = t.pick(total.to_u64() + 1).to_u32()
+            let _ = tree.add_led_strip(r, lit, total, (t.pick(4)).to_u8())
+        }
+    }
+    assert tree.is_finite()
+    let cmds: Vec<engine_ui.widgets.UiDrawCmd> = Vec.with_capacity<engine_ui.widgets.UiDrawCmd>(64)
+    let theme = engine_ui.theme.theme_by_id(.ClinicalAmber)
+    engine_ui.widgets.build_draw_list(tree, theme, mut cmds)
+    for c in cmds {
+        assert engine_ui.layout.rect_is_finite(c.rect)
+        assert std.f32.is_finite(c.value)
+    }
+}

@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="pl" data-ui-theme="bsl4" data-ui-density="comfortable">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>BloodUI — Biblioteka UI i assetów · blood-engine</title>
+  <link rel="icon" type="image/webp" href="./assets/ui/ui_crest_blood.webp">
+  <link rel="stylesheet" href="./ui/blood-ui.css">
+  <style>
+    .kit-main {
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 22px 20px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .kit-hero {
+      display: grid;
+      grid-template-columns: 112px 1fr auto;
+      gap: 20px;
+      align-items: center;
+    }
+    .kit-hero h2 {
+      margin: 4px 0 6px;
+      font-family: var(--bui-font-display);
+      font-size: 2rem;
+      letter-spacing: 0.08em;
+      line-height: 1.05;
+    }
+    .kit-hero p {
+      margin: 0;
+      color: var(--bui-text-muted);
+      max-width: 68ch;
+      font-size: 0.9rem;
+    }
+    .kit-hero-crest {
+      width: 104px;
+      height: 104px;
+      object-fit: contain;
+    }
+    .kit-hero-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .kit-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .kit-section-head h3 {
+      margin: 0;
+      font-family: var(--bui-font-display);
+      font-size: 1.32rem;
+      letter-spacing: 0.08em;
+    }
+    .kit-asset-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .kit-asset-card {
+      background: var(--bui-bg-void);
+      border: 1px solid var(--bui-edge-hi);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .kit-asset-preview {
+      height: 112px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: repeating-conic-gradient(#0d120f 0% 25%, #121814 0% 50%) 50% / 16px 16px;
+      border: 1px solid var(--bui-edge);
+      padding: 8px;
+    }
+    .kit-asset-preview img {
+      max-height: 96px;
+      max-width: 100%;
+      object-fit: contain;
+    }
+    .kit-asset-meta {
+      font-family: var(--bui-font-mono);
+      font-size: 0.69rem;
+      color: var(--bui-text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .kit-asset-meta strong { color: var(--bui-text); }
+    .kit-two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .kit-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .kit-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .kit-cards-canvas {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .kit-dossier-row {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .kit-canvas-wrap {
+      background: var(--bui-bg-void);
+      border: 1px solid var(--bui-edge-hi);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .kit-canvas-wrap canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .kit-icon-grid {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .kit-icon-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 4px;
+      background: var(--bui-bg-void);
+      border: 1px solid var(--bui-edge);
+      font-family: var(--bui-font-mono);
+      font-size: 0.64rem;
+      color: var(--bui-text-muted);
+    }
+    @media (max-width: 1080px) {
+      .kit-hero { grid-template-columns: 84px 1fr; }
+      .kit-hero-actions { grid-column: 1 / -1; flex-direction: row; }
+      .kit-asset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kit-two-col, .kit-cards-canvas { grid-template-columns: 1fr; }
+      .kit-icon-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body class="bui-body">
+  <header class="bui-topbar" aria-label="Nawigacja BloodUI">
+    <div class="bui-brand">
+      <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
+      <h1>BLOOD-UI v1.0</h1>
+      <span class="bui-badge accent">engine_ui + web/ui</span>
+    </div>
+    <nav class="bui-controls" aria-label="Przełączniki motywu i nawigacji">
+      <label class="bui-sr-only" for="sel-theme">Motyw UI</label>
+      <select id="sel-theme" class="bui-select" aria-label="Motyw UI">
+        <option value="bsl4">BSL-4</option>
+        <option value="amber">Amber</option>
+        <option value="sepia">Sepia</option>
+        <option value="crt">CRT</option>
+      </select>
+      <label class="bui-sr-only" for="sel-density">Gęstość</label>
+      <select id="sel-density" class="bui-select" aria-label="Gęstość">
+        <option value="compact">Compact</option>
+        <option value="comfortable" selected>Normal</option>
+        <option value="spacious">Spacious</option>
+      </select>
+      <a class="bui-btn" href="./hub.html">⇄ Hub</a>
+      <a class="bui-btn" href="./runner.html">⇄ Bunkier</a>
+      <a class="bui-btn" href="./index.html">⇄ BSL-4</a>
+    </nav>
+  </header>
+  <div class="bui-hazard-strip" aria-hidden="true"></div>
+
+  <main class="kit-main">
+    <section class="bui-panel-framed kit-hero" aria-label="Wprowadzenie BloodUI">
+      <img class="kit-hero-crest" src="./assets/ui/ui_crest_blood.webp" alt="Emblemat BloodUI">
+      <div>
+        <span class="bui-badge ap">DIEGETYCZNY SYSTEM UI · ZERO CLONE · ZERO BUNDLER</span>
+        <h2>Dedykowana biblioteka UI dla <span style="white-space:nowrap">blood-engine</span></h2>
+        <p>
+          Dwupoziomowa architektura: czysty pakiet Blood <code>ui/</code> (<code>engine_ui</code>, <code>caps: []</code> — kotwice,
+          <code>hbox</code>/<code>vbox</code>/<code>grid</code>, hit-testing, fokus i bufor <code>BUI1</code>) oraz lekki runtime
+          <code>web/ui/</code> z 8 proceduralnymi teksturami WebP 9-slice, 4 motywami i 20 wektorowymi ikonami.
+        </p>
+      </div>
+      <div class="kit-hero-actions">
+        <button id="btn-toast" type="button" class="bui-btn bui-btn-primary">Testuj Toast</button>
+        <button id="btn-open-dialog" type="button" class="bui-btn bui-btn-warn">Otwórz &lt;dialog&gt;</button>
+      </div>
+    </section>
+
+    <section class="bui-panel" aria-labelledby="sec-assets">
+      <div class="kit-section-head">
+        <h3 id="sec-assets">1. Proceduralne tekstury i ramki 9-slice (<code>web/assets/ui/</code>)</h3>
+        <span id="asset-total" class="bui-badge accent">ładowanie manifestu…</span>
+      </div>
+      <div id="asset-grid" class="kit-asset-grid"></div>
+    </section>
+
+    <section class="kit-two-col" aria-label="Komponenty interaktywne">
+      <div class="bui-panel kit-col">
+        <div class="kit-section-head">
+          <h3>2. Przyciski, odznaki i skróty</h3>
+          <span class="bui-badge">hover / focus / disabled</span>
+        </div>
+        <div class="kit-row">
+          <button type="button" class="bui-btn bui-btn-plated">Ramka 9-slice</button>
+          <button type="button" class="bui-btn bui-btn-primary">Zatwierdź</button>
+          <button type="button" class="bui-btn bui-btn-warn">Ostrzeżenie</button>
+          <button type="button" class="bui-btn bui-btn-danger">Alarm</button>
+          <button id="btn-toggle" type="button" class="bui-btn" aria-pressed="false">Tryb: Wył.</button>
+          <button type="button" class="bui-btn" disabled>Zablokowany</button>
+        </div>
+        <div class="kit-row">
+          <span class="bui-badge accent">ONLINE</span>
+          <span class="bui-badge ap">4 AP + 1 REZ</span>
+          <span class="bui-badge warn">HAŁAS 7/10</span>
+          <span class="bui-badge danger">WYŁOM</span>
+          <span class="bui-badge bio">BIO × OGIEŃ</span>
+        </div>
+        <div class="kit-row">
+          <span class="bui-mono bui-muted"><kbd class="bui-kbd">W</kbd> <kbd class="bui-kbd">A</kbd> <kbd class="bui-kbd">S</kbd> <kbd class="bui-kbd">D</kbd> ruch</span>
+          <span class="bui-mono bui-muted"><kbd class="bui-kbd">F5</kbd> zapis</span>
+          <span class="bui-mono bui-muted"><kbd class="bui-kbd">F9</kbd> wczytaj</span>
+          <span class="bui-mono bui-muted"><kbd class="bui-kbd">Esc</kbd> zamknij</span>
+        </div>
+        <div class="bui-tabs" role="tablist" aria-label="Widok techniczny">
+          <button class="bui-tab" type="button" role="tab" aria-selected="true" data-tab="layout">Layout (Blood)</button>
+          <button class="bui-tab" type="button" role="tab" aria-selected="false" data-tab="theme">Tokeny CSS</button>
+          <button class="bui-tab" type="button" role="tab" aria-selected="false" data-tab="abi">ABI BUI1</button>
+        </div>
+        <p id="tab-info" class="bui-mono bui-muted" style="margin:0;font-size:0.74rem;">
+          engine_ui.layout: AnchorPreset, hbox_layout, vbox_layout, grid_layout — testy std.Tape potwierdzają brak nakładania się.
+        </p>
+      </div>
+
+      <div class="bui-panel kit-col">
+        <div class="kit-section-head">
+          <h3>3. Segmentowane paski, LED i sloty</h3>
+          <span class="bui-badge">tabular-nums</span>
+        </div>
+        <div class="bui-bar">
+          <div class="bui-bar-head"><span>HP OPERATYWY</span><strong style="color:var(--bui-accent)">82 / 100</strong></div>
+          <div class="bui-bar-track"><div class="bui-bar-fill" style="width:82%;--bar-color:var(--bui-accent)"></div></div>
+        </div>
+        <div class="bui-bar">
+          <div class="bui-bar-head"><span>ODPORNOŚĆ / PANCERZ</span><strong style="color:var(--bui-ap)">60 / 100</strong></div>
+          <div class="bui-bar-track"><div class="bui-bar-fill" style="width:60%;--bar-color:var(--bui-ap)"></div></div>
+        </div>
+        <div class="bui-bar">
+          <div class="bui-bar-head"><span>SKAŻENIE SEKTORA</span><strong style="color:var(--bui-danger-hi)">35 / 100</strong></div>
+          <div class="bui-bar-track"><div class="bui-bar-fill" style="width:35%;--bar-color:var(--bui-danger)"></div></div>
+        </div>
+        <div class="kit-row" style="justify-content:space-between">
+          <div>
+            <div class="bui-mono bui-muted" style="font-size:0.68rem;margin-bottom:4px">ZASILANIE AP</div>
+            <div class="bui-led-strip" aria-label="4 z 6 diod aktywnych">
+              <span class="bui-led on" style="--led-color:var(--bui-ap)"></span>
+              <span class="bui-led on" style="--led-color:var(--bui-ap)"></span>
+              <span class="bui-led on" style="--led-color:var(--bui-ap)"></span>
+              <span class="bui-led on" style="--led-color:var(--bui-ap)"></span>
+              <span class="bui-led"></span>
+              <span class="bui-led"></span>
+            </div>
+          </div>
+          <div>
+            <div class="bui-mono bui-muted" style="font-size:0.68rem;margin-bottom:4px">ALARM / HAŁAS</div>
+            <div class="bui-led-strip" aria-label="5 z 7 diod alarmowych">
+              <span class="bui-led on" style="--led-color:var(--bui-warn)"></span>
+              <span class="bui-led on" style="--led-color:var(--bui-warn)"></span>
+              <span class="bui-led on" style="--led-color:var(--bui-warn)"></span>
+              <span class="bui-led on" style="--led-color:var(--bui-danger)"></span>
+              <span class="bui-led on" style="--led-color:var(--bui-danger)"></span>
+              <span class="bui-led"></span>
+              <span class="bui-led"></span>
+            </div>
+          </div>
+        </div>
+        <div id="slot-row" class="kit-row"></div>
+      </div>
+    </section>
+
+    <section class="kit-cards-canvas" aria-label="Karty Dossier i podgląd Canvas 2D">
+      <div class="kit-dossier-row">
+        <article class="bui-dossier">
+          <div class="bui-dossier-art">
+            <img src="./assets/card_shotgun.webp" alt="Strzelba taktyczna">
+            <span class="bui-dossier-cost">2 AP</span>
+          </div>
+          <div class="bui-dossier-body">
+            <h4>STRZELBA M4</h4>
+            <p>Odrzut o 1 pole. Kolizja ze ścianą śluzy zadaje +2 DMG.</p>
+            <div class="bui-dossier-meta"><span>BROŃ</span><span>HAŁAS +2</span></div>
+          </div>
+        </article>
+        <article class="bui-dossier">
+          <div class="bui-dossier-art">
+            <img src="./assets/card_molotov.webp" alt="Koktajl Mołotowa">
+            <span class="bui-dossier-cost">2 AP</span>
+          </div>
+          <div class="bui-dossier-body">
+            <h4>ZAPŁON AEROZOLU</h4>
+            <p>Podpala kolumnę. W kontakcie z BIO tworzy wybuch 2×.</p>
+            <div class="bui-dossier-meta"><span>OGIEŃ</span><span>ŁAŃCUCH</span></div>
+          </div>
+        </article>
+      </div>
+
+      <div class="kit-canvas-wrap">
+        <div class="kit-section-head" style="margin-bottom:2px">
+          <h3>4. Żywy renderer <code>BloodCanvasUI</code> (9-slice + Minimap)</h3>
+          <span class="bui-badge ap">Canvas 2D · 60 FPS</span>
+        </div>
+        <canvas id="canvas-preview" width="660" height="312" aria-label="Interaktywny podgląd widgetów BloodCanvasUI"></canvas>
+        <span class="bui-mono bui-muted" style="font-size:0.7rem">
+          Te same tekstury 9-slice, segmentowane paski i ikony rysują HUD wewnątrz gier WASM (np. Bunkier 2D).
+        </span>
+      </div>
+    </section>
+
+    <section class="bui-panel" aria-labelledby="sec-icons">
+      <div class="kit-section-head">
+        <h3 id="sec-icons">5. Wektorowy zestaw 20 ikon (<code>BloodIcons</code>)</h3>
+        <span class="bui-badge">SVG + Canvas 2D</span>
+      </div>
+      <div id="icon-grid" class="kit-icon-grid"></div>
+    </section>
+  </main>
+
+  <dialog id="demo-dialog" class="bui-dialog" closedby="any" aria-labelledby="demo-dialog-title">
+    <div class="bui-dialog-head">
+      <h2 id="demo-dialog-title">PROTOKÓŁ POTWIERDZENIA</h2>
+      <span class="bui-badge warn">NATIVE &lt;DIALOG&gt;</span>
+    </div>
+    <p style="margin:0;color:var(--bui-text-muted);font-size:0.9rem">
+      Natywny element <code>&lt;dialog&gt;</code> w ramce 9-slice <code>ui_panel_frame.webp</code>:
+      izoluje tło (<code>inert</code>), blokuje przewijanie pod spodem (<code>overscroll-behavior: contain</code>),
+      zamyka się klawiszem <kbd class="bui-kbd">Esc</kbd> lub kliknięciem poza ramką.
+    </p>
+    <div class="bui-hazard-strip" aria-hidden="true"></div>
+    <form method="dialog" class="bui-dialog-actions">
+      <button type="submit" value="cancel" class="bui-btn" autofocus>Anuluj</button>
+      <button type="submit" value="ok" class="bui-btn bui-btn-primary">Zatwierdź</button>
+    </form>
+  </dialog>
+
+  <div id="toast-stack" class="bui-toast-stack" aria-live="polite"></div>
+
+  <script type="module">
+    import { BloodCanvasUI, ICON_NAMES, iconSvg, loadUiAssets, createDialogController, createToastBus } from "./ui/blood-ui.js";
+
+    const root = document.documentElement;
+    const toastBus = createToastBus(document.getElementById("toast-stack"));
+    const dialogCtrl = createDialogController(document.getElementById("demo-dialog"));
+    const uiAssets = await loadUiAssets("./assets/ui");
+    const cui = new BloodCanvasUI(uiAssets, "bsl4");
+
+    // 1. Populate texture manifest grid
+    const assetGrid = document.getElementById("asset-grid");
+    const totalEl = document.getElementById("asset-total");
+    if (uiAssets.manifest) {
+      totalEl.textContent = `${Object.keys(uiAssets.manifest.assets).length} WebP · ${(uiAssets.manifest.totalBytes / 1024).toFixed(1)} KiB`;
+      for (const [key, info] of Object.entries(uiAssets.manifest.assets)) {
+        const card = document.createElement("div");
+        card.className = "kit-asset-card";
+        const extra = info.slice ? `slice ${info.slice}px` : info.sliceX ? `slice ${info.sliceX}×${info.sliceY}` : info.tileable ? "tileable" : key === "cardDossier" ? "dossier 3:4" : "medallion";
+        card.innerHTML = `
+          <div class="kit-asset-preview"><img src="${info.file}" alt="${key}"></div>
+          <div class="kit-asset-meta"><strong>${key}</strong><span>${(info.bytes / 1024).toFixed(1)} KiB</span></div>
+          <div class="kit-asset-meta"><span>${info.w}×${info.h}</span><span>${extra}</span></div>
+        `;
+        assetGrid.appendChild(card);
+      }
+    }
+
+    // 2. Equipment slots
+    const slotRow = document.getElementById("slot-row");
+    const demoSlots = [
+      { icon: "ammo", key: "1", qty: "8/8" },
+      { icon: "medkit", key: "2", qty: "2" },
+      { icon: "bio", key: "3", qty: "1/3" },
+      { icon: "key", key: "4", qty: "1" },
+      { icon: "shield", key: "5", qty: "6" },
+    ];
+    for (const s of demoSlots) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "bui-slot";
+      btn.setAttribute("aria-label", `Slot ${s.key}: ${s.icon}`);
+      btn.innerHTML = `<span class="bui-slot-key">${s.key}</span>${iconSvg(s.icon, 26, "var(--bui-text)")}<span class="bui-slot-qty">${s.qty}</span>`;
+      btn.addEventListener("click", () => toastBus.push(`Aktywowano slot [${s.key}] · ${s.icon.toUpperCase()}`, { icon: s.icon }));
+      slotRow.appendChild(btn);
+    }
+
+    // 3. Vector icon grid (all 20)
+    const iconGrid = document.getElementById("icon-grid");
+    for (const name of ICON_NAMES) {
+      const cell = document.createElement("div");
+      cell.className = "kit-icon-cell";
+      cell.innerHTML = `${iconSvg(name, 22, "var(--bui-accent)")}<span>${name}</span>`;
+      iconGrid.appendChild(cell);
+    }
+
+    // 4. Tabs
+    const tabTexts = {
+      layout: "engine_ui.layout: AnchorPreset, hbox_layout, vbox_layout, grid_layout — testy std.Tape potwierdzają brak nakładania się.",
+      theme: "blood-ui.css: @layer reset/tokens/themes/surfaces/components/overlays/utilities + 4 motywy i 3 tryby gęstości.",
+      abi: "engine_ui.widgets.encode_ui_snapshot: magic 0x42554931 (\"BUI1\"), ABI v1, płaskie komendy u32 bez JSON-a.",
+    };
+    const tabInfo = document.getElementById("tab-info");
+    for (const tab of document.querySelectorAll(".bui-tab")) {
+      tab.addEventListener("click", () => {
+        for (const t of document.querySelectorAll(".bui-tab")) t.setAttribute("aria-selected", String(t === tab));
+        tabInfo.textContent = tabTexts[tab.dataset.tab] || "";
+      });
+    }
+
+    // 5. Controls
+    document.getElementById("sel-theme").addEventListener("change", (e) => {
+      root.dataset.uiTheme = e.target.value;
+      cui.setTheme(e.target.value);
+      toastBus.push(`Motyw przełączony: ${e.target.value.toUpperCase()}`, { icon: "eye" });
+    });
+    document.getElementById("sel-density").addEventListener("change", (e) => {
+      root.dataset.uiDensity = e.target.value;
+    });
+    document.getElementById("btn-toggle").addEventListener("click", (e) => {
+      const next = e.currentTarget.getAttribute("aria-pressed") !== "true";
+      e.currentTarget.setAttribute("aria-pressed", String(next));
+      e.currentTarget.textContent = next ? "Tryb: Wł." : "Tryb: Wył.";
+    });
+    let toastSeq = 0;
+    document.getElementById("btn-toast").addEventListener("click", () => {
+      const tones = [
+        ["Zapisano checkpoint 364 B (FNV-1a OK)", "accent", "save"],
+        ["Uwaga: wysoki hałas w sektorze 3!", "warn", "noise"],
+        ["Wykryto wyłom biologiczny!", "danger", "skull"],
+      ];
+      const [msg, tone, icon] = tones[toastSeq++ % tones.length];
+      toastBus.push(msg, { tone, icon });
+    });
+    document.getElementById("btn-open-dialog").addEventListener("click", () => dialogCtrl.open());
+
+    // 6. Live Canvas 2D BloodCanvasUI demo
+    const cv = document.getElementById("canvas-preview");
+    const ctx = cv.getContext("2d");
+    const demoMap = [
+      1,1,1,1,1,1,1,1,1,1,1,1,
+      1,0,0,0,1,0,0,0,0,0,0,1,
+      1,0,0,0,0,0,2,0,1,0,3,1,
+      1,0,0,0,1,0,0,0,0,0,0,1,
+      1,1,0,1,1,1,0,1,1,0,0,1,
+      1,0,0,0,0,0,0,0,0,0,0,1,
+      1,1,1,1,1,1,1,1,1,1,1,1,
+    ];
+    function drawPreview(t) {
+      const th = cui.theme;
+      ctx.fillStyle = th.bgVoid;
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      const pulse = 0.55 + Math.sin(t * 0.0022) * 0.25;
+
+      cui.panel(ctx, 14, 14, 412, 168);
+      cui.badge(ctx, 34, 32, "SEKTOR BSL-4 · HUD CANVAS", th.accent);
+      cui.badge(ctx, 250, 32, "FALA 2", th.warn);
+      cui.bar(ctx, 34, 66, 372, 32, 0.78, th.accent, { label: "HP OPERATYWY", valueText: "78/100", icon: "hp" });
+      cui.bar(ctx, 34, 108, 224, 30, pulse, th.ap, { label: "REAKTOR", valueText: `${Math.round(pulse * 100)}%`, icon: "power", segments: 8 });
+      cui.ledStrip(ctx, 274, 124, 132, 14, 4, 6, th.danger);
+
+      cui.minimap(ctx, 442, 14, 204, 168, demoMap, 12, 7, 2.5 + Math.sin(t * 0.001) * 0.8, 2.5, 10, 2, false);
+
+      cui.panel(ctx, 14, 196, 632, 102);
+      cui.slot(ctx, 34, 214, 66, "ammo", "8/8", "1", true);
+      cui.slot(ctx, 110, 214, 66, "medkit", "2", "2", false);
+      cui.slot(ctx, 186, 214, 66, "bio", "1/3", "3", false);
+      cui.slot(ctx, 262, 214, 66, "shield", "6", "4", false);
+      cui.bar(ctx, 352, 218, 272, 28, 0.42, th.warn, { label: "HAŁAS", valueText: "4 / 10", segments: 10 });
+      cui.badge(ctx, 352, 258, "9-SLICE FRAME OK", th.bio);
+      cui.badge(ctx, 492, 258, "ZERO DOM", th.accent);
+
+      requestAnimationFrame(drawPreview);
+    }
+    requestAnimationFrame(drawPreview);
+  </script>
+</body>
+</html>

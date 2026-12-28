@@ -1,0 +1,127 @@
+namespace engine_ui.theme
+
+/// Built-in diegetic design themes matching web/ui/blood-ui.css.
+@derive(Copy, std.Eq, std.Show)
+pub enum ThemeId {
+    Bsl4Bunker
+    ClinicalAmber
+    ArchiveSepia
+    BiohazardCrt
+}
+
+/// Packed RGBA color (0xRRGGBBAA) usable by Canvas 2D, GPU, or TUI backends without allocation.
+@derive(Copy, std.Eq, std.Show)
+pub struct Color {
+    rgba: u32
+}
+
+pub fn Color.hex(rgba: u32) -> Color {
+    Color { rgba }
+}
+
+/// 3-tier diegetic UI theme tokens shared across Blood and web renderers.
+@derive(Copy, std.Eq, std.Show)
+pub struct UiTheme {
+    id: ThemeId
+    bg_void: Color
+    bg_panel: Color
+    bg_elevated: Color
+    border_edge: Color
+    border_accent: Color
+    text_primary: Color
+    text_muted: Color
+    accent_primary: Color
+    accent_warn: Color
+    accent_danger: Color
+    accent_bio: Color
+    pad_px: f32
+    gap_px: f32
+    bevel_px: f32
+    slice_px: f32
+}
+
+pub fn theme_by_id(id: ThemeId) -> UiTheme {
+    match id {
+        .Bsl4Bunker => UiTheme {
+            id
+            bg_void: Color.hex(0x070A08FF)
+            bg_panel: Color.hex(0x131916FF)
+            bg_elevated: Color.hex(0x1D2520FF)
+            border_edge: Color.hex(0x344038FF)
+            border_accent: Color.hex(0x5EC29FFF)
+            text_primary: Color.hex(0xD8D5C8FF)
+            text_muted: Color.hex(0x929A8DFF)
+            accent_primary: Color.hex(0x5EC29FFF)
+            accent_warn: Color.hex(0xD99C26FF)
+            accent_danger: Color.hex(0xD13E34FF)
+            accent_bio: Color.hex(0x92B83BFF)
+            pad_px: 12.0
+            gap_px: 8.0
+            bevel_px: 8.0
+            slice_px: 34.0
+        }
+        .ClinicalAmber => UiTheme {
+            id
+            bg_void: Color.hex(0x0C0A07FF)
+            bg_panel: Color.hex(0x1B1610FF)
+            bg_elevated: Color.hex(0x282016FF)
+            border_edge: Color.hex(0x4E3F2AFF)
+            border_accent: Color.hex(0xE8A838FF)
+            text_primary: Color.hex(0xF0DFB8FF)
+            text_muted: Color.hex(0xB39E76FF)
+            accent_primary: Color.hex(0xE8A838FF)
+            accent_warn: Color.hex(0xF2CA52FF)
+            accent_danger: Color.hex(0xD94B38FF)
+            accent_bio: Color.hex(0x88B852FF)
+            pad_px: 12.0
+            gap_px: 8.0
+            bevel_px: 6.0
+            slice_px: 34.0
+        }
+        .ArchiveSepia => UiTheme {
+            id
+            bg_void: Color.hex(0x120E0BFF)
+            bg_panel: Color.hex(0x211913FF)
+            bg_elevated: Color.hex(0x2E231BFF)
+            border_edge: Color.hex(0x5C4834FF)
+            border_accent: Color.hex(0xC9A25EFF)
+            text_primary: Color.hex(0xE9DEC8FF)
+            text_muted: Color.hex(0xAC9A7EFF)
+            accent_primary: Color.hex(0xC9A25EFF)
+            accent_warn: Color.hex(0xD9822BFF)
+            accent_danger: Color.hex(0xA8322EFF)
+            accent_bio: Color.hex(0x7E9C48FF)
+            pad_px: 14.0
+            gap_px: 10.0
+            bevel_px: 8.0
+            slice_px: 34.0
+        }
+        .BiohazardCrt => UiTheme {
+            id
+            bg_void: Color.hex(0x040A06FF)
+            bg_panel: Color.hex(0x0B160FFF)
+            bg_elevated: Color.hex(0x122318FF)
+            border_edge: Color.hex(0x234D34FF)
+            border_accent: Color.hex(0x5CE08AFF)
+            text_primary: Color.hex(0xCCF2D6FF)
+            text_muted: Color.hex(0x6BA37CFF)
+            accent_primary: Color.hex(0x5CE08AFF)
+            accent_warn: Color.hex(0xD9D045FF)
+            accent_danger: Color.hex(0xE85348FF)
+            accent_bio: Color.hex(0xA5E83AFF)
+            pad_px: 10.0
+            gap_px: 6.0
+            bevel_px: 4.0
+            slice_px: 34.0
+        }
+    }
+}
+
+pub fn theme_to_u32(id: ThemeId) -> u32 {
+    match id {
+        .Bsl4Bunker => 0
+        .ClinicalAmber => 1
+        .ArchiveSepia => 2
+        .BiohazardCrt => 3
+    }
+}

@@ -1,0 +1,62 @@
+{
+  "version": "1.0.0",
+  "generator": "scripts/generate-ui-assets.py",
+  "assets": {
+    "panelFrame": {
+      "file": "./assets/ui/ui_panel_frame.webp",
+      "w": 256,
+      "h": 256,
+      "slice": 34,
+      "bytes": 6254
+    },
+    "surfaceSteel": {
+      "file": "./assets/ui/ui_surface_steel.webp",
+      "w": 256,
+      "h": 256,
+      "tileable": true,
+      "bytes": 3354
+    },
+    "buttonPlate": {
+      "file": "./assets/ui/ui_button_plate.webp",
+      "w": 256,
+      "h": 80,
+      "sliceX": 26,
+      "sliceY": 16,
+      "bytes": 2232
+    },
+    "cardDossier": {
+      "file": "./assets/ui/ui_card_dossier.webp",
+      "w": 288,
+      "h": 384,
+      "bytes": 7392
+    },
+    "slotBezel": {
+      "file": "./assets/ui/ui_slot_bezel.webp",
+      "w": 128,
+      "h": 128,
+      "slice": 22,
+      "bytes": 1738
+    },
+    "crestBlood": {
+      "file": "./assets/ui/ui_crest_blood.webp",
+      "w": 256,
+      "h": 256,
+      "bytes": 15424
+    },
+    "hazardTape": {
+      "file": "./assets/ui/ui_hazard_tape.webp",
+      "w": 128,
+      "h": 24,
+      "tileable": true,
+      "bytes": 2514
+    },
+    "scanlineOverlay": {
+      "file": "./assets/ui/ui_scanline_overlay.webp",
+      "w": 128,
+      "h": 128,
+      "tileable": true,
+      "bytes": 5830
+    }
+  },
+  "totalBytes": 44738
+}

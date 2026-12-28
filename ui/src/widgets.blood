@@ -1,0 +1,396 @@
+namespace engine_ui.widgets
+
+pub const UI_SNAP_MAGIC: u32 = 0x42554931 // "BUI1"
+pub const UI_ABI_VERSION: u32 = 1
+
+@derive(Copy, std.Eq, std.Show)
+pub enum WidgetKind {
+    Panel
+    Label
+    Button
+    Bar
+    LedStrip
+    Slot
+    Badge
+    Divider
+    Toast
+    Modal
+}
+
+/// Flat value node stored inside `UiTree` (zero nested references, data-oriented).
+@derive(Copy, std.Eq, std.Show)
+pub struct UiNode {
+    active: bool
+    kind: WidgetKind
+    rect: engine.physics.Rect2
+    action_id: u32
+    icon_id: u32
+    label_id: u32
+    value: f32      // 0..1 for Bar / filled ratio
+    max_value: u32  // pip count for LedStrip, ammo/max etc.
+    current_u32: u32
+    accent_role: u8 // 0=primary, 1=warn, 2=danger, 3=bio, 4=muted
+    enabled: bool
+    visible: bool
+    hovered: bool
+    pressed: bool
+    focused: bool
+}
+
+/// Flat deterministic UI draw command emitted for Canvas 2D, GPU, or TUI backends.
+@derive(Copy, std.Eq, std.Show)
+pub enum DrawOp {
+    PanelNineSlice
+    FillRect
+    BorderRect
+    ProgressBar
+    LedPip
+    SlotBezel
+    BadgePill
+    TextLabel
+    IconGlyph
+    ModalBackdrop
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct UiDrawCmd {
+    op: DrawOp
+    rect: engine.physics.Rect2
+    color_rgba: u32
+    accent_rgba: u32
+    value: f32
+    aux_a: u32
+    aux_b: u32
+}
+
+/// Data-oriented UI widget container with hit-testing, click-release activation, and focus navigation.
+pub struct UiTree {
+    nodes: Vec<UiNode>
+    focused_idx: i32
+    pressed_idx: i32
+    viewport: engine.physics.Rect2
+}
+
+pub fn UiTree.new(width: f32, height: f32, capacity: u64) -> UiTree {
+    UiTree {
+        nodes: Vec.with_capacity<UiNode>(capacity)
+        focused_idx: -1
+        pressed_idx: -1
+        viewport: engine.physics.Rect2.new(0.0, 0.0, width, height)
+    }
+}
+
+pub fn UiTree.clear(mut tree: UiTree) {
+    tree.nodes.clear()
+    tree.focused_idx = -1
+    tree.pressed_idx = -1
+}
+
+pub fn UiTree.len(tree: UiTree) -> u64 {
+    tree.nodes.len()
+}
+
+priv fn make_node(kind: WidgetKind, rect: engine.physics.Rect2, action_id: u32, icon_id: u32, label_id: u32, accent_role: u8) -> UiNode {
+    UiNode {
+        active: true, kind, rect, action_id, icon_id, label_id
+        value: 0.0, max_value: 0, current_u32: 0, accent_role
+        enabled: true, visible: true, hovered: false, pressed: false, focused: false
+    }
+}
+
+pub fn UiTree.add_panel(mut tree: UiTree, rect: engine.physics.Rect2) -> u32 {
+    let idx = tree.nodes.len().to_u32()
+    tree.nodes.push(make_node(.Panel, rect, 0, 0, 0, 0))
+    idx
+}
+
+pub fn UiTree.add_button(mut tree: UiTree, rect: engine.physics.Rect2, action_id: u32, label_id: u32, icon_id: u32, accent_role: u8, enabled: bool) -> u32 {
+    let idx = tree.nodes.len().to_u32()
+    let n = make_node(.Button, rect, action_id, icon_id, label_id, accent_role)
+    n.enabled = enabled
+    tree.nodes.push(n)
+    idx
+}
+
+pub fn UiTree.add_bar(mut tree: UiTree, rect: engine.physics.Rect2, ratio: f32, label_id: u32, icon_id: u32, accent_role: u8) -> u32 {
+    let idx = tree.nodes.len().to_u32()
+    let n = make_node(.Bar, rect, 0, icon_id, label_id, accent_role)
+    n.value = engine.fx.clamp_finite(ratio, 0.0, 1.0, 0.0)
+    tree.nodes.push(n)
+    idx
+}
+
+pub fn UiTree.add_led_strip(mut tree: UiTree, rect: engine.physics.Rect2, lit: u32, total: u32, accent_role: u8) -> u32 {
+    let idx = tree.nodes.len().to_u32()
+    let n = make_node(.LedStrip, rect, 0, 0, 0, accent_role)
+    let safe_total = if total > 24 { 24 } else { total }
+    n.max_value = safe_total
+    n.current_u32 = if lit > safe_total { safe_total } else { lit }
+    tree.nodes.push(n)
+    idx
+}
+
+pub fn UiTree.add_slot(mut tree: UiTree, rect: engine.physics.Rect2, action_id: u32, icon_id: u32, count: u32, enabled: bool) -> u32 {
+    let idx = tree.nodes.len().to_u32()
+    let n = make_node(.Slot, rect, action_id, icon_id, 0, 0)
+    n.current_u32 = count
+    n.enabled = enabled
+    tree.nodes.push(n)
+    idx
+}
+
+pub fn UiTree.add_badge(mut tree: UiTree, rect: engine.physics.Rect2, label_id: u32, accent_role: u8) -> u32 {
+    let idx = tree.nodes.len().to_u32()
+    tree.nodes.push(make_node(.Badge, rect, 0, 0, label_id, accent_role))
+    idx
+}
+
+pub fn UiTree.add_label(mut tree: UiTree, rect: engine.physics.Rect2, label_id: u32, accent_role: u8) -> u32 {
+    let idx = tree.nodes.len().to_u32()
+    tree.nodes.push(make_node(.Label, rect, 0, 0, label_id, accent_role))
+    idx
+}
+
+priv fn is_focusable(n: UiNode) -> bool {
+    if !n.active || !n.visible || !n.enabled { return false }
+    match n.kind {
+        .Button => true
+        .Slot => true
+        _ => false
+    }
+}
+
+/// Top-most hit-test (reverse paint order so overlays win).
+pub fn UiTree.hit_test(tree: UiTree, px: f32, py: f32) -> Option<u32> {
+    let n = tree.nodes.len()
+    if n == 0 { return .None }
+    let i = n
+    while i > 0 {
+        i -= 1
+        let node = tree.nodes[i]
+        if is_focusable(node) && engine_ui.layout.rect_contains_point(node.rect, px, py) {
+            return .Some(i.to_u32())
+        }
+    }
+    .None
+}
+
+/// Processes a pointer position + button state. Returns `Some(action_id)` on click-release inside an enabled widget.
+pub fn UiTree.pointer_event(mut tree: UiTree, px: f32, py: f32, down: bool) -> Option<u32> {
+    let hit = tree.hit_test(px, py)
+    let hit_i: i32 = match hit {
+        .Some(idx) => idx.to_i32()
+        .None => -1
+    }
+    for i in 0..tree.nodes.len() {
+        let node = tree.nodes[i]
+        node.hovered = i.to_i32() == hit_i
+        node.pressed = down && i.to_i32() == tree.pressed_idx && node.hovered
+        tree.nodes[i] = node
+    }
+    if down {
+        if tree.pressed_idx < 0 && hit_i >= 0 {
+            tree.pressed_idx = hit_i
+            let node = tree.nodes[hit_i.to_u64()]
+            node.pressed = true
+            tree.nodes[hit_i.to_u64()] = node
+        }
+        return .None
+    }
+    let fired: Option<u32> = if tree.pressed_idx >= 0 && tree.pressed_idx == hit_i {
+        let node = tree.nodes[hit_i.to_u64()]
+        if node.enabled && node.visible && node.action_id != 0 {
+            .Some(node.action_id)
+        } else {
+            .None
+        }
+    } else {
+        .None
+    }
+    tree.pressed_idx = -1
+    fired
+}
+
+/// Cycles keyboard focus forward (`+1`) or backward (`-1`) across focusable enabled widgets.
+pub fn UiTree.move_focus(mut tree: UiTree, step: i32) -> Option<u32> {
+    let n = tree.nodes.len()
+    if n == 0 { return .None }
+    let dir: i32 = if step < 0 { -1 } else { 1 }
+    let start = if tree.focused_idx < 0 { if dir > 0 { 0 } else { n.to_i32() - 1 } } else { tree.focused_idx }
+    let found: i32 = -1
+    for off in 1..(n + 1) {
+        let raw = start + dir * off.to_i32()
+        let ni = ((raw % n.to_i32()) + n.to_i32()) % n.to_i32()
+        if is_focusable(tree.nodes[ni.to_u64()]) {
+            found = ni
+            break
+        }
+    }
+    if found < 0 { return .None }
+    for i in 0..n {
+        let node = tree.nodes[i]
+        node.focused = i.to_i32() == found
+        tree.nodes[i] = node
+    }
+    tree.focused_idx = found
+    .Some(found.to_u32())
+}
+
+pub fn UiTree.is_finite(tree: UiTree) -> bool {
+    for node in tree.nodes {
+        if !engine_ui.layout.rect_is_finite(node.rect) || !std.f32.is_finite(node.value) {
+            return false
+        }
+    }
+    true
+}
+
+priv fn resolve_accent(theme: engine_ui.theme.UiTheme, role: u8) -> u32 {
+    match role {
+        1 => theme.accent_warn.rgba
+        2 => theme.accent_danger.rgba
+        3 => theme.accent_bio.rgba
+        4 => theme.text_muted.rgba
+        _ => theme.accent_primary.rgba
+    }
+}
+
+/// Converts a `UiTree` into a flat list of backend-independent `UiDrawCmd` commands.
+pub fn build_draw_list(tree: UiTree, theme: engine_ui.theme.UiTheme, mut out: Vec<UiDrawCmd>) {
+    out.clear()
+    for node in tree.nodes {
+        if !node.active || !node.visible { continue }
+        let accent = resolve_accent(theme, node.accent_role)
+        match node.kind {
+            .Panel => {
+                out.push(UiDrawCmd {
+                    op: .PanelNineSlice, rect: node.rect
+                    color_rgba: theme.bg_panel.rgba, accent_rgba: theme.border_edge.rgba
+                    value: theme.slice_px, aux_a: 0, aux_b: 0
+                })
+            }
+            .Modal => {
+                out.push(UiDrawCmd {
+                    op: .ModalBackdrop, rect: tree.viewport
+                    color_rgba: 0x050806CC, accent_rgba: 0, value: 0.0, aux_a: 0, aux_b: 0
+                })
+                out.push(UiDrawCmd {
+                    op: .PanelNineSlice, rect: node.rect
+                    color_rgba: theme.bg_elevated.rgba, accent_rgba: theme.border_accent.rgba
+                    value: theme.slice_px, aux_a: 1, aux_b: 0
+                })
+            }
+            .Button => {
+                let bg = if !node.enabled { theme.bg_void.rgba }
+                    else if node.pressed { theme.bg_void.rgba }
+                    else if node.hovered || node.focused { theme.bg_elevated.rgba }
+                    else { theme.bg_panel.rgba }
+                let bd = if !node.enabled { theme.border_edge.rgba }
+                    else if node.hovered || node.focused { accent }
+                    else { theme.border_edge.rgba }
+                out.push(UiDrawCmd {
+                    op: .FillRect, rect: node.rect, color_rgba: bg, accent_rgba: bd
+                    value: if node.pressed { 1.0 } else { 0.0 }, aux_a: node.icon_id, aux_b: if node.enabled { 1 } else { 0 }
+                })
+                out.push(UiDrawCmd {
+                    op: .BorderRect, rect: node.rect, color_rgba: bd, accent_rgba: accent
+                    value: if node.focused { 2.0 } else { 1.0 }, aux_a: node.action_id, aux_b: 0
+                })
+                out.push(UiDrawCmd {
+                    op: .TextLabel, rect: node.rect, color_rgba: if node.enabled { theme.text_primary.rgba } else { theme.text_muted.rgba }
+                    accent_rgba: accent, value: 0.0, aux_a: node.label_id, aux_b: 1
+                })
+            }
+            .Bar => {
+                out.push(UiDrawCmd {
+                    op: .ProgressBar, rect: node.rect, color_rgba: theme.bg_void.rgba
+                    accent_rgba: accent, value: engine.fx.clamp_finite(node.value, 0.0, 1.0, 0.0)
+                    aux_a: node.icon_id, aux_b: node.label_id
+                })
+            }
+            .LedStrip => {
+                let count = if node.max_value == 0 { 1 } else { node.max_value }
+                let pip_gap: f32 = 3.0
+                let pw = if count > 1 { (node.rect.w - pip_gap * (count - 1).to_f32()) / count.to_f32() } else { node.rect.w }
+                let safe_pw = if pw > 1.0 { pw } else { 1.0 }
+                for k in 0..count {
+                    let pr = engine.physics.Rect2.new(node.rect.x + k.to_f32() * (safe_pw + pip_gap), node.rect.y, safe_pw, node.rect.h)
+                    let lit: u32 = if k < node.current_u32 { 1 } else { 0 }
+                    out.push(UiDrawCmd {
+                        op: .LedPip, rect: pr, color_rgba: if lit == 1 { accent } else { theme.bg_void.rgba }
+                        accent_rgba: theme.border_edge.rgba, value: lit.to_f32(), aux_a: k, aux_b: count
+                    })
+                }
+            }
+            .Slot => {
+                out.push(UiDrawCmd {
+                    op: .SlotBezel, rect: node.rect
+                    color_rgba: if node.hovered || node.focused { theme.bg_elevated.rgba } else { theme.bg_void.rgba }
+                    accent_rgba: if node.focused { accent } else { theme.border_edge.rgba }
+                    value: node.current_u32.to_f32(), aux_a: node.icon_id, aux_b: if node.enabled { 1 } else { 0 }
+                })
+            }
+            .Badge => {
+                out.push(UiDrawCmd {
+                    op: .BadgePill, rect: node.rect, color_rgba: theme.bg_elevated.rgba
+                    accent_rgba: accent, value: 0.0, aux_a: node.label_id, aux_b: 0
+                })
+            }
+            .Label => {
+                out.push(UiDrawCmd {
+                    op: .TextLabel, rect: node.rect, color_rgba: theme.text_primary.rgba
+                    accent_rgba: accent, value: 0.0, aux_a: node.label_id, aux_b: 0
+                })
+            }
+            .Divider => {
+                out.push(UiDrawCmd {
+                    op: .FillRect, rect: node.rect, color_rgba: theme.border_edge.rgba
+                    accent_rgba: accent, value: 0.0, aux_a: 0, aux_b: 0
+                })
+            }
+            .Toast => {
+                out.push(UiDrawCmd {
+                    op: .PanelNineSlice, rect: node.rect, color_rgba: theme.bg_elevated.rgba
+                    accent_rgba: accent, value: theme.slice_px, aux_a: 2, aux_b: node.label_id
+                })
+            }
+        }
+    }
+}
+
+priv fn draw_op_code(op: DrawOp) -> u32 {
+    match op {
+        .PanelNineSlice => 1
+        .FillRect => 2
+        .BorderRect => 3
+        .ProgressBar => 4
+        .LedPip => 5
+        .SlotBezel => 6
+        .BadgePill => 7
+        .TextLabel => 8
+        .IconGlyph => 9
+        .ModalBackdrop => 10
+    }
+}
+
+/// Encodes `UiDrawCmd` list into a compact flat u32 stream inside `SnapshotBuf`:
+/// [magic "BUI1", abi=1, theme_id, cmd_count, (op, x, y, w, h, color, accent, value, aux_a, aux_b)*]
+pub fn encode_ui_snapshot(cmds: Vec<UiDrawCmd>, theme_id: engine_ui.theme.ThemeId, mut out: engine.snapshot.SnapshotBuf) {
+    out.clear()
+    out.push_u32(UI_SNAP_MAGIC)
+    out.push_u32(UI_ABI_VERSION)
+    out.push_u32(engine_ui.theme.theme_to_u32(theme_id))
+    out.push_u32(cmds.len().to_u32())
+    for c in cmds {
+        out.push_u32(draw_op_code(c.op))
+        out.push_f32(c.rect.x)
+        out.push_f32(c.rect.y)
+        out.push_f32(c.rect.w)
+        out.push_f32(c.rect.h)
+        out.push_u32(c.color_rgba)
+        out.push_u32(c.accent_rgba)
+        out.push_f32(c.value)
+        out.push_u32(c.aux_a)
+        out.push_u32(c.aux_b)
+    }
+}

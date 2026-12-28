@@ -6,7 +6,7 @@ Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Tr
 2. **BUNKIER 2D — Sector Runner (`games/sector-runner/`, `web/runner.html`)** — gra akcji **real-time 60 Hz** top-down survival horror udowadniająca wielogatunkowość `blood-engine`: **`procgen.blood`** (proceduralne pokoje + 2-polowe korytarze L z gwarantowaną łącznością BFS), **`anim.blood`** (`SpriteAtlas` + `AnimPlayer`), **`TileMap2D`** (kolizja ślizgowa `move_and_slide`, BFS pathfinding mutantów), **`lighting.blood`** (25-promieniowy raycastowany stożek cieni latarki), **`ColliderPool`** (raycast strzałów), **`spatial.blood`** (audio stereo 2D + separacja roju), **`save.blood`** (`[F5]/[F9]` binarny checkpoint FNV-1a z odbudową mapy po seedzie), **`Camera2D`**, **`TweenPool`**, `Particle.SoA` i **`ReplayTape`**.
 3. **SEKTOR ZERO: Kampania (`games/horror-cards/`, `web/classic.html`)** — survival-horrorowy roguelite deckbuilder (4 bossów, HP / Odporność na wirusa / Zapałki-Ammo, infekcje wrzucane do talii).
 
-> **Wspólny portal:** **`web/hub.html`** zbiera wszystkie 3 dema na jednym ekranie z żywymi rozmiarami `.wasm` pobieranymi z `*-build-info.json`.
+> **Dedykowana biblioteka UI (`BloodUI`):** **`web/ui-kit.html`** prezentuje dwuwarstwowy system UI silnika: czysty pakiet Blood `ui/` (`engine_ui`, `caps: []` — kotwice, `hbox`/`vbox`/`grid`, hit-testing, fokus i bufor `BUI1`) oraz `web/ui/` (`blood-ui.css` + `blood-ui.js`: 8 proceduralnych tekstur WebP 9-slice, 4 motywy, 20 ikon SVG/Canvas, natywny `<dialog>`, minimapa). Wspólny portal **`web/hub.html`** zbiera bibliotekę i wszystkie 3 dema.
 
 > **Blood to NIE jest język webowy.** To kompilowany język systemowy (LLVM) z własnym stosem natywnym (`pkg/ui`, `pkg/gpu`, `pkg/shader`, `pkg/audio`). Freestanding WebAssembly to tu jeden z backendów pod wygodny podgląd w przeglądarce — zobacz [`docs/godot-architecture.md`](docs/godot-architecture.md).
 
@@ -21,8 +21,8 @@ Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Tr
 | `sektor_hs.wasm` (BSL-4 `ABI v2 "BSL4"`) | **69 886 B (68.2 KiB raw)** / **25 979 B (25.4 KiB gzip)** |
 | `sector_runner.wasm` (Bunkier 2D `RUN4` ABI v3) | **69 433 B (67.8 KiB raw)** / **27 806 B (27.2 KiB gzip)** |
 | `blood_engine.wasm` (Kampania / Deckbuilder) | **46 386 B (45.3 KiB raw)** / **18 042 B (17.6 KiB gzip)** |
-| Malowane assety WebP | **13 ilustracji (`488.3 KiB` łącznie)** |
-| Testy Blood (`blood test`) | **52/52** (`engine` + 3 gry + `std.Tape` + `pkg/verify`) |
+| Assety WebP (gry + UI) | **13 ilustracji (`488.3 KiB`)** + **8 tekstur UI 9-slice (`43.7 KiB`)** |
+| Testy Blood (`blood test`) | **56/56** (`engine` + `engine_ui` + 3 gry + `std.Tape` + `pkg/verify`) |
 | Lint (`blood lint`) | **0 findings** |
 | Smoke testy WASM (Node.js) | `smoke.mjs`: **12 meczów (799 kr.)** · `smoke-hs.mjs`: **12 meczów (1 255 kr.)** · `smoke-runner.mjs`: **RUN4 ABI v3 + multi-seed + `AnimPlayer` + 25-ray cienie + `ReplayTape` + cross-seed `F5`/`F9`** |
 
@@ -30,7 +30,7 @@ Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Tr
 
 ```text
 blood-engine/
-  workspace.blood          # przypięty toolchain: "0.0.26", 4 pakiety
+  workspace.blood          # przypięty toolchain: "0.0.26", 5 pakietów
   engine/                  # pure, deterministyczny rdzeń 2D w stylu Godota (caps: [], 19 modułów)
     src/scene.blood        # SceneTree (z-sort, rotacja, reparent, subtree despawn) + Camera2D
     src/physics.blood      # Rect2, Circle, slab raycast_rect, ColliderPool (layer/mask)
@@ -52,17 +52,29 @@ blood-engine/
     src/fx.blood           # drgania, światło, mgła, konfigurowalny emiter iskier, cząsteczki SoA
     src/snapshot.blood     # płaski bufor u32 pod pamięć liniową WASM
     src/engine_prop_tests.blood # testy std.Tape samego silnika
+  ui/                      # dedykowana pure biblioteka UI (engine_ui, caps: [], 3 moduły)
+    src/theme.blood        # 4 diegetyczne motywy (Bsl4Bunker, ClinicalAmber, ArchiveSepia, BiohazardCrt)
+    src/layout.blood       # AnchorPreset, hbox/vbox/grid, split_*, clamp_rect_inside
+    src/widgets.blood      # płaski UiTree, hit_test, fokus, UiDrawCmd, enkoder BUI1
+    src/ui_tests.blood     # testy jednostkowe i focus/click-release
+    src/ui_prop_tests.blood# testy std.Tape (brak nakładania się, bounds containment, finite)
   games/sektor-hs/         # Gra 1: Protokół Kwarantanny BSL-4 (2×5 kolumn, ABI v2 "BSL4")
-  games/sector-runner/     # Gra 2: Bunkier 2D real-time top-down (RUN4 ABI v3)
+  games/sector-runner/     # Gra 2: Bunkier 2D real-time top-down (RUN4 ABI v3 + BloodCanvasUI + minimapa)
   games/horror-cards/      # Gra 3: Kampania roguelite deckbuilder
   web/                     # backend przeglądarkowy (zero bundlerów, zero node_modules)
-    hub.html                         # portal wszystkich 3 dem z żywymi statystykami WASM
+    ui/blood-ui.css        # @layer design system, 4 motywy, gęstości, 9-slice, <dialog>
+    ui/blood-ui.js         # BloodCanvasUI, drawNineSlice, 20 BloodIcons, dialog & toast bus
+    ui-kit.html            # interaktywna galeria biblioteki BloodUI i assetów
+    hub.html               # portal biblioteki UI i wszystkich 3 dem
     index.html, bsl4.css, hs.js      # Stół Dowodzenia BSL-4
-    runner.html, runner.js           # Bunkier 2D (proceduralny top-down arcade)
+    runner.html, runner.js           # Bunkier 2D (proceduralny top-down arcade + BloodCanvasUI)
     classic.html, main.js, style.css # Kampania (deckbuilder)
     audio.js                         # proceduralny Web Audio (biohazard + StereoPannerNode)
     assets/                          # 13 grafik WebP + manifest.json
+    assets/ui/                       # 8 proceduralnych tekstur WebP 9-slice + manifest.json
     smoke.mjs, smoke-hs.mjs, smoke-runner.mjs
+  skills/game-ui-designer/ # skill do projektowania diegetycznego UI dla blood-engine
+  scripts/generate-ui-assets.py # generator tekstur 9-slice WebP (Pillow)
   scripts/build-wasm*.sh   # build 3 celów freestanding WASM + pomiar raw/gzip
   docs/
     godot-architecture.md  # Blood (natywny vs WASM) i mapowanie na koncepty Godota

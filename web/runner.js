@@ -2,6 +2,7 @@
 // Powered by engine.procgen, engine.anim (AnimPlayer), TileMap2D (LOS + BFS + sliding),
 // ColliderPool raycasts, Camera2D, TweenPool, Particle.SoA, ReplayTape, shadows, spatial audio, SaveBuf.
 import { HorrorAudio } from "./audio.js";
+import { BloodCanvasUI, loadUiAssets } from "./ui/blood-ui.js";
 
 const SNAP_MAGIC = 0x52554e34; // "RUN4"
 const CLIP_NAMES = ["IDLE", "WALK", "SHOOT", "HURT", "RELOAD"];
@@ -74,14 +75,17 @@ class SectorRunnerHost {
     this.toastText = "";
     this.toastTimer = 0;
     this.lastTs = 0;
+    this.cui = new BloodCanvasUI(null, "bsl4");
   }
 
   async init() {
     this._bindEvents();
-    const [wasmRes, infoRes] = await Promise.all([
+    const [wasmRes, infoRes, uiAssets] = await Promise.all([
       fetch("./sector_runner.wasm"),
       fetch("./runner-build-info.json").catch(() => null),
+      loadUiAssets("./assets/ui"),
     ]);
+    this.cui.setAssets(uiAssets);
     if (!wasmRes.ok) throw new Error(`HTTP ${wasmRes.status}`);
     if (infoRes && infoRes.ok) this.buildInfo = await infoRes.json();
     const { instance } = await WebAssembly.instantiate(await wasmRes.arrayBuffer(), {});
@@ -607,36 +611,49 @@ class SectorRunnerHost {
 
     ctx.restore();
 
-    // 8. Screen-space tactical HUD (zero HP/AMMO collision!)
-    ctx.fillStyle = "rgba(12,16,14,0.92)";
-    ctx.fillRect(16, 16, 336, 66);
-    ctx.strokeStyle = PAL.serum;
-    ctx.strokeRect(16, 16, 336, 66);
-    ctx.font = `800 18px ${FONT_DISP}`;
-    ctx.textAlign = "left";
-    ctx.fillStyle = s.hp <= 30 ? PAL.bloodFlash : PAL.serum;
-    ctx.fillText(`HP ${s.hp}/100`, 28, 41);
+    // 8. Screen-space diegetic HUD powered by BloodCanvasUI (9-slice panel + segmented bars + minimap!)
+    const cui = this.cui;
+    const th = cui.theme;
+    cui.panel(ctx, 14, 14, 344, 114, { dstSlice: 14 });
+    cui.bar(ctx, 32, 30, 308, 28, s.hp / 100, s.hp <= 30 ? th.danger : th.accent, {
+      label: "HP OPERATYWY",
+      valueText: `${s.hp} / 100`,
+      icon: "hp",
+      segments: 10,
+    });
+    cui.ledStrip(ctx, 32, 68, 160, 14, s.reload > 0 ? 0 : s.ammo, 8, s.reload > 0 ? th.warn : th.ap);
+    ctx.font = `700 11px ${FONT_MONO}`;
     ctx.textAlign = "right";
-    ctx.fillStyle = PAL.ap;
-    ctx.fillText(s.reload > 0 ? "PRZEŁADOWANIE…" : `AMMO ${s.ammo}/8`, 340, 41);
+    ctx.fillStyle = s.reload > 0 ? th.warn : th.ap;
+    ctx.fillText(s.reload > 0 ? "PRZEŁADOWANIE…" : `AMMO ${s.ammo}/8`, 340, 79);
     ctx.textAlign = "left";
-    ctx.font = `700 12px ${FONT_MONO}`;
-    ctx.fillStyle = PAL.text;
-    ctx.fillText(`RDZENIE ${s.cores}/3 · FALA ${s.wave}`, 28, 66);
+    ctx.fillStyle = th.text;
+    ctx.fillText(`RDZENIE ${s.cores}/3 · FALA ${s.wave}`, 32, 106);
     ctx.textAlign = "right";
-    ctx.fillText(`WYNIK ${s.score}`, 340, 66);
+    ctx.fillStyle = th.brass;
+    ctx.fillText(`WYNIK ${s.score}`, 340, 106);
+
+    // Live procedural minimap (bottom-right corner) showing rooms, hazards, player, and airlock!
+    let ex = s.mapW - 2;
+    let ey = Math.floor(s.mapH * 0.5);
+    for (let i = 0; i < s.tiles.length; i++) {
+      if ((s.tiles[i] & 0xf) === 3) {
+        ex = i % s.mapW;
+        ey = Math.floor(i / s.mapW);
+        break;
+      }
+    }
+    cui.minimap(ctx, W - 186, H - 122, 172, 108, s.tiles, s.mapW, s.mapH, s.px / ts, s.py / ts, ex, ey, s.exitOpen);
+    cui.badge(ctx, W - 186, H - 146, s.exitOpen ? "ŚLUZA OTWARTA" : "SEKTOR MAPA", s.exitOpen ? th.accent : th.muted);
 
     if (this.toastTimer > 0 && this.toastText) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, this.toastTimer);
-      ctx.fillStyle = "rgba(16,22,18,0.94)";
-      ctx.fillRect(W - 260, 16, 244, 34);
-      ctx.strokeStyle = PAL.hazard;
-      ctx.strokeRect(W - 260, 16, 244, 34);
+      cui.panel(ctx, W - 266, 14, 252, 42, { dstSlice: 10, accentBorder: th.warn });
       ctx.font = `700 12px ${FONT_MONO}`;
       ctx.textAlign = "center";
-      ctx.fillStyle = PAL.hazard;
-      ctx.fillText(this.toastText, W - 138, 37);
+      ctx.fillStyle = th.warn;
+      ctx.fillText(this.toastText, W - 140, 39);
       ctx.restore();
     }
 

@@ -1,0 +1,58 @@
+namespace engine_ui.tests
+
+test "layout anchors and splits stay strictly inside parent bounds" {
+    let vp = engine.physics.Rect2.new(0.0, 0.0, 1280.0, 720.0)
+    let m = engine_ui.layout.Margins.all(16.0)
+    let hud = engine_ui.layout.resolve_anchor(vp, .TopLeft, 340.0, 80.0, m)
+    assert hud.x == 16.0
+    assert hud.y == 16.0
+    assert engine_ui.layout.rect_inside(hud, vp)
+
+    let center = engine_ui.layout.resolve_anchor(vp, .Center, 400.0, 200.0, m)
+    assert center.x == 440.0
+    assert center.y == 260.0
+    assert engine_ui.layout.rect_inside(center, vp)
+
+    let (top, body) = engine_ui.layout.split_top(vp, 48.0, 8.0)
+    assert top.h == 48.0
+    assert body.y == 56.0
+    assert !engine_ui.layout.rects_overlap_strict(top, body)
+}
+
+test "UiTree hit-test, click-release activation, disabled guard, and keyboard focus" {
+    let tree = engine_ui.widgets.UiTree.new(1280.0, 720.0, 16)
+    let _ = tree.add_panel(engine.physics.Rect2.new(10.0, 10.0, 320.0, 160.0))
+    let b1 = tree.add_button(engine.physics.Rect2.new(24.0, 24.0, 120.0, 40.0), 101, 1, 0, 0, true)
+    let _ = tree.add_button(engine.physics.Rect2.new(160.0, 24.0, 120.0, 40.0), 102, 2, 0, 2, false)
+    let _ = tree.add_led_strip(engine.physics.Rect2.new(24.0, 84.0, 160.0, 18.0), 3, 5, 1)
+    let _ = tree.add_bar(engine.physics.Rect2.new(24.0, 114.0, 240.0, 22.0), 0.72, 3, 1, 0)
+    assert b1 == 1
+
+    // Press & release inside enabled button fires action 101
+    assert tree.pointer_event(60.0, 40.0, true).is_none()
+    assert tree.pointer_event(60.0, 40.0, false) == .Some(101)
+
+    // Dragging off button cancels activation
+    assert tree.pointer_event(60.0, 40.0, true).is_none()
+    assert tree.pointer_event(500.0, 500.0, false).is_none()
+
+    // Disabled button never hits or fires
+    assert tree.hit_test(200.0, 40.0).is_none()
+    assert tree.pointer_event(200.0, 40.0, true).is_none()
+    assert tree.pointer_event(200.0, 40.0, false).is_none()
+
+    // Focus skips disabled button and lands on enabled b1
+    assert tree.move_focus(1) == .Some(b1)
+    assert tree.is_finite()
+
+    // Draw list + SnapshotBuf round-trip
+    let cmds: Vec<engine_ui.widgets.UiDrawCmd> = Vec.with_capacity<engine_ui.widgets.UiDrawCmd>(32)
+    let theme = engine_ui.theme.theme_by_id(.Bsl4Bunker)
+    engine_ui.widgets.build_draw_list(tree, theme, mut cmds)
+    assert cmds.len() >= 9 // panel + 2*3 btn + 5 leds + bar
+    let snap = engine.snapshot.SnapshotBuf.new(256)
+    engine_ui.widgets.encode_ui_snapshot(cmds, .Bsl4Bunker, mut snap)
+    assert snap.get(0) == engine_ui.widgets.UI_SNAP_MAGIC
+    assert snap.get(1) == engine_ui.widgets.UI_ABI_VERSION
+    assert snap.get(3) == cmds.len().to_u32()
+}

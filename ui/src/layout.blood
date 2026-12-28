@@ -1,0 +1,191 @@
+namespace engine_ui.layout
+
+/// Edge margins (logical top/right/bottom/left insets in px).
+@derive(Copy, std.Eq, std.Show)
+pub struct Margins {
+    top: f32
+    right: f32
+    bottom: f32
+    left: f32
+}
+
+pub fn Margins.all(v: f32) -> Margins {
+    let s = if std.f32.is_finite(v) && v > 0.0 { v } else { 0.0 }
+    Margins { top: s, right: s, bottom: s, left: s }
+}
+
+pub fn Margins.vh(vert: f32, horiz: f32) -> Margins {
+    let sv = if std.f32.is_finite(vert) && vert > 0.0 { vert } else { 0.0 }
+    let sh = if std.f32.is_finite(horiz) && horiz > 0.0 { horiz } else { 0.0 }
+    Margins { top: sv, right: sh, bottom: sv, left: sh }
+}
+
+/// Godot-inspired anchor presets relative to a parent rectangle.
+@derive(Copy, std.Eq, std.Show)
+pub enum AnchorPreset {
+    TopLeft
+    TopRight
+    BottomLeft
+    BottomRight
+    Center
+    TopWide
+    BottomWide
+    FullRect
+}
+
+priv fn safe_nonneg(v: f32) -> f32 {
+    if std.f32.is_finite(v) && v > 0.0 { v } else { 0.0 }
+}
+
+pub fn rect_is_finite(r: engine.physics.Rect2) -> bool {
+    std.f32.is_finite(r.x) && std.f32.is_finite(r.y) &&
+    std.f32.is_finite(r.w) && std.f32.is_finite(r.h)
+}
+
+pub fn rect_contains_point(r: engine.physics.Rect2, px: f32, py: f32) -> bool {
+    if !rect_is_finite(r) || !std.f32.is_finite(px) || !std.f32.is_finite(py) { return false }
+    px >= r.x && py >= r.y && px <= r.x + r.w && py <= r.y + r.h
+}
+
+pub fn rects_overlap_strict(a: engine.physics.Rect2, b: engine.physics.Rect2) -> bool {
+    a.x < b.x + b.w - 0.01 &&
+    a.x + a.w > b.x + 0.01 &&
+    a.y < b.y + b.h - 0.01 &&
+    a.y + a.h > b.y + 0.01
+}
+
+pub fn rect_inside(inner: engine.physics.Rect2, outer: engine.physics.Rect2) -> bool {
+    inner.x >= outer.x - 0.05 &&
+    inner.y >= outer.y - 0.05 &&
+    inner.x + inner.w <= outer.x + outer.w + 0.05 &&
+    inner.y + inner.h <= outer.y + outer.h + 0.05
+}
+
+pub fn inset(r: engine.physics.Rect2, m: Margins) -> engine.physics.Rect2 {
+    let ml = safe_nonneg(m.left)
+    let mr = safe_nonneg(m.right)
+    let mt = safe_nonneg(m.top)
+    let mb = safe_nonneg(m.bottom)
+    let nw = safe_nonneg(r.w - ml - mr)
+    let nh = safe_nonneg(r.h - mt - mb)
+    engine.physics.Rect2.new(r.x + ml, r.y + mt, nw, nh)
+}
+
+pub fn clamp_rect_inside(r: engine.physics.Rect2, bounds: engine.physics.Rect2) -> engine.physics.Rect2 {
+    let bw = safe_nonneg(bounds.w)
+    let bh = safe_nonneg(bounds.h)
+    let w = std.f32.clamp(safe_nonneg(r.w), 0.0, bw)
+    let h = std.f32.clamp(safe_nonneg(r.h), 0.0, bh)
+    let max_x = bounds.x + bw - w
+    let max_y = bounds.y + bh - h
+    let sx = if std.f32.is_finite(r.x) { r.x } else { bounds.x }
+    let sy = if std.f32.is_finite(r.y) { r.y } else { bounds.y }
+    let x = std.f32.clamp(sx, bounds.x, max_x)
+    let y = std.f32.clamp(sy, bounds.y, max_y)
+    engine.physics.Rect2.new(x, y, w, h)
+}
+
+pub fn resolve_anchor(
+    parent: engine.physics.Rect2
+    preset: AnchorPreset
+    width: f32
+    height: f32
+    m: Margins
+) -> engine.physics.Rect2 {
+    let safe_area = inset(parent, m)
+    let w = std.f32.clamp(safe_nonneg(width), 0.0, safe_area.w)
+    let h = std.f32.clamp(safe_nonneg(height), 0.0, safe_area.h)
+    let raw = match preset {
+        .TopLeft => engine.physics.Rect2.new(safe_area.x, safe_area.y, w, h)
+        .TopRight => engine.physics.Rect2.new(safe_area.x + safe_area.w - w, safe_area.y, w, h)
+        .BottomLeft => engine.physics.Rect2.new(safe_area.x, safe_area.y + safe_area.h - h, w, h)
+        .BottomRight => engine.physics.Rect2.new(safe_area.x + safe_area.w - w, safe_area.y + safe_area.h - h, w, h)
+        .Center => engine.physics.Rect2.new(
+            safe_area.x + (safe_area.w - w) * 0.5
+            safe_area.y + (safe_area.h - h) * 0.5
+            w, h
+        )
+        .TopWide => engine.physics.Rect2.new(safe_area.x, safe_area.y, safe_area.w, h)
+        .BottomWide => engine.physics.Rect2.new(safe_area.x, safe_area.y + safe_area.h - h, safe_area.w, h)
+        .FullRect => safe_area
+    }
+    clamp_rect_inside(raw, parent)
+}
+
+pub fn split_top(r: engine.physics.Rect2, top_h: f32, gap: f32) -> (engine.physics.Rect2, engine.physics.Rect2) {
+    let g = safe_nonneg(gap)
+    let th = std.f32.clamp(safe_nonneg(top_h), 0.0, r.h)
+    let rem_y = r.y + th + g
+    let rem_h = safe_nonneg(r.h - th - g)
+    (engine.physics.Rect2.new(r.x, r.y, r.w, th), engine.physics.Rect2.new(r.x, rem_y, r.w, rem_h))
+}
+
+pub fn split_left(r: engine.physics.Rect2, left_w: f32, gap: f32) -> (engine.physics.Rect2, engine.physics.Rect2) {
+    let g = safe_nonneg(gap)
+    let lw = std.f32.clamp(safe_nonneg(left_w), 0.0, r.w)
+    let rem_x = r.x + lw + g
+    let rem_w = safe_nonneg(r.w - lw - g)
+    (engine.physics.Rect2.new(r.x, r.y, lw, r.h), engine.physics.Rect2.new(rem_x, r.y, rem_w, r.h))
+}
+
+/// Weighted horizontal flex layout inside `bounds` (guaranteed non-overlapping & contained).
+pub fn hbox_layout(bounds: engine.physics.Rect2, weights: [f32], gap: f32, mut out: Vec<engine.physics.Rect2>) {
+    out.clear()
+    let n = weights.len
+    if n == 0 { return }
+    let g = safe_nonneg(gap)
+    let total_gap = if n > 1 { g * (n - 1).to_f32() } else { 0.0 }
+    let avail_w = safe_nonneg(bounds.w - total_gap)
+    let sum_w: f32 = 0.0
+    for i in 0..n {
+        sum_w = sum_w + (if weights[i] > 0.0 && std.f32.is_finite(weights[i]) { weights[i] } else { 1.0 })
+    }
+    if sum_w <= 0.0 { return }
+    let cx = bounds.x
+    for i in 0..n {
+        let wt = if weights[i] > 0.0 && std.f32.is_finite(weights[i]) { weights[i] } else { 1.0 }
+        let cw = avail_w * (wt / sum_w)
+        out.push(clamp_rect_inside(engine.physics.Rect2.new(cx, bounds.y, cw, safe_nonneg(bounds.h)), bounds))
+        cx = cx + cw + g
+    }
+}
+
+/// Weighted vertical flex layout inside `bounds` (guaranteed non-overlapping & contained).
+pub fn vbox_layout(bounds: engine.physics.Rect2, weights: [f32], gap: f32, mut out: Vec<engine.physics.Rect2>) {
+    out.clear()
+    let n = weights.len
+    if n == 0 { return }
+    let g = safe_nonneg(gap)
+    let total_gap = if n > 1 { g * (n - 1).to_f32() } else { 0.0 }
+    let avail_h = safe_nonneg(bounds.h - total_gap)
+    let sum_w: f32 = 0.0
+    for i in 0..n {
+        sum_w = sum_w + (if weights[i] > 0.0 && std.f32.is_finite(weights[i]) { weights[i] } else { 1.0 })
+    }
+    if sum_w <= 0.0 { return }
+    let cy = bounds.y
+    for i in 0..n {
+        let wt = if weights[i] > 0.0 && std.f32.is_finite(weights[i]) { weights[i] } else { 1.0 }
+        let ch = avail_h * (wt / sum_w)
+        out.push(clamp_rect_inside(engine.physics.Rect2.new(bounds.x, cy, safe_nonneg(bounds.w), ch), bounds))
+        cy = cy + ch + g
+    }
+}
+
+/// Uniform grid layout inside `bounds` (guaranteed non-overlapping & contained).
+pub fn grid_layout(bounds: engine.physics.Rect2, cols: u32, rows: u32, gap: f32, mut out: Vec<engine.physics.Rect2>) {
+    out.clear()
+    if cols == 0 || rows == 0 { return }
+    let g = safe_nonneg(gap)
+    let tg_x = if cols > 1 { g * (cols - 1).to_f32() } else { 0.0 }
+    let tg_y = if rows > 1 { g * (rows - 1).to_f32() } else { 0.0 }
+    let cw = safe_nonneg(bounds.w - tg_x) / cols.to_f32()
+    let ch = safe_nonneg(bounds.h - tg_y) / rows.to_f32()
+    for r in 0..rows {
+        for c in 0..cols {
+            let x = bounds.x + c.to_f32() * (cw + g)
+            let y = bounds.y + r.to_f32() * (ch + g)
+            out.push(clamp_rect_inside(engine.physics.Rect2.new(x, y, cw, ch), bounds))
+        }
+    }
+}
