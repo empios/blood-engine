@@ -1,0 +1,234 @@
+namespace engine.scene
+
+/// Godot-inspired 2D transform stored flat inside `Node2D` records.
+@derive(Copy, std.Eq, std.Show)
+pub struct Transform2D {
+    x: f32
+    y: f32
+    rotation: f32
+    scale_x: f32
+    scale_y: f32
+}
+
+pub fn Transform2D.identity() -> Transform2D {
+    Transform2D { x: 0.0, y: 0.0, rotation: 0.0, scale_x: 1.0, scale_y: 1.0 }
+}
+
+pub fn Transform2D.at(x: f32, y: f32) -> Transform2D {
+    Transform2D { x, y, rotation: 0.0, scale_x: 1.0, scale_y: 1.0 }
+}
+
+/// Godot-inspired node kinds inside the data-oriented SceneTree.
+@derive(Copy, std.Eq, std.Show)
+pub enum NodeKind {
+    Root
+    Node2D
+    Sprite2D
+    Panel2D
+    Camera2D
+    ParticleEmitter2D
+    AudioPlayer2D
+}
+
+/// Flat scene node referencing parents and siblings strictly by generational handles
+/// (zero nested pointers, ownership-checker friendly, cache-local).
+@derive(std.Eq, std.Show)
+pub struct SceneNode {
+    kind: NodeKind
+    local_tx: Transform2D
+    world_x: f32
+    world_y: f32
+    world_scale_x: f32
+    world_scale_y: f32
+    z_index: i32
+    visible: bool
+    resource_id: u32
+    tag_id: u32
+    parent: engine.handles.Handle
+    first_child: engine.handles.Handle
+    next_sibling: engine.handles.Handle
+}
+
+/// Godot-inspired flat SceneTree backed by `engine.handles.SlotPool`.
+/// Works identically on native (`pkg/ui` / `pkg/gpu`) and freestanding WASM backends.
+pub struct SceneTree {
+    pool: engine.handles.SlotPool
+    nodes: Vec<SceneNode>
+    root: engine.handles.Handle
+    draw_queue: Vec<engine.events.DrawCmd>
+}
+
+pub fn SceneTree.new(capacity: u64) -> SceneTree {
+    let pool = engine.handles.SlotPool.new(capacity)
+    let nodes = Vec.with_capacity<SceneNode>(capacity)
+    let root_h = pool.alloc()
+    let inv = engine.handles.Handle.invalid()
+    nodes.push(SceneNode {
+        kind: .Root
+        local_tx: Transform2D.identity()
+        world_x: 0.0
+        world_y: 0.0
+        world_scale_x: 1.0
+        world_scale_y: 1.0
+        z_index: 0
+        visible: true
+        resource_id: 0
+        tag_id: 0
+        parent: inv
+        first_child: inv
+        next_sibling: inv
+    })
+    SceneTree {
+        pool
+        nodes
+        root: root_h
+        draw_queue: Vec.with_capacity<engine.events.DrawCmd>(capacity)
+    }
+}
+
+pub fn SceneTree.spawn(
+    mut tree: SceneTree
+    parent: engine.handles.Handle
+    kind: NodeKind
+    local_tx: Transform2D
+    resource_id: u32
+    z_index: i32
+    tag_id: u32
+) -> engine.handles.Handle {
+    let safe_parent = if tree.pool.is_alive(parent) { parent } else { tree.root }
+    let h = tree.pool.alloc()
+    let inv = engine.handles.Handle.invalid()
+    let node = SceneNode {
+        kind
+        local_tx
+        world_x: local_tx.x
+        world_y: local_tx.y
+        world_scale_x: local_tx.scale_x
+        world_scale_y: local_tx.scale_y
+        z_index
+        visible: true
+        resource_id
+        tag_id
+        parent: safe_parent
+        first_child: inv
+        next_sibling: inv
+    }
+    let idx = h.idx.to_u64()
+    if idx < tree.nodes.len() {
+        tree.nodes[idx] = node
+    } else {
+        tree.nodes.push(node)
+    }
+    // Prepend into parent's intrusive child list.
+    if tree.pool.resolve(safe_parent) is .Some(p_idx) {
+        let prev_first = tree.nodes[p_idx].first_child
+        tree.nodes[idx].next_sibling = prev_first
+        tree.nodes[p_idx].first_child = h
+    }
+    h
+}
+
+pub fn SceneTree.set_position(mut tree: SceneTree, h: engine.handles.Handle, x: f32, y: f32) -> bool {
+    let .Some(idx) = tree.pool.resolve(h) else { return false }
+    tree.nodes[idx].local_tx.x = engine.fx.clamp_finite(x, -10000.0, 10000.0, 0.0)
+    tree.nodes[idx].local_tx.y = engine.fx.clamp_finite(y, -10000.0, 10000.0, 0.0)
+    true
+}
+
+pub fn SceneTree.set_visible(mut tree: SceneTree, h: engine.handles.Handle, visible: bool) -> bool {
+    let .Some(idx) = tree.pool.resolve(h) else { return false }
+    tree.nodes[idx].visible = visible
+    true
+}
+
+pub fn SceneTree.get_world_pos(tree: SceneTree, h: engine.handles.Handle) -> Option<(f32, f32)> {
+    let .Some(idx) = tree.pool.resolve(h) else { return .None }
+    .Some((tree.nodes[idx].world_x, tree.nodes[idx].world_y))
+}
+
+pub fn SceneTree.despawn(mut tree: SceneTree, h: engine.handles.Handle) -> bool {
+    if h == tree.root {
+        return false
+    }
+    let .Some(idx) = tree.pool.resolve(h) else { return false }
+    let parent_h = tree.nodes[idx].parent
+    let next_sib = tree.nodes[idx].next_sibling
+    if tree.pool.resolve(parent_h) is .Some(p_idx) {
+        let cur = tree.nodes[p_idx].first_child
+        if cur == h {
+            tree.nodes[p_idx].first_child = next_sib
+        } else {
+            loop (scan: engine.handles.Handle = cur, guard: u32 = 0) {
+                if guard > 512 || !scan.is_valid() { break }
+                let .Some(s_idx) = tree.pool.resolve(scan) else { break }
+                let nxt = tree.nodes[s_idx].next_sibling
+                if nxt == h {
+                    tree.nodes[s_idx].next_sibling = next_sib
+                    break
+                }
+                continue(nxt, guard + 1)
+            }
+        }
+    }
+    tree.pool.free(h)
+}
+
+/// Propagates local transforms to world transforms across the tree and emits `DrawCmd` entries.
+/// Bounded iterative stack avoids recursion limits on native and WASM targets.
+pub fn SceneTree.propagate_and_collect(mut tree: SceneTree) -> u32 {
+    tree.draw_queue.clear()
+    let stack: Vec<engine.handles.Handle> = Vec.with_capacity<engine.handles.Handle>(64)
+    stack.push(tree.root)
+    let visited: u32 = 0
+    while stack.len() > 0 && visited < 4096 {
+        let last = stack.len() - 1
+        let cur = stack[last]
+        stack.truncate(last)
+        let .Some(idx) = tree.pool.resolve(cur) else { continue }
+        let node = tree.nodes[idx]
+        if !node.visible {
+            continue
+        }
+        let px: f32 = 0.0
+        let py: f32 = 0.0
+        let psx: f32 = 1.0
+        let psy: f32 = 1.0
+        if tree.pool.resolve(node.parent) is .Some(p_idx) {
+            px = tree.nodes[p_idx].world_x
+            py = tree.nodes[p_idx].world_y
+            psx = tree.nodes[p_idx].world_scale_x
+            psy = tree.nodes[p_idx].world_scale_y
+        }
+        let wx = engine.fx.clamp_finite(px + node.local_tx.x * psx, -10000.0, 10000.0, 0.0)
+        let wy = engine.fx.clamp_finite(py + node.local_tx.y * psy, -10000.0, 10000.0, 0.0)
+        let wsx = engine.fx.clamp_finite(psx * node.local_tx.scale_x, 0.01, 100.0, 1.0)
+        let wsy = engine.fx.clamp_finite(psy * node.local_tx.scale_y, 0.01, 100.0, 1.0)
+        tree.nodes[idx].world_x = wx
+        tree.nodes[idx].world_y = wy
+        tree.nodes[idx].world_scale_x = wsx
+        tree.nodes[idx].world_scale_y = wsy
+
+        if node.kind is .Sprite2D | .Panel2D {
+            let cmd_kind: u32 = if node.kind is .Sprite2D { 1 } else { 2 }
+            tree.draw_queue.push(engine.events.DrawCmd {
+                kind: cmd_kind
+                x: wx
+                y: wy
+                w: wsx
+                h: wsy
+                p0: node.resource_id
+                p1: node.tag_id
+                p2: node.z_index.to_f32()
+            })
+        }
+        visited += 1
+        let child = node.first_child
+        loop (c: engine.handles.Handle = child, cguard: u32 = 0) {
+            if cguard > 512 || !c.is_valid() { break }
+            let .Some(c_idx) = tree.pool.resolve(c) else { break }
+            stack.push(c)
+            continue(tree.nodes[c_idx].next_sibling, cguard + 1)
+        }
+    }
+    tree.draw_queue.len().to_u32()
+}

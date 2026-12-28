@@ -300,6 +300,15 @@ kbd {
   letter-spacing: 0.02em;
 }
 
+.reward-art {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--border-steel);
+  background: #0b100d;
+}
+
 .reward-desc {
   font: 400 0.8rem/1.38 system-ui, sans-serif;
   color: var(--text-muted);

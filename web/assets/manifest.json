@@ -1,0 +1,19 @@
+{
+  "board": "./assets/bg_bunker.webp",
+  "enemies": {
+    "0": "./assets/enemy_medic.webp",
+    "1": "./assets/enemy_spore.webp",
+    "2": "./assets/enemy_butcher.webp",
+    "3": "./assets/enemy_patient_zero.webp"
+  },
+  "cards": {
+    "0": "./assets/card_knife.webp",
+    "1": "./assets/card_kevlar.webp",
+    "2": "./assets/card_molotov.webp",
+    "3": "./assets/card_machete.webp",
+    "4": "./assets/card_medkit.webp",
+    "5": "./assets/card_dirty_syringe.webp",
+    "6": "./assets/card_shotgun.webp",
+    "7": "./assets/card_serum.webp"
+  }
+}

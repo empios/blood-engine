@@ -1,0 +1,91 @@
+namespace engine.input
+
+/// Godot-inspired InputMap action IDs (decoupled from DOM KeyEvents or OS keycodes).
+pub const ACTION_CONFIRM: u32 = 1
+pub const ACTION_CANCEL: u32 = 2
+pub const ACTION_END_TURN: u32 = 3
+pub const ACTION_RESTART: u32 = 4
+pub const ACTION_MUTE: u32 = 5
+pub const ACTION_CARD_1: u32 = 11
+pub const ACTION_CARD_2: u32 = 12
+pub const ACTION_CARD_3: u32 = 13
+pub const ACTION_CARD_4: u32 = 14
+pub const ACTION_CARD_5: u32 = 15
+pub const ACTION_CARD_6: u32 = 16
+pub const ACTION_CARD_7: u32 = 17
+
+@derive(Copy, std.Eq, std.Show)
+pub struct InputBinding {
+    key_code: u32
+    action_id: u32
+}
+
+/// Platform-agnostic InputMap with edge detection (`just_pressed` vs held).
+pub struct InputMap {
+    bindings: Vec<InputBinding>
+    pressed_actions: Vec<u32>
+    just_pressed_actions: Vec<u32>
+    pointer_x: f32
+    pointer_y: f32
+    pointer_down: bool
+    pointer_just_pressed: bool
+}
+
+pub fn InputMap.new() -> InputMap {
+    InputMap {
+        bindings: Vec.with_capacity<InputBinding>(32)
+        pressed_actions: Vec.with_capacity<u32>(16)
+        just_pressed_actions: Vec.with_capacity<u32>(16)
+        pointer_x: 0.0
+        pointer_y: 0.0
+        pointer_down: false
+        pointer_just_pressed: false
+    }
+}
+
+pub fn InputMap.bind(mut m: InputMap, key_code: u32, action_id: u32) {
+    m.bindings.push(InputBinding { key_code, action_id })
+}
+
+pub fn InputMap.action_for_key(m: InputMap, key_code: u32) -> Option<u32> {
+    for b in m.bindings {
+        if b.key_code == key_code {
+            return .Some(b.action_id)
+        }
+    }
+    .None
+}
+
+pub fn InputMap.on_key_event(mut m: InputMap, key_code: u32, is_down: bool) {
+    let .Some(act) = m.action_for_key(key_code) else { return }
+    if is_down {
+        if !m.is_pressed(act) {
+            m.pressed_actions.push(act)
+            m.just_pressed_actions.push(act)
+        }
+    } else {
+        m.pressed_actions.retain { a => a != act }
+    }
+}
+
+pub fn InputMap.on_pointer(mut m: InputMap, x: f32, y: f32, is_down: bool) {
+    m.pointer_x = engine.fx.clamp_finite(x, 0.0, 10000.0, 0.0)
+    m.pointer_y = engine.fx.clamp_finite(y, 0.0, 10000.0, 0.0)
+    if is_down && !m.pointer_down {
+        m.pointer_just_pressed = true
+    }
+    m.pointer_down = is_down
+}
+
+pub fn InputMap.is_pressed(m: InputMap, action_id: u32) -> bool {
+    m.pressed_actions.contains(action_id)
+}
+
+pub fn InputMap.is_just_pressed(m: InputMap, action_id: u32) -> bool {
+    m.just_pressed_actions.contains(action_id)
+}
+
+pub fn InputMap.end_frame(mut m: InputMap) {
+    m.just_pressed_actions.clear()
+    m.pointer_just_pressed = false
+}

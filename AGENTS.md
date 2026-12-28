@@ -11,17 +11,19 @@ Przewodnik dla kolejnych iteracji i agentów pracujących nad repozytorium `bloo
 
 ## Zasady architektury
 
-1. **`engine/` musi pozostać czysty i generyczny:**
+1. **`engine/` musi pozostać czysty i generyczny (architektura w stylu Godota):**
    - `caps: []` — zero dostępu do DOM, GPU, FS, sieci, zegara systemowego lub RNG OS.
+   - Moduły: `scene.blood` (`SceneTree`, `Transform2D`, `NodeKind`), `assets.blood` (`AssetRegistry`), `input.blood` (`InputMap`), `backend.blood` (`GameApp`, `RenderBackend`), plus `rng`, `clock`, `handles`, `events` (`Particle.SoA`), `fx`, `snapshot`.
    - Brak nazw/reguł z konkretnej gry (używaj numerycznych ID zdarzeń `AudioEvent`/`FxEvent`/`DrawCmd`).
    - Pamiętaj, że `@derive(std.SoA)` zamyka kolumny `priv std.Vec<F>` w domowym namespace (`engine.events`).
-2. **`games/horror-cards/`:**
+2. **`games/horror-cards/` (SEKTOR ZERO):**
    - `caps: []`, zależność od `engine`, zależność testowa `verify`.
    - Zachowaj niezmienniki domenowe (`where` refinement types w `types.blood`) oraz `deck + hand + discard + exiled == total_cards_owned` z unikalnymi `uid`.
    - Każda nielegalna akcja w `rules.step` zwraca `.Rejected` **bez mutacji stanu** (ten sam `checksum`).
    - Eksporty WASM w `wasm_api.blood` utrzymuj bez `std.Unsafe` (stan sesji w `std.hot`, bufor snapshotu przez `mut dst: [u32]`).
-3. **`web/`:**
+3. **`web/` (backend przeglądarkowy — nie jedyny cel Blood!):**
    - Brak bundlerów, brak `node_modules` — czysty HTML/CSS/ES module + Canvas 2D + proceduralny Web Audio.
+   - `web/assets/` przechowuje zoptymalizowane ilustracje WebP w stylu *Hearthstone* + `manifest.json`.
    - Offsety `SnapshotBuf` w `web/main.js` i `web/smoke.mjs` muszą dokładnie odpowiadać `games/horror-cards/src/render.blood`.
    - Pamiętaj, że WASM zwraca `u64` jako signed `BigInt` w JS (`BigInt.asUintN(64, ...)`).
 4. **Bezpieczeństwo:**

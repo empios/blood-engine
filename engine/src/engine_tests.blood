@@ -94,3 +94,51 @@ test "hasher distinguishes order and values" {
     h2.u32(1)
     assert h1.finish() != h2.finish()
 }
+
+test "scene tree propagates world transforms and despawns cleanly" {
+    let tree = engine.scene.SceneTree.new(16)
+    let parent = tree.spawn(tree.root, .Node2D, engine.scene.Transform2D.at(100.0, 50.0), 0, 0, 1)
+    let child = tree.spawn(parent, .Sprite2D, engine.scene.Transform2D.at(25.0, -10.0), 7, 2, 2)
+    let drawn = tree.propagate_and_collect()
+    assert drawn == 1
+    let pos = tree.get_world_pos(child)
+    assert pos == .Some((125.0, 40.0))
+    assert tree.despawn(child)
+    assert !tree.despawn(tree.root)
+    assert tree.propagate_and_collect() == 0
+}
+
+test "asset registry tracks typed resources" {
+    let reg = engine.assets.AssetRegistry.new(8)
+    let _ = reg.register(10, .Texture, 1280, 720, 0)
+    let _ = reg.register(11, .Texture, 512, 512, 0)
+    let _ = reg.register(20, .Audio, 0, 0, 1)
+    assert reg.count_by_kind(.Texture) == 2
+    assert reg.count_by_kind(.Audio) == 1
+    assert reg.find(11).is_some()
+    assert reg.find(99).is_none()
+}
+
+test "input map handles action bindings and edge detection" {
+    let map = engine.input.InputMap.new()
+    map.bind(69, engine.input.ACTION_END_TURN) // 'E'
+    map.on_key_event(69, true)
+    assert map.is_pressed(engine.input.ACTION_END_TURN)
+    assert map.is_just_pressed(engine.input.ACTION_END_TURN)
+    map.end_frame()
+    assert map.is_pressed(engine.input.ACTION_END_TURN)
+    assert !map.is_just_pressed(engine.input.ACTION_END_TURN)
+    map.on_key_event(69, false)
+    assert !map.is_pressed(engine.input.ACTION_END_TURN)
+}
+
+test "headless render backend submits scene frame" {
+    let tree = engine.scene.SceneTree.new(8)
+    let _ = tree.spawn(tree.root, .Panel2D, engine.scene.Transform2D.at(10.0, 20.0), 1, 0, 0)
+    let count = tree.propagate_and_collect()
+    assert count == 1
+    provide { engine.backend.RenderBackend.Headless } {
+        engine.backend.submit_scene_frame(tree, 1280, 720)
+    }
+}
+

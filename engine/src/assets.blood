@@ -1,0 +1,54 @@
+namespace engine.assets
+
+/// Typed asset handle kinds mirroring Godot's ResourceUID / ResourceLoader concept.
+@derive(Copy, std.Eq, std.Show)
+pub enum AssetKind {
+    Texture
+    Audio
+    Scene
+    Shader
+    Font
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct AssetEntry {
+    id: u32
+    kind: AssetKind
+    width: u32
+    height: u32
+    flags: u32
+}
+
+/// Platform-agnostic resource registry.
+/// Games register asset IDs + dimensions once; native (`pkg/gpu`) and web (Canvas 2D) backends bind them to actual files.
+pub struct AssetRegistry {
+    entries: Vec<AssetEntry>
+}
+
+pub fn AssetRegistry.new(capacity: u64) -> AssetRegistry {
+    AssetRegistry { entries: Vec.with_capacity<AssetEntry>(capacity) }
+}
+
+pub fn AssetRegistry.register(mut reg: AssetRegistry, id: u32, kind: AssetKind, width: u32, height: u32, flags: u32) -> u32 {
+    reg.entries.push(AssetEntry { id, kind, width, height, flags })
+    id
+}
+
+pub fn AssetRegistry.find(reg: AssetRegistry, id: u32) -> Option<AssetEntry> {
+    for entry in reg.entries {
+        if entry.id == id {
+            return .Some(entry)
+        }
+    }
+    .None
+}
+
+pub fn AssetRegistry.count_by_kind(reg: AssetRegistry, kind: AssetKind) -> u32 {
+    let n: u32 = 0
+    for entry in reg.entries {
+        if entry.kind == kind {
+            n += 1
+        }
+    }
+    n
+}

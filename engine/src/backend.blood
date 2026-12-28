@@ -1,0 +1,34 @@
+namespace engine.backend
+
+/// Godot-style lifecycle contract implemented by any game running on `blood-engine`.
+/// Decouples simulation from the host backend (Web/WASM Canvas 2D today; `pkg/ui` / `pkg/gpu` native desktop later).
+pub trait GameApp<Action> {
+    fn on_ready(mut app: Self)
+    fn on_physics_process(mut app: Self, fixed_dt: f32)
+    fn on_process(mut app: Self, dt: f32)
+    fn on_action(mut app: Self, action: Action) -> bool
+    fn on_draw(app: Self, mut cmds: Vec<engine.events.DrawCmd>)
+}
+
+/// Platform renderer effect boundary so game loops never depend directly on DOM, Canvas, or wgpu.
+pub service RenderBackend {
+    fn begin_frame(width: u32, height: u32)
+    fn submit_draw(cmd: engine.events.DrawCmd)
+    fn end_frame()
+}
+
+/// Headless no-op render backend used in tests, replay verification, and dedicated servers.
+pub layer RenderBackend.Headless: RenderBackend {
+    fn begin_frame(_width: u32, _height: u32) {}
+    fn submit_draw(_cmd: engine.events.DrawCmd) {}
+    fn end_frame() {}
+}
+
+/// Headless frame driver demonstrating the Godot-like `_physics_process` -> `_process` -> `_draw` loop.
+pub fn submit_scene_frame(tree: engine.scene.SceneTree, width: u32, height: u32) needs { RenderBackend } {
+    RenderBackend.begin_frame(width, height)
+    for cmd in tree.draw_queue {
+        RenderBackend.submit_draw(cmd)
+    }
+    RenderBackend.end_frame()
+}
