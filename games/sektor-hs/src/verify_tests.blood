@@ -1,17 +1,17 @@
 namespace sektor_hs.verify_tests
 
 @derive(Copy)
-pub struct HsMachine {}
+pub struct BslMachine {}
 
-impl verify.Model<sektor_hs.verify_model.HsModelState, sektor_hs.verify_model.HsModelAction> for HsMachine {
-    fn init(_m: Self, mut out: Vec<sektor_hs.verify_model.HsModelState>) {
+impl verify.Model<sektor_hs.verify_model.BslModelState, sektor_hs.verify_model.BslModelAction> for BslMachine {
+    fn init(_m: Self, mut out: Vec<sektor_hs.verify_model.BslModelState>) {
         out.push(sektor_hs.verify_model.initial())
     }
 
-    fn actions(_m: Self, s: sektor_hs.verify_model.HsModelState, mut out: Vec<sektor_hs.verify_model.HsModelAction>) {
-        let all: [sektor_hs.verify_model.HsModelAction; 9] = [
-            .Start, .PlayMinion, .AttackFace, .AttackTaunt, .EndTurn,
-            .EnemyResolveSurvive, .EnemyResolveKillPlayer, .KillEnemy, .Restart
+    fn actions(_m: Self, s: sektor_hs.verify_model.BslModelState, mut out: Vec<sektor_hs.verify_model.BslModelAction>) {
+        let all: [sektor_hs.verify_model.BslModelAction; 12] = [
+            .Start, .PlayUnit, .PlaceBarrier, .ApplyBio, .ApplyFire, .Overdrive,
+            .InfectMutate, .EndTurn, .EnemyBreachKill, .EnemyBlockedByBarrier, .KillBoss, .Restart
         ]
         for a in all {
             if sektor_hs.verify_model.apply(s, a).is_some() {
@@ -20,32 +20,41 @@ impl verify.Model<sektor_hs.verify_model.HsModelState, sektor_hs.verify_model.Hs
         }
     }
 
-    fn step(_m: Self, s: sektor_hs.verify_model.HsModelState, a: sektor_hs.verify_model.HsModelAction) -> Option<sektor_hs.verify_model.HsModelState> {
+    fn step(_m: Self, s: sektor_hs.verify_model.BslModelState, a: sektor_hs.verify_model.BslModelAction) -> Option<sektor_hs.verify_model.BslModelState> {
         sektor_hs.verify_model.apply(s, a)
     }
 
-    fn check(_m: Self, s: sektor_hs.verify_model.HsModelState, mut broken: Vec<verify.FailureId>) {
-        let total = s.deck.to_u64() + s.hand.to_u64() + s.board.to_u64() + s.grave.to_u64()
+    fn check(_m: Self, s: sektor_hs.verify_model.BslModelState, mut broken: Vec<verify.FailureId>) {
+        let total = s.deck.to_u64() + s.hand.to_u64() + s.board_cards.to_u64() + s.grave.to_u64()
         if total != s.total.to_u64() {
-            broken.push(verify.FailureId.invariant("hs_card_conservation", .Custom("pile sum != total")))
+            broken.push(verify.FailureId.invariant("bsl_card_conservation", .Custom("pile sum != total")))
         }
-        if s.enemy_has_taunt && sektor_hs.verify_model.apply(s, .AttackFace).is_some() {
-            broken.push(verify.FailureId.invariant("hs_taunt_bypassed", .Custom("AttackFace allowed while Taunt active")))
+        if s.tile_bio > 0 && s.tile_fire > 0 {
+            broken.push(verify.FailureId.invariant("bsl_chem_disjoint", .Custom("bio and fire coexisted on tile")))
         }
-        if s.phase == 2 && sektor_hs.verify_model.apply(s, .AttackTaunt).is_some() {
-            broken.push(verify.FailureId.invariant("hs_enemy_turn_attack", .Custom("Player attacked during EnemyTurn")))
+        if s.overload > 4 || s.locked_next > 4 {
+            broken.push(verify.FailureId.invariant("bsl_bounded_overload", .Custom("overload/locked exceeded 4")))
+        }
+        if s.infection >= 3 {
+            broken.push(verify.FailureId.invariant("bsl_infection_reset", .Custom("infection stayed >= 3 without mutating")))
+        }
+        if s.barrier_up && sektor_hs.verify_model.apply(s, .EnemyBreachKill).is_some() {
+            broken.push(verify.FailureId.invariant("bsl_barrier_blocks_breach", .Custom("Enemy breached blocked col")))
+        }
+        if s.phase != 1 && sektor_hs.verify_model.apply(s, .PlayUnit).is_some() {
+            broken.push(verify.FailureId.invariant("bsl_turn_safety", .Custom("Player acted outside PlayerTurn")))
         }
         if s.phase == 3 && !s.player_alive {
-            broken.push(verify.FailureId.invariant("hs_no_win_after_death", .Custom("Victory while dead")))
+            broken.push(verify.FailureId.invariant("bsl_no_win_after_death", .Custom("Victory while dead")))
         }
     }
 }
 
-test "verify: sektor_hs proves Taunt rule, turn safety, card conservation, and deadlock freedom" {
-    let sp = verify.spec<HsMachine, sektor_hs.verify_model.HsModelState, sektor_hs.verify_model.HsModelAction>(HsMachine {})
+test "verify: BSL-4 proves chemistry disjointness, barrier safety, overload bounds, card conservation, and deadlock freedom" {
+    let sp = verify.spec<BslMachine, sektor_hs.verify_model.BslModelState, sektor_hs.verify_model.BslModelAction>(BslMachine {})
     let _space = sp.explore(verify.ExploreOptions {
-        name: "sektor_hs_model"
-        max_states: .Some(5000)
+        name: "bsl4_protocol_model"
+        max_states: .Some(15000)
         deadlock: true
     })
 }

@@ -5,103 +5,132 @@ priv fn start_match(seed: u64) -> (sektor_hs.types.MatchState, engine.events.Eve
     let eb = engine.events.EventBuffer.new(32, 32)
     assert sektor_hs.rules.step(mut g, .StartMatch, mut eb) == .Applied
     assert g.phase == .PlayerTurn
-    assert g.player.mana == 1 && g.player.max_mana == 1
-    assert g.player.hand.len() == 4
+    assert g.ap == 4
+    assert g.hand.len() == 5
+    assert g.enemy_lane[1].is_present()
+    assert g.enemy_lane[2].is_present()
     (g, eb)
 }
 
-test "summoning sickness vs charge, and turn wake-up" {
+test "fixed 2x5 corridor never shifts columns on death and supports MoveUnit" {
     let (g, eb) = start_match(101)
-    g.player.mana = 5
-    g.player.hand.clear()
-    g.player.hand.push(sektor_hs.types.CardInst { uid: 901, kind: sektor_hs.cards.CARD_GUARD })
-    g.player.hand.push(sektor_hs.types.CardInst { uid: 902, kind: sektor_hs.cards.CARD_SCOUT })
-    g.player.total_cards_owned = sektor_hs.types.side_card_count(g.player)
+    g.ap = 6
+    g.hand.clear()
+    g.hand.push(sektor_hs.types.CardInst { uid: 901, kind: sektor_hs.cards.CARD_SCOUT })
+    g.hand.push(sektor_hs.types.CardInst { uid: 902, kind: sektor_hs.cards.CARD_KNIFE })
+    g.total_cards_owned = sektor_hs.types.player_card_total(g)
 
-    // Guard (no charge) sleeps on summoning turn.
-    assert sektor_hs.rules.step(mut g, .PlayCard { hand_idx: 0, target: 254 }, mut eb) == .Applied
-    assert !g.player.board[0].can_attack
+    // Place Scout in col 0 (DESANT = can act immediately)
+    assert sektor_hs.rules.step(mut g, .PlayCard { hand_idx: 0, target_col: 0, push_dir: 0 }, mut eb) == .Applied
+    assert g.player_lane[0].is_present()
+    assert g.player_lane[0].can_act()
+
+    // Kill Spore in col 1 using Knife (crit 4 DMG because bio==0 on col 1!)
+    assert sektor_hs.rules.step(mut g, .PlayCard { hand_idx: 0, target_col: 1, push_dir: 0 }, mut eb) == .Applied
+    assert !g.enemy_lane[1].is_present()
+    // Infected Medic MUST stay in col 2 (ZERO shifting!)
+    assert g.enemy_lane[2].is_present()
+    assert g.enemy_lane[2].kind.to_u32() == sektor_hs.cards.CARD_INF_MEDIC
+
+    // MoveUnit shifts Scout from col 0 -> col 1 once per turn (1 AP)
+    assert sektor_hs.rules.step(mut g, .MoveUnit { from_col: 0, to_col: 1 }, mut eb) == .Applied
+    assert !g.player_lane[0].is_present()
+    assert g.player_lane[1].is_present()
     let cs = sektor_hs.rules.checksum(g)
-    assert sektor_hs.rules.step(mut g, .Attack { attacker_idx: 0, target: 255 }, mut eb) == .Rejected
+    assert sektor_hs.rules.step(mut g, .MoveUnit { from_col: 1, to_col: 2 }, mut eb) == .Rejected
     assert sektor_hs.rules.checksum(g) == cs
-
-    // Scout (charge) attacks immediately!
-    assert sektor_hs.rules.step(mut g, .PlayCard { hand_idx: 0, target: 254 }, mut eb) == .Applied
-    assert g.player.board[1].can_attack
-    assert sektor_hs.rules.step(mut g, .Attack { attacker_idx: 1, target: 255 }, mut eb) == .Applied
-    assert g.enemy.hero_hp == 28
-    assert !g.player.board[1].can_attack
+    assert g.invariants_hold()
 }
 
-test "taunt blocks attacking hero and non-taunt minions" {
+test "aerosol ignition chains across bio tiles and keeps bio*fire==0" {
     let (g, eb) = start_match(202)
-    g.player.board.push(sektor_hs.types.Minion {
-        uid: 801, kind: sektor_hs.cards.CARD_TROOPER, atk: 4, hp: 3, max_hp: 3
-        taunt: false, charge: true, can_attack: true, attacks_left: 1, deathrattle_dmg: 0, deathrattle_draw: 0
-    })
-    g.enemy.board.push(sektor_hs.types.Minion {
-        uid: 802, kind: sektor_hs.cards.CARD_SCOUT, atk: 2, hp: 1, max_hp: 1
-        taunt: false, charge: false, can_attack: false, attacks_left: 0, deathrattle_dmg: 0, deathrattle_draw: 0
-    })
-    g.enemy.board.push(sektor_hs.types.Minion {
-        uid: 803, kind: sektor_hs.cards.CARD_GUARD, atk: 2, hp: 4, max_hp: 4
-        taunt: true, charge: false, can_attack: false, attacks_left: 0, deathrattle_dmg: 0, deathrattle_draw: 0
-    })
-    g.player.total_cards_owned = sektor_hs.types.side_card_count(g.player)
-    g.enemy.total_cards_owned = sektor_hs.types.side_card_count(g.enemy)
+    g.ap = 6
+    g.tiles[1].bio = 1
+    g.tiles[2].bio = 2
+    g.tiles[3].bio = 1
+    g.enemy_lane[2].hp = 4
+    g.hand.clear()
+    g.hand.push(sektor_hs.types.CardInst { uid: 801, kind: sektor_hs.cards.CARD_MOLOTOV })
+    g.total_cards_owned = sektor_hs.types.player_card_total(g)
 
-    // Cannot hit hero or non-Taunt Scout!
-    let cs = sektor_hs.rules.checksum(g)
-    assert sektor_hs.rules.step(mut g, .Attack { attacker_idx: 0, target: 255 }, mut eb) == .Rejected
-    assert sektor_hs.rules.step(mut g, .Attack { attacker_idx: 0, target: 0 }, mut eb) == .Rejected
-    assert sektor_hs.rules.checksum(g) == cs
+    // Preview detects aerosol chain across cols 1, 2, 3!
+    let prev = sektor_hs.rules.compute_preview(g, .PlayCard { hand_idx: 0, target_col: 2, push_dir: 0 })
+    assert prev.valid == 1
+    assert (prev.chain_mask & (1 << 2)) != 0
+    assert prev.dmg_at(2) == 4 // 2 * bio(2) = 4
 
-    // Can hit Taunt Guard!
-    assert sektor_hs.rules.step(mut g, .Attack { attacker_idx: 0, target: 1 }, mut eb) == .Applied
-    assert g.enemy.board.len() == 1 // Guard (4hp) took 4 dmg and died!
-    assert g.player.board[0].hp == 1 // Trooper (3hp) took 2 dmg from Guard!
+    assert sektor_hs.rules.step(mut g, .PlayCard { hand_idx: 0, target_col: 2, push_dir: 0 }, mut eb) == .Applied
+    // Spore in col 1 (2 hp) and Medic in col 2 (4 hp) should both die from aerosol blast!
+    assert !g.enemy_lane[1].is_present()
+    assert !g.enemy_lane[2].is_present()
+    for c in 0..sektor_hs.types.COLS {
+        assert !(g.tiles[c].bio > 0 && g.tiles[c].fire > 0)
+    }
+    assert g.invariants_hold()
 }
 
-test "mana growth, spells, hero power, deathrattle, and AI turn" {
+test "machete silences spore ODWET and shotgun pushes with wall collision" {
     let (g, eb) = start_match(303)
-    g.player.mana = 6
-    g.player.max_mana = 6
-    g.player.hero_hp = 20
-    g.player.hand.clear()
-    g.player.hand.push(sektor_hs.types.CardInst { uid: 701, kind: sektor_hs.cards.CARD_MOLOTOV })
-    g.player.hand.push(sektor_hs.types.CardInst { uid: 702, kind: sektor_hs.cards.CARD_SERUM })
-    g.enemy.board.push(sektor_hs.types.Minion {
-        uid: 703, kind: sektor_hs.cards.CARD_SPORE_TOKEN, atk: 1, hp: 2, max_hp: 2
-        taunt: false, charge: false, can_attack: false, attacks_left: 0, deathrattle_dmg: 1, deathrattle_draw: 0
-    })
-    g.player.total_cards_owned = sektor_hs.types.side_card_count(g.player)
-    g.enemy.total_cards_owned = sektor_hs.types.side_card_count(g.enemy)
+    g.ap = 8
+    g.tiles[1].bio = 0
+    g.tiles[2].bio = 0
+    g.enemy_lane[0] = sektor_hs.types.Unit {
+        uid: 750, kind: sektor_hs.cards.CARD_BUTCHER.to_u8(), col: 0
+        atk: 3, hp: 7, max_hp: 7, armor: 0, infection: 0
+        flags: sektor_hs.types.UF_PRESENT | sektor_hs.types.UF_TOKEN
+        intent_kind: sektor_hs.types.INTENT_CRUSH_PUSH, intent_val: 3, intent_dir: 1
+    }
+    g.hand.clear()
+    g.hand.push(sektor_hs.types.CardInst { uid: 701, kind: sektor_hs.cards.CARD_MACHETE })
+    g.hand.push(sektor_hs.types.CardInst { uid: 702, kind: sektor_hs.cards.CARD_SHOTGUN })
+    g.total_cards_owned = sektor_hs.types.player_card_total(g)
 
-    // Molotov kills 1/2 spore token -> triggers Deathrattle dealing 1 dmg to player!
-    assert sektor_hs.rules.step(mut g, .PlayCard { hand_idx: 0, target: 254 }, mut eb) == .Applied
-    assert g.enemy.board.len() == 0
-    assert g.player.hero_hp == 19
+    // Machete kills Spore at col 1 silently -> ZERO bio spawned on col 1!
+    assert sektor_hs.rules.step(mut g, .PlayCard { hand_idx: 0, target_col: 1, push_dir: 0 }, mut eb) == .Applied
+    assert !g.enemy_lane[1].is_present()
+    assert g.tiles[1].bio == 0
 
-    // Serum heals 5 and draws 1!
-    assert sektor_hs.rules.step(mut g, .PlayCard { hand_idx: 0, target: 254 }, mut eb) == .Applied
-    assert g.player.hero_hp == 24
+    // Shotgun blasts Butcher (7 HP) in col 0 for 5 -> 2 HP, pushes left into wall (-1) for +2 collision = DEAD!
+    assert sektor_hs.rules.step(mut g, .PlayCard { hand_idx: 0, target_col: 0, push_dir: -1 }, mut eb) == .Applied
+    assert !g.enemy_lane[0].is_present()
+    assert g.enemy_hp == 28 // 2 boss penetration DMG!
+    assert g.invariants_hold()
+}
 
-    // Hero Power costs 2 mana, gives +2 armor +1 hp, once per turn!
-    g.player.mana = 2
-    assert sektor_hs.rules.step(mut g, .UseHeroPower, mut eb) == .Applied
-    assert g.player.armor == 2 && g.player.hero_hp == 25
-    assert sektor_hs.rules.step(mut g, .UseHeroPower, mut eb) == .Rejected
+test "overdrive locks AP next turn, silent turn drops noise, and protocol places barrier" {
+    let (g, eb) = start_match(404)
+    g.noise = 3
+    // Overdrive grants +1 AP (4 -> 5), raises overload=1, locked_ap=1, noise=4
+    assert sektor_hs.rules.step(mut g, .Overdrive, mut eb) == .Applied
+    assert g.ap == 5 && g.overload == 1 && g.locked_ap == 1 && g.noise == 4
 
-    // End turn -> AI takes steps until PlayerTurn resumes with max_mana == 7.
+    // Protocol [H] costs 2 AP (0 noise) and places Barrier in col 1
+    assert sektor_hs.rules.step(mut g, .UseProtocol { target_col: 1 }, mut eb) == .Applied
+    assert g.player_lane[1].is_present() && g.player_lane[1].is_barrier() && g.player_lane[1].hp == 3
+    assert g.ap == 3
+    assert sektor_hs.rules.step(mut g, .UseProtocol { target_col: 2 }, mut eb) == .Rejected
+
+    // Push overload to max (4), then 5th triggers short-circuit (-2 HP)!
+    assert sektor_hs.rules.step(mut g, .Overdrive, mut eb) == .Applied
+    assert sektor_hs.rules.step(mut g, .Overdrive, mut eb) == .Applied
+    assert sektor_hs.rules.step(mut g, .Overdrive, mut eb) == .Applied
+    let hp_before = g.player_hp
+    assert sektor_hs.rules.step(mut g, .Overdrive, mut eb) == .Applied
+    assert g.player_hp == hp_before - 2
+
+    // End turn -> AI resolves -> next PlayerTurn has locked AP applied & reserve capped!
     assert sektor_hs.rules.step(mut g, .EndTurn, mut eb) == .Applied
-    assert g.phase == .EnemyTurn
-    for _ in 0..20 {
+    for _ in 0..10 {
         if g.phase != .EnemyTurn { break }
         assert sektor_hs.rules.step(mut g, .AiStep, mut eb) == .Applied
     }
     assert g.phase == .PlayerTurn || g.phase == .Defeat || g.phase == .Victory
     if g.phase == .PlayerTurn {
-        assert g.player.max_mana == 7
+        // Silent turn test next
+        g.turn_noise_spent = 0
+        g.noise = 5
+        assert sektor_hs.rules.step(mut g, .EndTurn, mut eb) == .Applied
+        assert g.noise == 3
     }
     assert g.invariants_hold()
 }

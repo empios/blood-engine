@@ -13,15 +13,22 @@ pub struct HsSession {
     replay_mode: bool
 }
 
+fn decode_push_dir(b: u32) -> i8 {
+    let raw = (b >> 8) & 0xFF
+    if raw == 1 { -1 } else if raw == 2 { 1 } else { 0 }
+}
+
 fn decode_action(kind: u32, a: u32, b: u32) -> Option<sektor_hs.types.Action> {
     match kind {
         0 => .Some(.StartMatch)
-        1 => .Some(.PlayCard { hand_idx: (a & 0xFF).to_u8(), target: (b & 0xFF).to_u8() })
-        2 => .Some(.Attack { attacker_idx: (a & 0xFF).to_u8(), target: (b & 0xFF).to_u8() })
-        3 => .Some(.UseHeroPower)
+        1 => .Some(.PlayCard { hand_idx: (a & 0xFF).to_u8(), target_col: (b & 0xFF).to_u8(), push_dir: decode_push_dir(b) })
+        2 => .Some(.Attack { col: (a & 0xFF).to_u8() })
+        3 => .Some(.UseProtocol { target_col: (a & 0xFF).to_u8() })
         4 => .Some(.EndTurn)
         5 => .Some(.AiStep)
         6 => .Some(.Restart { seed: a.to_u64() | (b.to_u64() << 32) })
+        7 => .Some(.MoveUnit { from_col: (a & 0xFF).to_u8(), to_col: (b & 0xFF).to_u8() })
+        8 => .Some(.Overdrive)
         _ => .None
     }
 }
@@ -37,11 +44,14 @@ pub fn hs_abi_version() -> u32 { sektor_hs.render.ABI_VERSION }
 @export("hs_init")
 pub fn hs_init(seed_lo: u32, seed_hi: u32) -> u64 {
     let seed = seed_lo.to_u64() | (seed_hi.to_u64() << 32)
+    let fx = engine.fx.FxState.new(seed, 80)
+    // Sparks originate at the bottom-left 2x5 LED AP rail instead of the old candle!
+    fx.set_ambient_anchor(140.0, 626.0, 92.0)
     let session = HsSession {
         game: sektor_hs.rules.new_match(seed)
-        fx: engine.fx.FxState.new(seed, 80)
+        fx
         events: engine.events.EventBuffer.new(32, 32)
-        snap_buf: engine.snapshot.SnapshotBuf.new(640)
+        snap_buf: engine.snapshot.SnapshotBuf.new(768)
         event_buf: engine.snapshot.SnapshotBuf.new(256)
         replay_kinds: Vec.with_capacity<u32>(128)
         replay_a: Vec.with_capacity<u32>(128)
@@ -61,6 +71,31 @@ pub fn hs_destroy(handle: u64) -> u32 {
     if std.hot.try_box_drop<HsSession>(handle) { 1 } else { 0 }
 }
 
+@export("hs_preview")
+pub fn hs_preview(handle: u64, mode: u32, a: u32, b: u32) -> u32 {
+    std.hot.try_with_box_mut<HsSession, u32>(handle) { mut s =>
+        if mode == 0 {
+            s.game.preview = sektor_hs.types.PreviewState.idle()
+        } else {
+            let act_opt: Option<sektor_hs.types.Action> = match mode {
+                1 => .Some(.PlayCard { hand_idx: (a & 0xFF).to_u8(), target_col: (b & 0xFF).to_u8(), push_dir: decode_push_dir(b) })
+                2 => .Some(.Attack { col: (a & 0xFF).to_u8() })
+                3 => .Some(.UseProtocol { target_col: (a & 0xFF).to_u8() })
+                4 => .Some(.MoveUnit { from_col: (a & 0xFF).to_u8(), to_col: (b & 0xFF).to_u8() })
+                5 => .Some(.Overdrive)
+                _ => .None
+            }
+            if act_opt is .Some(act) {
+                s.game.preview = sektor_hs.rules.compute_preview(s.game, act)
+            } else {
+                s.game.preview = sektor_hs.types.PreviewState.idle()
+            }
+        }
+        sektor_hs.render.encode_snapshot(s.game, s.fx, mut s.snap_buf)
+        1
+    } ?? 0
+}
+
 @export("hs_step")
 pub fn hs_step(handle: u64, kind: u32, a: u32, b: u32) -> u32 {
     let .Some(action) = decode_action(kind, a, b) else { return 2 }
@@ -68,6 +103,7 @@ pub fn hs_step(handle: u64, kind: u32, a: u32, b: u32) -> u32 {
         let outcome = sektor_hs.rules.step(mut s.game, action, mut s.events)
         sektor_hs.render.consume_fx_events(s.events, mut s.fx)
         if outcome is .Applied {
+            s.game.preview = sektor_hs.types.PreviewState.idle()
             if !s.replay_mode {
                 match action {
                     .Restart { seed } => {
@@ -76,6 +112,7 @@ pub fn hs_step(handle: u64, kind: u32, a: u32, b: u32) -> u32 {
                         s.replay_b.clear()
                         s.replay_seed = seed
                         s.fx.reset(seed)
+                        s.fx.set_ambient_anchor(140.0, 626.0, 92.0)
                     }
                     _ => {
                         if s.replay_kinds.len() < 4096 {
@@ -100,8 +137,9 @@ pub fn hs_step(handle: u64, kind: u32, a: u32, b: u32) -> u32 {
 pub fn hs_tick(handle: u64, dt_ms: u32) -> u32 {
     let dt_sec = dt_ms.to_f32() * 0.001
     let res = std.hot.try_with_box_mut<HsSession, u32>(handle) { mut s =>
-        let low = s.game.player.hero_hp <= 10
-        s.fx.advance(dt_sec, low)
+        let high_stress = s.game.player_hp <= 10 || s.game.noise >= 7 || s.game.overload > 0
+        s.fx.advance(dt_sec, high_stress)
+        sektor_hs.render.tick_hazard_particles(s.game, mut s.fx)
         sektor_hs.render.encode_snapshot(s.game, s.fx, mut s.snap_buf)
         1
     }
@@ -137,6 +175,7 @@ pub fn hs_replay_begin(handle: u64) -> u32 {
     std.hot.try_with_box_mut<HsSession, u32>(handle) { mut s =>
         s.game = sektor_hs.rules.new_match(s.replay_seed)
         s.fx.reset(s.replay_seed)
+        s.fx.set_ambient_anchor(140.0, 626.0, 92.0)
         s.events.clear()
         s.replay_mode = true
         rebuild_snap(mut s)

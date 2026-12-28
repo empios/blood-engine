@@ -1,5 +1,9 @@
 namespace sektor_hs.rules
 
+pub fn col_cx(col: u64) -> f32 {
+    335.0 + col.to_f32() * 142.0
+}
+
 pub fn shuffle_cards(mut r: engine.rng.StreamRng, mut pile: Vec<sektor_hs.types.CardInst>) {
     let n = pile.len()
     if n <= 1 { return }
@@ -15,91 +19,429 @@ pub fn shuffle_cards(mut r: engine.rng.StreamRng, mut pile: Vec<sektor_hs.types.
     }
 }
 
-priv fn bump_anim(mut g: sektor_hs.types.MatchState, kind: u32, src: u32, dst: u32, amount: i32) {
-    g.anim = sektor_hs.types.CombatAnim { kind, src_slot: src, dst_slot: dst, amount, seq: g.anim.seq + 1 }
+priv fn push_log(mut g: sektor_hs.types.MatchState, code: u32, col: u32, src_kind: u32, val: u32, noise_delta: i32, flags: u32) {
+    let entry = sektor_hs.types.LogEntry {
+        turn_code: (g.turn & 0xFFFF) | ((code & 0xFFFF) << 16)
+        col_val: (col & 0xFF) | ((src_kind & 0xFF) << 8) | ((val & 0xFFFF) << 16)
+        noise_flags: ((noise_delta & 0xFF).to_u32()) | ((flags & 0xFFFFFF) << 8)
+    }
+    if g.logs.len() >= sektor_hs.types.LOG_CAP {
+        let lim = g.logs.len() - 1
+        for i in 0..lim {
+            g.logs[i] = g.logs[i + 1]
+        }
+        g.logs.truncate(lim)
+    }
+    g.logs.push(entry)
 }
 
-priv fn damage_hero(mut s: sektor_hs.types.Side, amount: u32, mut eb: engine.events.EventBuffer, is_player: bool) {
+priv fn bump_anim(mut g: sektor_hs.types.MatchState, kind: u32, src_col: u32, dst_col: u32, amount: i32) {
+    g.anim = sektor_hs.types.CombatAnim { kind, src_col, dst_col, amount, seq: g.anim.seq + 1 }
+}
+
+priv fn damage_player_hero(mut g: sektor_hs.types.MatchState, amount: u32, mut eb: engine.events.EventBuffer) {
     if amount == 0 { return }
-    let absorbed = if s.armor >= amount { amount } else { s.armor }
-    s.armor = sektor_hs.types.clamp_armor(sektor_hs.types.sub_sat(s.armor, absorbed))
+    let absorbed = if g.player_armor >= amount { amount } else { g.player_armor }
+    g.player_armor = sektor_hs.types.clamp_armor(sektor_hs.types.sub_sat(g.player_armor, absorbed))
     let rem = sektor_hs.types.sub_sat(amount, absorbed)
     if rem > 0 {
-        s.hero_hp = sektor_hs.types.clamp_hero_hp(sektor_hs.types.sub_sat(s.hero_hp, rem))
+        g.player_hp = sektor_hs.types.clamp_hero_hp(sektor_hs.types.sub_sat(g.player_hp, rem))
         eb.push_audio(sektor_hs.types.CUE_HIT, 1.0, rem.to_f32())
-        eb.push_fx(sektor_hs.types.FX_SHAKE, 0.0, 0.0, 10.0, 0.22)
-        eb.push_fx(sektor_hs.types.FX_BLOOD, 640.0, if is_player { 600.0 } else { 110.0 }, 16.0, 0.45)
-        if is_player {
-            eb.push_fx(sektor_hs.types.FX_FLASH_DMG, 0.0, 0.0, 0.55, 0.18)
-            if s.hero_hp <= 10 && s.hero_hp > 0 {
-                eb.push_audio(sektor_hs.types.CUE_HEARTBEAT, 0.95, s.hero_hp.to_f32())
-            }
+        eb.push_fx(sektor_hs.types.FX_SHAKE, 0.0, 0.0, 11.0, 0.24)
+        eb.push_fx(sektor_hs.types.FX_BLOOD, 140.0, 560.0, 16.0, 0.45)
+        eb.push_fx(sektor_hs.types.FX_FLASH_DMG, 0.0, 0.0, 0.52, 0.18)
+        if g.player_hp <= 10 && g.player_hp > 0 {
+            eb.push_audio(sektor_hs.types.CUE_HEARTBEAT, 0.95, g.player_hp.to_f32())
         }
     } else {
         eb.push_audio(sektor_hs.types.CUE_ARMOR, 0.85, absorbed.to_f32())
-        eb.push_fx(sektor_hs.types.FX_ARMOR, 640.0, if is_player { 600.0 } else { 110.0 }, 10.0, 0.35)
+        eb.push_fx(sektor_hs.types.FX_ARMOR, 140.0, 560.0, 10.0, 0.35)
     }
 }
 
-priv fn heal_hero(mut s: sektor_hs.types.Side, amount: u32, mut eb: engine.events.EventBuffer, is_player: bool) {
+priv fn heal_player_hero(mut g: sektor_hs.types.MatchState, amount: u32, mut eb: engine.events.EventBuffer) {
     if amount == 0 { return }
-    s.hero_hp = sektor_hs.types.clamp_hero_hp(sektor_hs.types.add_clamp(s.hero_hp, amount, sektor_hs.types.MAX_HERO_HP))
+    g.player_hp = sektor_hs.types.clamp_hero_hp(sektor_hs.types.add_clamp(g.player_hp, amount, sektor_hs.types.MAX_HERO_HP))
     eb.push_audio(sektor_hs.types.CUE_HEAL, 0.85, amount.to_f32())
-    eb.push_fx(sektor_hs.types.FX_HEAL, 640.0, if is_player { 600.0 } else { 110.0 }, 10.0, 0.4)
-    if is_player {
-        eb.push_fx(sektor_hs.types.FX_FLASH_HEAL, 0.0, 0.0, 0.25, 0.16)
+    eb.push_fx(sektor_hs.types.FX_HEAL, 140.0, 560.0, 10.0, 0.4)
+    eb.push_fx(sektor_hs.types.FX_FLASH_HEAL, 0.0, 0.0, 0.22, 0.14)
+}
+
+priv fn damage_boss(mut g: sektor_hs.types.MatchState, amount: u32, mut eb: engine.events.EventBuffer, src_col: u32) {
+    if amount == 0 { return }
+    let absorbed = if g.enemy_armor >= amount { amount } else { g.enemy_armor }
+    g.enemy_armor = sektor_hs.types.clamp_armor(sektor_hs.types.sub_sat(g.enemy_armor, absorbed))
+    let rem = sektor_hs.types.sub_sat(amount, absorbed)
+    if rem > 0 {
+        g.enemy_hp = sektor_hs.types.clamp_hero_hp(sektor_hs.types.sub_sat(g.enemy_hp, rem))
+        eb.push_audio(sektor_hs.types.CUE_HIT, 0.9, rem.to_f32())
+        eb.push_fx(sektor_hs.types.FX_SHAKE, 0.0, 0.0, 8.5, 0.2)
+        eb.push_fx(sektor_hs.types.FX_BLOOD, 640.0, 96.0, 14.0, 0.4)
+        push_log(mut g, sektor_hs.types.LOG_BOSS_HIT, src_col, 0, rem, 0, 0)
     }
 }
 
-priv fn draw_card_for(mut s: sektor_hs.types.Side, mut eb: engine.events.EventBuffer, is_player: bool) {
-    if s.deck.len() == 0 {
-        // Classic Hearthstone fatigue damage!
-        s.fatigue = s.fatigue + 1
-        damage_hero(mut s, s.fatigue, mut eb, is_player)
-        return
-    }
-    let top = s.deck.len() - 1
-    let c = s.deck[top]
-    s.deck.truncate(top)
-    if s.hand.len() >= sektor_hs.types.MAX_HAND {
-        // Overdraw burns card straight to grave so card count stays strictly conserved.
-        s.grave.push(c)
-        eb.push_audio(sektor_hs.types.CUE_FIRE, 0.6, 0.0)
-        return
-    }
-    s.hand.push(c)
-    if is_player {
-        eb.push_audio(sektor_hs.types.CUE_DRAW, 0.65, 0.0)
+priv fn add_noise(mut g: sektor_hs.types.MatchState, delta: u32, mut eb: engine.events.EventBuffer) {
+    if delta == 0 { return }
+    g.turn_noise_spent = g.turn_noise_spent + delta
+    g.noise = sektor_hs.types.clamp_noise(sektor_hs.types.add_clamp(g.noise, delta, sektor_hs.types.MAX_NOISE))
+    if g.noise >= sektor_hs.types.MAX_NOISE {
+        trigger_alarm_breach(mut g, mut eb)
     }
 }
 
-priv fn collect_dead_on(mut owner: sektor_hs.types.Side, mut foe: sektor_hs.types.Side, mut eb: engine.events.EventBuffer, owner_is_player: bool) {
-    let i: u64 = 0
-    while i < owner.board.len() {
-        if owner.board[i].hp > 0 {
-            i += 1
-            continue
-        }
-        let dead = try { owner.board.remove(i)? } catch { std.NotFound { .. } => break }
-        owner.grave.push(sektor_hs.types.CardInst { uid: dead.uid, kind: dead.kind })
-        eb.push_fx(sektor_hs.types.FX_BLOOD, 640.0, if owner_is_player { 400.0 } else { 250.0 }, 12.0, 0.4)
-        if dead.deathrattle_dmg > 0 {
-            damage_hero(mut foe, dead.deathrattle_dmg, mut eb, !owner_is_player)
-        }
-        if dead.deathrattle_draw > 0 {
-            draw_card_for(mut owner, mut eb, owner_is_player)
+priv fn reduce_noise(mut g: sektor_hs.types.MatchState, delta: u32) {
+    g.noise = sektor_hs.types.clamp_noise(sektor_hs.types.sub_sat(g.noise, delta))
+}
+
+priv fn make_unit(uid: u32, kind: u32, col: u8, is_token: bool, is_barrier: bool, custom_hp: u8) -> sektor_hs.types.Unit {
+    if is_barrier {
+        return sektor_hs.types.Unit {
+            uid, kind: sektor_hs.cards.CARD_KEVLAR.to_u8(), col
+            atk: 0, hp: custom_hp, max_hp: custom_hp, armor: 0, infection: 0
+            flags: sektor_hs.types.UF_PRESENT | sektor_hs.types.UF_BARRIER | sektor_hs.types.UF_TOKEN | sektor_hs.types.UF_FIRE_IMMUNE
+            intent_kind: sektor_hs.types.INTENT_NONE, intent_val: 0, intent_dir: 0
         }
     }
+    let def = sektor_hs.cards.def_of(kind)
+    let flags: u8 = sektor_hs.types.UF_PRESENT
+    if is_token { flags = flags | sektor_hs.types.UF_TOKEN }
+    if def.fire_immune { flags = flags | sektor_hs.types.UF_FIRE_IMMUNE }
+    if def.desant { flags = flags | sektor_hs.types.UF_CAN_ATTACK }
+    let hp_val = if custom_hp > 0 { custom_hp } else { def.hp }
+    sektor_hs.types.Unit {
+        uid, kind: def.id.to_u8(), col
+        atk: def.atk, hp: hp_val, max_hp: hp_val, armor: 0, infection: 0
+        flags
+        intent_kind: sektor_hs.types.INTENT_NONE, intent_val: 0, intent_dir: 0
+    }
+}
+
+priv fn roll_unit_intent(mut g: sektor_hs.types.MatchState, col: u64) {
+    let eu = g.enemy_lane[col]
+    if !eu.is_present() { return }
+    let alarm_bonus: u8 = if g.noise >= 7 { 1 } else { 0 }
+    let bio_bonus: u8 = if g.tiles[col].bio >= 2 { 1 } else { 0 }
+    let eff_atk = sektor_hs.types.add_clamp_u8(eu.atk, alarm_bonus + bio_bonus, 20)
+    match eu.kind.to_u32() {
+        13 => { // Zakażony Medyk: sprays bio and mutates adjacent enemies!
+            eu.intent_kind = sektor_hs.types.INTENT_MUTATE_ADJ
+            eu.intent_val = 2
+            eu.intent_dir = 0
+        }
+        14 => { // Rzeźnik: 2x vs barrier + push!
+            let dir: i8 = if col == 0 { 1 } else if col == 4 { -1 } else if (col & 1) == 0 { 1 } else { -1 }
+            eu.intent_kind = sektor_hs.types.INTENT_CRUSH_PUSH
+            eu.intent_val = eff_atk
+            eu.intent_dir = dir
+        }
+        12 => { // Nosiciel Zarodników: attacks + sprays bio
+            eu.intent_kind = sektor_hs.types.INTENT_SPRAY_BIO
+            eu.intent_val = eff_atk
+            eu.intent_dir = 0
+        }
+        _ => { // Awatar Zero or fallback
+            eu.intent_kind = sektor_hs.types.INTENT_ATTACK_COL
+            eu.intent_val = eff_atk
+            eu.intent_dir = 0
+        }
+    }
+    g.enemy_lane[col] = eu
+}
+
+priv fn roll_all_enemy_intents(mut g: sektor_hs.types.MatchState) {
+    for c in 0..sektor_hs.types.COLS {
+        roll_unit_intent(mut g, c)
+    }
+}
+
+priv fn pick_empty_enemy_col(g: sektor_hs.types.MatchState, prefer: u64) -> Option<u64> {
+    if prefer < sektor_hs.types.COLS && !g.enemy_lane[prefer].is_present() {
+        return .Some(prefer)
+    }
+    for offset in 1..sektor_hs.types.COLS {
+        let idx = (prefer + offset) % sektor_hs.types.COLS
+        if !g.enemy_lane[idx].is_present() {
+            return .Some(idx)
+        }
+    }
+    .None
+}
+
+priv fn queue_next_drop(mut g: sektor_hs.types.MatchState) {
+    let pick_col = g.rng.below(sektor_hs.types.COLS).to_u8()
+    let sidx = g.rng.below(g.strain_deck.len())
+    let kind = g.strain_deck[sidx]
+    g.next_drop_col = pick_col
+    g.next_drop_kind = kind
+    for i in 0..sektor_hs.types.COLS {
+        let th = g.tiles[i]
+        th.drop_kind = if i == pick_col.to_u64() { kind } else { 0 }
+        g.tiles[i] = th
+    }
+}
+
+priv fn spawn_enemy_at(mut g: sektor_hs.types.MatchState, col: u64, kind: u32, mut eb: engine.events.EventBuffer) -> bool {
+    if g.enemy_lane[col].is_present() { return false }
+    let u = make_unit(g.next_uid, kind, col.to_u8(), true, false, 0)
+    g.next_uid = g.next_uid + 1
+    g.enemy_lane[col] = u
+    roll_unit_intent(mut g, col)
+    eb.push_audio(sektor_hs.types.CUE_SUMMON, 0.75, kind.to_f32())
+    eb.push_fx(sektor_hs.types.FX_VIRUS, col_cx(col), 232.0, 10.0, 0.35)
+    push_log(mut g, sektor_hs.types.LOG_DROP, col.to_u32(), kind, u.hp.to_u32(), 0, 0)
+    true
+}
+
+priv fn trigger_alarm_breach(mut g: sektor_hs.types.MatchState, mut eb: engine.events.EventBuffer) {
+    g.noise = 4
+    g.breach = sektor_hs.types.clamp_breach(sektor_hs.types.add_clamp(g.breach, 2, sektor_hs.types.MAX_BREACH))
+    damage_player_hero(mut g, 2, mut eb)
+    eb.push_fx(sektor_hs.types.FX_SHOCKWAVE, 640.0, 318.0, 20.0, 0.5)
+    eb.push_fx(sektor_hs.types.FX_BANNER, 0.0, 0.0, 3.0, 1.0)
+    push_log(mut g, sektor_hs.types.LOG_ALARM_BREACH, 255, 0, 2, -6, 1)
+
+    let drop_kind: u32 = if !g.avatar_spawned {
+        g.avatar_spawned = true
+        sektor_hs.cards.CARD_AVATAR_ZERO
+    } else {
+        sektor_hs.cards.CARD_BUTCHER
+    }
+    if pick_empty_enemy_col(g, g.next_drop_col.to_u64()) is .Some(c) {
+        let _ = spawn_enemy_at(mut g, c, drop_kind, mut eb)
+    }
+    let c1 = g.rng.below(sektor_hs.types.COLS)
+    let c2 = (c1 + 2) % sektor_hs.types.COLS
+    apply_bio(mut g, c1, 1, mut eb)
+    apply_bio(mut g, c2, 1, mut eb)
+}
+
+/// Applies unit damage with armor absorption; returns true if the unit died (hp reached 0).
+priv fn apply_dmg_to_slot(
+    mut g: sektor_hs.types.MatchState
+    is_enemy: bool
+    col: u64
+    amount: u32
+    kill_via: u8 // 0=normal, 1=fire, 2=machete/sterile
+    mut eb: engine.events.EventBuffer
+) {
+    if amount == 0 { return }
+    let u = if is_enemy { g.enemy_lane[col] } else { g.player_lane[col] }
+    if !u.is_present() { return }
+    if kill_via == 1 && u.is_fire_immune() { return }
+    let dmg = amount.to_u8()
+    let absorbed = if u.armor >= dmg { dmg } else { u.armor }
+    u.armor = sektor_hs.types.sub_sat_u8(u.armor, absorbed)
+    let rem = sektor_hs.types.sub_sat_u8(dmg, absorbed)
+    u.hp = sektor_hs.types.sub_sat_u8(u.hp, rem)
+    if is_enemy { g.enemy_lane[col] = u } else { g.player_lane[col] = u }
+    if u.hp == 0 {
+        handle_unit_death(mut g, is_enemy, col, kill_via, mut eb)
+    }
+}
+
+priv fn handle_unit_death(
+    mut g: sektor_hs.types.MatchState
+    is_enemy: bool
+    col: u64
+    kill_via: u8
+    mut eb: engine.events.EventBuffer
+) {
+    let dead = if is_enemy { g.enemy_lane[col] } else { g.player_lane[col] }
+    if !dead.is_present() { return }
+    // Clear slot IN PLACE — ZERO column shifting!
+    let empty = sektor_hs.types.Unit.empty(col.to_u8())
+    if is_enemy {
+        g.enemy_lane[col] = empty
+        eb.push_fx(sektor_hs.types.FX_BLOOD, col_cx(col), 232.0, 14.0, 0.42)
+    } else {
+        g.player_lane[col] = empty
+        eb.push_fx(sektor_hs.types.FX_BLOOD, col_cx(col), 402.0, 14.0, 0.42)
+        if !dead.is_token() {
+            g.grave.push(sektor_hs.types.CardInst { uid: dead.uid, kind: dead.kind.to_u32() })
+        }
+    }
+
+    // Deathrattle / ODWET resolution
+    if dead.is_silenced() {
+        push_log(mut g, sektor_hs.types.LOG_SILENCE, col.to_u32(), dead.kind.to_u32(), 0, 0, 0)
+        return
+    }
+    if is_enemy {
+        if dead.kind.to_u32() == sektor_hs.cards.CARD_SPORE {
+            if kill_via == 2 {
+                // Machete sterile kill: zero bio spread!
+                push_log(mut g, sektor_hs.types.LOG_SILENCE, col.to_u32(), dead.kind.to_u32(), 0, 0, 1)
+            } else if kill_via == 1 {
+                // Fire kill: explodes adjacent cols!
+                eb.push_fx(sektor_hs.types.FX_SHOCKWAVE, col_cx(col), 232.0, 16.0, 0.45)
+                if col > 0 { apply_dmg_to_slot(mut g, true, col - 1, 2, 1, mut eb) }
+                if col + 1 < sektor_hs.types.COLS { apply_dmg_to_slot(mut g, true, col + 1, 2, 1, mut eb) }
+            } else {
+                apply_bio(mut g, col, 2, mut eb)
+                if col > 0 { apply_bio(mut g, col - 1, 1, mut eb) }
+                if col + 1 < sektor_hs.types.COLS { apply_bio(mut g, col + 1, 1, mut eb) }
+            }
+        } else if dead.kind.to_u32() == sektor_hs.cards.CARD_AVATAR_ZERO {
+            // Killing Avatar Zero blasts Patient Zero core for 6 DMG and spreads bio!
+            damage_boss(mut g, 6, mut eb, col.to_u32())
+            apply_bio(mut g, col, 2, mut eb)
+            if col > 0 { apply_bio(mut g, col - 1, 2, mut eb) }
+            if col + 1 < sektor_hs.types.COLS { apply_bio(mut g, col + 1, 2, mut eb) }
+        }
+    } else if dead.kind.to_u32() == sektor_hs.cards.CARD_EXPERT {
+        g.reserve_ap = sektor_hs.types.add_clamp(g.reserve_ap, 1, sektor_hs.types.MAX_RESERVE_AP)
+        reduce_noise(mut g, 2)
+    }
+}
+
+/// Immediate aerosol ignition chain when fire meets bio >= 1.
+/// Hard post-condition: NO tile in 0..4 retains (bio > 0 && fire > 0).
+priv fn resolve_ignition_at(mut g: sektor_hs.types.MatchState, start_col: u64, mut eb: engine.events.EventBuffer) {
+    let queue_lo: i32 = start_col.to_i32()
+    let queue_hi: i32 = start_col.to_i32()
+    let steps: u32 = 0
+    while steps < 5 {
+        let ignited = false
+        for c in 0..sektor_hs.types.COLS {
+            let ci = c.to_i32()
+            if ci < queue_lo || ci > queue_hi { continue }
+            let th = g.tiles[c]
+            if th.bio > 0 && th.fire > 0 {
+                let bio_amt = th.bio.to_u32()
+                th.bio = 0
+                th.flags = th.flags | 1
+                g.tiles[c] = th
+                let blast = bio_amt * 2
+                eb.push_audio(sektor_hs.types.CUE_FIRE, 1.0, blast.to_f32())
+                eb.push_fx(sektor_hs.types.FX_SHOCKWAVE, col_cx(c), 318.0, 18.0, 0.45)
+                eb.push_fx(sektor_hs.types.FX_FIRE, col_cx(c), 255.0, 22.0, 0.52)
+                eb.push_fx(sektor_hs.types.FX_SHAKE, 0.0, 0.0, 10.0, 0.24)
+                push_log(mut g, sektor_hs.types.LOG_IGNITION, c.to_u32(), 0, blast, 0, 1)
+                apply_dmg_to_slot(mut g, true, c, blast, 1, mut eb)
+                apply_dmg_to_slot(mut g, false, c, blast, 1, mut eb)
+                // Propagate fire horizontally to neighboring bio tiles!
+                if c > 0 && g.tiles[c - 1].bio > 0 {
+                    let lt = g.tiles[c - 1]
+                    lt.fire = sektor_hs.types.clamp_fire(sektor_hs.types.add_clamp_u8(lt.fire, 1, sektor_hs.types.MAX_FIRE.to_u8()))
+                    g.tiles[c - 1] = lt
+                    if (c - 1).to_i32() < queue_lo { queue_lo = (c - 1).to_i32() }
+                }
+                if c + 1 < sektor_hs.types.COLS && g.tiles[c + 1].bio > 0 {
+                    let rt = g.tiles[c + 1]
+                    rt.fire = sektor_hs.types.clamp_fire(sektor_hs.types.add_clamp_u8(rt.fire, 1, sektor_hs.types.MAX_FIRE.to_u8()))
+                    g.tiles[c + 1] = rt
+                    if (c + 1).to_i32() > queue_hi { queue_hi = (c + 1).to_i32() }
+                }
+                ignited = true
+            }
+        }
+        steps = steps + 1
+        if !ignited { break }
+    }
+    // Guarantee zero residual bio+fire coexistence even after deathrattle bio spawns.
+    for c in 0..sektor_hs.types.COLS {
+        let th = g.tiles[c]
+        if th.bio > 0 && th.fire > 0 {
+            th.bio = 0
+            g.tiles[c] = th
+        }
+    }
+}
+
+priv fn apply_bio(mut g: sektor_hs.types.MatchState, col: u64, amount: u8, mut eb: engine.events.EventBuffer) {
+    if col >= sektor_hs.types.COLS || amount == 0 { return }
+    let th = g.tiles[col]
+    th.bio = sektor_hs.types.clamp_bio(sektor_hs.types.add_clamp_u8(th.bio, amount, sektor_hs.types.MAX_BIO.to_u8()))
+    g.tiles[col] = th
+    eb.push_fx(sektor_hs.types.FX_VIRUS, col_cx(col), 318.0, 8.0, 0.35)
+    if th.fire > 0 {
+        resolve_ignition_at(mut g, col, mut eb)
+    }
+}
+
+priv fn apply_fire(mut g: sektor_hs.types.MatchState, col: u64, turns: u8, mut eb: engine.events.EventBuffer) {
+    if col >= sektor_hs.types.COLS || turns == 0 { return }
+    let th = g.tiles[col]
+    th.fire = sektor_hs.types.clamp_fire(sektor_hs.types.add_clamp_u8(th.fire, turns, sektor_hs.types.MAX_FIRE.to_u8()))
+    g.tiles[col] = th
+    eb.push_fx(sektor_hs.types.FX_FIRE, col_cx(col), 318.0, 12.0, 0.42)
+    if th.bio > 0 {
+        resolve_ignition_at(mut g, col, mut eb)
+    }
+}
+
+priv fn push_unit_on_lane(
+    mut g: sektor_hs.types.MatchState
+    is_enemy: bool
+    from_col: u64
+    dir: i8
+    mut eb: engine.events.EventBuffer
+) {
+    if dir == 0 { return }
+    let src = if is_enemy { g.enemy_lane[from_col] } else { g.player_lane[from_col] }
+    if !src.is_present() || src.is_barrier() { return }
+    let dest_i = from_col.to_i32() + (if dir < 0 { -1 } else { 1 })
+    if dest_i < 0 || dest_i >= 5 {
+        // Wall collision! +2 DMG
+        apply_dmg_to_slot(mut g, is_enemy, from_col, 2, 0, mut eb)
+        eb.push_fx(sektor_hs.types.FX_SHAKE, 0.0, 0.0, 7.0, 0.16)
+        push_log(mut g, sektor_hs.types.LOG_COLLISION, from_col.to_u32(), src.kind.to_u32(), 2, 0, 1)
+        return
+    }
+    let to_col = dest_i.to_u64()
+    let dst = if is_enemy { g.enemy_lane[to_col] } else { g.player_lane[to_col] }
+    if dst.is_present() {
+        // Unit-to-unit collision! +2 DMG to both!
+        apply_dmg_to_slot(mut g, is_enemy, from_col, 2, 0, mut eb)
+        apply_dmg_to_slot(mut g, is_enemy, to_col, 2, 0, mut eb)
+        eb.push_fx(sektor_hs.types.FX_SHAKE, 0.0, 0.0, 8.0, 0.18)
+        push_log(mut g, sektor_hs.types.LOG_COLLISION, to_col.to_u32(), src.kind.to_u32(), 2, 0, 0)
+        return
+    }
+    // Move into empty slot (disrupting lane alignment / intent!)
+    src.col = to_col.to_u8()
+    if is_enemy {
+        g.enemy_lane[from_col] = sektor_hs.types.Unit.empty(from_col.to_u8())
+        g.enemy_lane[to_col] = src
+    } else {
+        g.player_lane[from_col] = sektor_hs.types.Unit.empty(from_col.to_u8())
+        g.player_lane[to_col] = src
+    }
+    // Knocking into fire deals +2 collision-burn DMG!
+    if g.tiles[to_col].fire > 0 {
+        apply_dmg_to_slot(mut g, is_enemy, to_col, 2, 1, mut eb)
+    }
+    bump_anim(mut g, 6, from_col.to_u32(), to_col.to_u32(), 0)
+}
+
+priv fn draw_player_card(mut g: sektor_hs.types.MatchState, mut eb: engine.events.EventBuffer) {
+    if g.deck.len() == 0 {
+        // Empty magazine raises alarm noise/breach instead of HS fatigue.
+        add_noise(mut g, 1, mut eb)
+        g.breach = sektor_hs.types.clamp_breach(sektor_hs.types.add_clamp(g.breach, 1, sektor_hs.types.MAX_BREACH))
+        return
+    }
+    let top = g.deck.len() - 1
+    let c = g.deck[top]
+    g.deck.truncate(top)
+    if g.hand.len() >= sektor_hs.types.MAX_HAND {
+        g.grave.push(c)
+        eb.push_audio(sektor_hs.types.CUE_FIRE, 0.55, 0.0)
+        return
+    }
+    g.hand.push(c)
+    eb.push_audio(sektor_hs.types.CUE_DRAW, 0.65, 0.0)
 }
 
 priv fn check_win_loss(mut g: sektor_hs.types.MatchState, mut eb: engine.events.EventBuffer) -> bool {
-    if g.player.hero_hp == 0 {
+    if g.player_hp == 0 {
         g.phase = .Defeat
         eb.push_audio(sektor_hs.types.CUE_DEFEAT, 1.0, 0.0)
         eb.push_fx(sektor_hs.types.FX_BANNER, 0.0, 0.0, 5.0, 2.2)
         return true
     }
-    if g.enemy.hero_hp == 0 {
+    if g.enemy_hp == 0 {
         g.phase = .Victory
         eb.push_audio(sektor_hs.types.CUE_VICTORY, 1.0, 0.0)
         eb.push_fx(sektor_hs.types.FX_BANNER, 0.0, 0.0, 4.0, 2.2)
@@ -108,397 +450,654 @@ priv fn check_win_loss(mut g: sektor_hs.types.MatchState, mut eb: engine.events.
     false
 }
 
-priv fn start_side_turn(mut s: sektor_hs.types.Side, mut eb: engine.events.EventBuffer, is_player: bool) {
-    s.max_mana = sektor_hs.types.clamp_mana(sektor_hs.types.add_clamp(s.max_mana, 1, sektor_hs.types.MAX_MANA))
-    s.mana = s.max_mana
-    s.hero_power_used = false
-    for m in mut s.board {
-        m.can_attack = true
-        m.attacks_left = 1
+priv fn tick_hazards_and_infection(mut g: sektor_hs.types.MatchState, mut eb: engine.events.EventBuffer) {
+    for c in 0..sektor_hs.types.COLS {
+        let th = g.tiles[c]
+        // Clear visual chain flag for fresh turn.
+        th.flags = th.flags & 0xFE
+        g.tiles[c] = th
+        if th.fire > 0 {
+            apply_dmg_to_slot(mut g, true, c, 2, 1, mut eb)
+            apply_dmg_to_slot(mut g, false, c, 2, 1, mut eb)
+            let updated = g.tiles[c]
+            updated.fire = sektor_hs.types.sub_sat_u8(updated.fire, 1)
+            g.tiles[c] = updated
+        }
+        // Bio >= 2 infects player unit +1/turn (unless armor blocks or barrier!)
+        let cur_th = g.tiles[c]
+        let pu = g.player_lane[c]
+        if cur_th.bio >= 2 && pu.is_present() && !pu.is_barrier() {
+            if pu.armor > 0 {
+                // Armor absorbs infection pressure!
+                pu.armor = pu.armor - 1
+                g.player_lane[c] = pu
+            } else {
+                pu.infection = sektor_hs.types.clamp_infection(pu.infection.to_u32() + 1).to_u8()
+                g.player_lane[c] = pu
+                if pu.infection >= 3 {
+                    // Mutation burst!
+                    push_log(mut g, sektor_hs.types.LOG_MUTATION, c.to_u32(), pu.kind.to_u32(), 2, 0, 1)
+                    eb.push_fx(sektor_hs.types.FX_VIRUS, col_cx(c), 402.0, 18.0, 0.5)
+                    apply_dmg_to_slot(mut g, false, c, 2, 0, mut eb)
+                    apply_bio(mut g, c, 2, mut eb)
+                    // Reset infection if unit survived mutation shock.
+                    let after = g.player_lane[c]
+                    if after.is_present() {
+                        after.infection = 0
+                        g.player_lane[c] = after
+                    }
+                }
+            }
+        }
     }
-    draw_card_for(mut s, mut eb, is_player)
 }
 
-priv fn make_side(kinds: Vec<u32>, start_uid: u32, mut rng: engine.rng.StreamRng) -> (sektor_hs.types.Side, u32) {
+priv fn start_player_turn(mut g: sektor_hs.types.MatchState, mut eb: engine.events.EventBuffer) {
+    let base_avail = sektor_hs.types.sub_sat(sektor_hs.types.BASE_AP, g.locked_ap)
+    g.ap = sektor_hs.types.clamp_ap(base_avail + g.reserve_ap)
+    g.reserve_ap = 0
+    g.locked_ap = 0
+    g.overload = 0
+    g.protocol_used = false
+    g.turn_noise_spent = 0
+
+    for c in 0..sektor_hs.types.COLS {
+        let pu = g.player_lane[c]
+        if pu.is_present() {
+            if !pu.is_barrier() {
+                pu.flags = (pu.flags | sektor_hs.types.UF_CAN_ATTACK) & (0xFF ^ sektor_hs.types.UF_MOVED)
+            }
+            g.player_lane[c] = pu
+        }
+    }
+    tick_hazards_and_infection(mut g, mut eb)
+    roll_all_enemy_intents(mut g)
+    draw_player_card(mut g, mut eb)
+    let _ = check_win_loss(mut g, mut eb)
+}
+
+pub fn new_match(seed: u64) -> sektor_hs.types.MatchState {
+    let rng = engine.rng.StreamRng.seeded(seed)
+    let kinds = sektor_hs.cards.player_deck_kinds()
     let deck = Vec.with_capacity<sektor_hs.types.CardInst>(24)
-    let uid = start_uid
+    let uid: u32 = 1
     for k in kinds {
         deck.push(sektor_hs.types.CardInst { uid, kind: k })
         uid += 1
     }
     shuffle_cards(mut rng, mut deck)
     let total = deck.len().to_u32()
-    (sektor_hs.types.Side {
-        hero_hp: sektor_hs.types.MAX_HERO_HP
-        armor: 0
-        mana: 0
-        max_mana: 0
-        hero_power_used: false
-        fatigue: 0
-        deck
-        hand: Vec.with_capacity<sektor_hs.types.CardInst>(10)
-        board: Vec.with_capacity<sektor_hs.types.Minion>(6)
-        grave: Vec.with_capacity<sektor_hs.types.CardInst>(24)
-        total_cards_owned: total
-    }, uid)
-}
 
-pub fn new_match(seed: u64) -> sektor_hs.types.MatchState {
-    let rng = engine.rng.StreamRng.seeded(seed)
-    let (player, uid1) = make_side(sektor_hs.cards.player_deck_kinds(), 1, mut rng)
-    let (enemy, uid2) = make_side(sektor_hs.cards.enemy_deck_kinds(), uid1, mut rng)
-    sektor_hs.types.MatchState {
+    let p_lane = Vec.with_capacity<sektor_hs.types.Unit>(5)
+    let e_lane = Vec.with_capacity<sektor_hs.types.Unit>(5)
+    let tiles = Vec.with_capacity<sektor_hs.types.TileHazard>(5)
+    for c in 0..sektor_hs.types.COLS {
+        p_lane.push(sektor_hs.types.Unit.empty(c.to_u8()))
+        e_lane.push(sektor_hs.types.Unit.empty(c.to_u8()))
+        tiles.push(sektor_hs.types.TileHazard.empty())
+    }
+
+    let g = sektor_hs.types.MatchState {
         seed
         rng
         phase: .Title
         turn: 0
         step_count: 0
-        next_uid: uid2
-        player
-        enemy
-        anim: sektor_hs.types.CombatAnim { kind: 0, src_slot: 0, dst_slot: 0, amount: 0, seq: 0 }
-        last_msg: 0
+        next_uid: uid
+        player_hp: sektor_hs.types.MAX_HERO_HP
+        player_armor: 0
+        ap: 0
+        reserve_ap: 0
+        overload: 0
+        locked_ap: 0
+        protocol_used: false
+        turn_noise_spent: 0
+        noise: 0
+        breach: 0
+        enemy_hp: sektor_hs.types.MAX_HERO_HP
+        enemy_armor: 0
+        avatar_spawned: false
+        next_drop_col: 2
+        next_drop_kind: sektor_hs.cards.CARD_SPORE.to_u8()
+        ai_cursor: 0
+        deck
+        hand: Vec.with_capacity<sektor_hs.types.CardInst>(10)
+        grave: Vec.with_capacity<sektor_hs.types.CardInst>(24)
+        total_cards_owned: total
+        strain_deck: sektor_hs.cards.enemy_strain_kinds()
+        player_lane: p_lane
+        enemy_lane: e_lane
+        tiles
+        logs: Vec.with_capacity<sektor_hs.types.LogEntry>(10)
+        anim: sektor_hs.types.CombatAnim { kind: 0, src_col: 0, dst_col: 0, amount: 0, seq: 0 }
+        preview: sektor_hs.types.PreviewState.idle()
     }
+    g
 }
 
-priv fn spawn_minion(mut owner: sektor_hs.types.Side, mut foe: sektor_hs.types.Side, inst: sektor_hs.types.CardInst, def: sektor_hs.types.CardDef, mut eb: engine.events.EventBuffer, owner_is_player: bool) {
-    let m = sektor_hs.types.Minion {
-        uid: inst.uid
-        kind: def.id
-        atk: def.atk
-        hp: def.hp
-        max_hp: def.hp
-        taunt: def.taunt
-        charge: def.charge
-        can_attack: def.charge
-        attacks_left: if def.charge { 1 } else { 0 }
-        deathrattle_dmg: def.deathrattle_dmg
-        deathrattle_draw: def.deathrattle_draw
-    }
-    owner.board.push(m)
-    eb.push_audio(sektor_hs.types.CUE_SUMMON, 0.85, def.id.to_f32())
-    if def.battlecry_heal > 0 {
-        heal_hero(mut owner, def.battlecry_heal, mut eb, owner_is_player)
-    }
-    if def.battlecry_armor > 0 {
-        owner.armor = sektor_hs.types.clamp_armor(sektor_hs.types.add_clamp(owner.armor, def.battlecry_armor, sektor_hs.types.MAX_ARMOR))
-        eb.push_audio(sektor_hs.types.CUE_ARMOR, 0.8, def.battlecry_armor.to_f32())
-    }
-    if def.battlecry_dmg > 0 {
-        damage_hero(mut foe, def.battlecry_dmg, mut eb, !owner_is_player)
-    }
+priv fn setup_opening_wave(mut g: sektor_hs.types.MatchState, mut eb: engine.events.EventBuffer) {
+    // Immediate tactical tension on Turn 1: Spore Carrier (col 1), Infected Medic (col 2), initial bio tile on col 2!
+    let _ = spawn_enemy_at(mut g, 1, sektor_hs.cards.CARD_SPORE, mut eb)
+    let _ = spawn_enemy_at(mut g, 2, sektor_hs.cards.CARD_INF_MEDIC, mut eb)
+    apply_bio(mut g, 2, 1, mut eb)
+    queue_next_drop(mut g)
+    for _ in 0..4 { draw_player_card(mut g, mut eb) }
+    start_player_turn(mut g, mut eb)
 }
 
-priv fn play_card_for(
+priv fn play_card_impl(
     mut g: sektor_hs.types.MatchState
-    is_player: bool
     hand_idx: u8
-    target: u8
+    target_col: u8
+    push_dir: i8
     mut eb: engine.events.EventBuffer
 ) -> sektor_hs.types.StepOutcome {
     let idx = hand_idx.to_u64()
-    let hand_len = if is_player { g.player.hand.len() } else { g.enemy.hand.len() }
-    if idx >= hand_len {
-        return .Rejected
-    }
-    let inst = if is_player { g.player.hand[idx] } else { g.enemy.hand[idx] }
+    if idx >= g.hand.len() { return .Rejected }
+    let inst = g.hand[idx]
     let def = sektor_hs.cards.def_of(inst.kind)
-    let cur_mana = if is_player { g.player.mana } else { g.enemy.mana }
-    if cur_mana < def.cost {
-        return .Rejected
+    if g.ap < def.ap_cost.to_u32() { return .Rejected }
+    let col = target_col.to_u64()
+    if col >= sektor_hs.types.COLS { return .Rejected }
+
+    // Validate placement/target before mutating state!
+    if def.category is .Unit {
+        if g.player_lane[col].is_present() { return .Rejected }
+    } else if def.id == sektor_hs.cards.CARD_KNIFE || def.id == sektor_hs.cards.CARD_MACHETE || def.id == sektor_hs.cards.CARD_SHOTGUN {
+        if !g.enemy_lane[col].is_present() { return .Rejected }
     }
 
-    if def.card_type is .Minion {
-        let board_len = if is_player { g.player.board.len() } else { g.enemy.board.len() }
-        if board_len >= sektor_hs.types.MAX_BOARD {
-            return .Rejected
+    let removed = try { g.hand.remove(idx)? } catch { std.NotFound { .. } => return .Rejected }
+    g.ap = sektor_hs.types.clamp_ap(sektor_hs.types.sub_sat(g.ap, def.ap_cost.to_u32()))
+
+    match def.id {
+        0 => { // Zwiadowca
+            g.player_lane[col] = make_unit(removed.uid, def.id, col.to_u8(), false, false, 0)
+            eb.push_audio(sektor_hs.types.CUE_SUMMON, 0.8, 0.0)
+            push_log(mut g, sektor_hs.types.LOG_PLAY_UNIT, col.to_u32(), def.id, 0, 0, 0)
         }
-        let removed = if is_player {
-            try { g.player.hand.remove(idx)? } catch { std.NotFound { .. } => return .Rejected }
-        } else {
-            try { g.enemy.hand.remove(idx)? } catch { std.NotFound { .. } => return .Rejected }
+        1 => { // Saper (-1 bio in col)
+            g.player_lane[col] = make_unit(removed.uid, def.id, col.to_u8(), false, false, 0)
+            let th = g.tiles[col]
+            th.bio = sektor_hs.types.sub_sat_u8(th.bio, 1)
+            g.tiles[col] = th
+            eb.push_audio(sektor_hs.types.CUE_SUMMON, 0.8, 1.0)
+            push_log(mut g, sektor_hs.types.LOG_PLAY_UNIT, col.to_u32(), def.id, 0, 0, 0)
         }
-        if is_player {
-            g.player.mana = sektor_hs.types.clamp_mana(sektor_hs.types.sub_sat(g.player.mana, def.cost))
-            spawn_minion(mut g.player, mut g.enemy, removed, def, mut eb, true)
-            bump_anim(mut g, 3, 255, (g.player.board.len() - 1).to_u32(), 0)
-        } else {
-            g.enemy.mana = sektor_hs.types.clamp_mana(sektor_hs.types.sub_sat(g.enemy.mana, def.cost))
-            spawn_minion(mut g.enemy, mut g.player, removed, def, mut eb, false)
-            bump_anim(mut g, 3, 255, (g.enemy.board.len() - 1).to_u32(), 0)
+        2 => { // Pirotechnik (fire=1 in col!)
+            g.player_lane[col] = make_unit(removed.uid, def.id, col.to_u8(), false, false, 0)
+            apply_fire(mut g, col, 1, mut eb)
+            eb.push_audio(sektor_hs.types.CUE_FIRE, 0.8, 1.0)
+            push_log(mut g, sektor_hs.types.LOG_PLAY_UNIT, col.to_u32(), def.id, 1, def.noise.to_i32(), 0)
         }
-        let _ = check_win_loss(mut g, mut eb)
-        return .Applied
-    }
-
-    // Spell validation before mutating state!
-    let foe_board_len = if is_player { g.enemy.board.len() } else { g.player.board.len() }
-    let own_board_len = if is_player { g.player.board.len() } else { g.enemy.board.len() }
-    if def.target is .AnyEnemy && target != sektor_hs.types.TARGET_HERO && target.to_u64() >= foe_board_len {
-        return .Rejected
-    }
-    if def.target is .AnyFriendly && target.to_u64() >= own_board_len {
-        return .Rejected
-    }
-
-    let removed_sp = if is_player {
-        try { g.player.hand.remove(idx)? } catch { std.NotFound { .. } => return .Rejected }
-    } else {
-        try { g.enemy.hand.remove(idx)? } catch { std.NotFound { .. } => return .Rejected }
-    }
-    if is_player {
-        g.player.mana = sektor_hs.types.clamp_mana(sektor_hs.types.sub_sat(g.player.mana, def.cost))
-        g.player.grave.push(removed_sp)
-    } else {
-        g.enemy.mana = sektor_hs.types.clamp_mana(sektor_hs.types.sub_sat(g.enemy.mana, def.cost))
-        g.enemy.grave.push(removed_sp)
-    }
-
-    if def.spell_dmg > 0 {
-        if target == sektor_hs.types.TARGET_HERO {
-            if is_player { damage_hero(mut g.enemy, def.spell_dmg, mut eb, false) } else { damage_hero(mut g.player, def.spell_dmg, mut eb, true) }
-            bump_anim(mut g, 3, 255, 255, -(def.spell_dmg.to_i32()))
-        } else {
-            let tidx = target.to_u64()
-            if is_player {
-                g.enemy.board[tidx].hp = sektor_hs.types.sub_sat(g.enemy.board[tidx].hp, def.spell_dmg)
+        3 => { // Ekspert BSL-4
+            g.player_lane[col] = make_unit(removed.uid, def.id, col.to_u8(), false, false, 0)
+            eb.push_audio(sektor_hs.types.CUE_SUMMON, 0.85, 3.0)
+            push_log(mut g, sektor_hs.types.LOG_PLAY_UNIT, col.to_u32(), def.id, 0, 0, 0)
+        }
+        4 => { // Nóż Taktyczny: 2 DMG (4 crit if tile on fire or bio == 0)
+            g.grave.push(removed)
+            let crit = g.tiles[col].fire > 0 || g.tiles[col].bio == 0
+            let dmg: u32 = if crit { 4 } else { 2 }
+            apply_dmg_to_slot(mut g, true, col, dmg, 0, mut eb)
+            eb.push_audio(sektor_hs.types.CUE_HIT, 0.9, dmg.to_f32())
+            push_log(mut g, sektor_hs.types.LOG_PLAY_WEAPON, col.to_u32(), def.id, dmg, 0, if crit { 1 } else { 0 })
+        }
+        5 => { // Maczeta: 3 DMG + SILENCE + 1 splash col±1
+            g.grave.push(removed)
+            let eu = g.enemy_lane[col]
+            eu.flags = eu.flags | sektor_hs.types.UF_SILENCED
+            g.enemy_lane[col] = eu
+            apply_dmg_to_slot(mut g, true, col, 3, 2, mut eb)
+            if col > 0 { apply_dmg_to_slot(mut g, true, col - 1, 1, 2, mut eb) }
+            if col + 1 < sektor_hs.types.COLS { apply_dmg_to_slot(mut g, true, col + 1, 1, 2, mut eb) }
+            eb.push_audio(sektor_hs.types.CUE_HIT, 0.95, 3.0)
+            push_log(mut g, sektor_hs.types.LOG_PLAY_WEAPON, col.to_u32(), def.id, 3, def.noise.to_i32(), 2)
+        }
+        6 => { // Strzelba Kal. 12: 5 DMG + push + 2 boss DMG
+            g.grave.push(removed)
+            let pdir: i8 = if push_dir == 0 { if col <= 2 { 1 } else { -1 } } else { push_dir }
+            apply_dmg_to_slot(mut g, true, col, 5, 0, mut eb)
+            if g.enemy_lane[col].is_present() {
+                push_unit_on_lane(mut g, true, col, pdir, mut eb)
+            }
+            damage_boss(mut g, 2, mut eb, col.to_u32())
+            eb.push_fx(sektor_hs.types.FX_SHOCKWAVE, col_cx(col), 232.0, 18.0, 0.45)
+            eb.push_fx(sektor_hs.types.FX_SHAKE, 0.0, 0.0, 12.0, 0.25)
+            push_log(mut g, sektor_hs.types.LOG_PLAY_WEAPON, col.to_u32(), def.id, 5, def.noise.to_i32(), 0)
+        }
+        7 => { // Mołotow: fire=2 in col, fire=1 in col±1 (chains aerozol ignition!)
+            g.grave.push(removed)
+            apply_fire(mut g, col, 2, mut eb)
+            if col > 0 { apply_fire(mut g, col - 1, 1, mut eb) }
+            if col + 1 < sektor_hs.types.COLS { apply_fire(mut g, col + 1, 1, mut eb) }
+            eb.push_audio(sektor_hs.types.CUE_FIRE, 1.0, 2.0)
+            push_log(mut g, sektor_hs.types.LOG_PLAY_PROTOCOL, col.to_u32(), def.id, 2, def.noise.to_i32(), 0)
+        }
+        8 => { // Płyta Kevlar: empty -> Barrier 0/5; occupied -> +3 armor & +2 commander armor
+            g.grave.push(removed)
+            let pu = g.player_lane[col]
+            if !pu.is_present() {
+                g.player_lane[col] = make_unit(g.next_uid, def.id, col.to_u8(), true, true, 5)
+                g.next_uid = g.next_uid + 1
+                push_log(mut g, sektor_hs.types.LOG_BARRIER, col.to_u32(), def.id, 5, 0, 0)
             } else {
-                g.player.board[tidx].hp = sektor_hs.types.sub_sat(g.player.board[tidx].hp, def.spell_dmg)
+                pu.armor = sektor_hs.types.add_clamp_u8(pu.armor, 3, 20)
+                g.player_lane[col] = pu
+                g.player_armor = sektor_hs.types.clamp_armor(sektor_hs.types.add_clamp(g.player_armor, 2, sektor_hs.types.MAX_ARMOR))
+                push_log(mut g, sektor_hs.types.LOG_PLAY_PROTOCOL, col.to_u32(), def.id, 3, 0, 0)
             }
-            eb.push_audio(sektor_hs.types.CUE_HIT, 0.95, def.spell_dmg.to_f32())
-            eb.push_fx(sektor_hs.types.FX_SHAKE, 0.0, 0.0, 7.0, 0.18)
-            eb.push_fx(sektor_hs.types.FX_BLOOD, 640.0, if is_player { 260.0 } else { 420.0 }, 14.0, 0.4)
-            bump_anim(mut g, 3, 255, target.to_u32(), -(def.spell_dmg.to_i32()))
+            eb.push_audio(sektor_hs.types.CUE_ARMOR, 0.9, 3.0)
+            eb.push_fx(sektor_hs.types.FX_ARMOR, col_cx(col), 402.0, 12.0, 0.4)
         }
-    }
-    if def.spell_aoe_enemy > 0 {
-        eb.push_audio(sektor_hs.types.CUE_FIRE, 1.0, def.spell_aoe_enemy.to_f32())
-        eb.push_fx(sektor_hs.types.FX_FIRE, 640.0, if is_player { 260.0 } else { 420.0 }, 24.0, 0.55)
-        eb.push_fx(sektor_hs.types.FX_SHAKE, 0.0, 0.0, 9.0, 0.25)
-        if is_player {
-            for m in mut g.enemy.board { m.hp = sektor_hs.types.sub_sat(m.hp, def.spell_aoe_enemy) }
-        } else {
-            for m in mut g.player.board { m.hp = sektor_hs.types.sub_sat(m.hp, def.spell_aoe_enemy) }
+        9 => { // Apteczka BSL-4: +4 HP (unit or commander) and -2 infection/bio
+            g.grave.push(removed)
+            let pu = g.player_lane[col]
+            if pu.is_present() && !pu.is_barrier() {
+                pu.hp = sektor_hs.types.add_clamp_u8(pu.hp, 4, pu.max_hp)
+                pu.infection = sektor_hs.types.sub_sat_u8(pu.infection, 2)
+                g.player_lane[col] = pu
+                eb.push_audio(sektor_hs.types.CUE_HEAL, 0.9, 4.0)
+                eb.push_fx(sektor_hs.types.FX_HEAL, col_cx(col), 402.0, 12.0, 0.4)
+            } else {
+                heal_player_hero(mut g, 4, mut eb)
+            }
+            let th = g.tiles[col]
+            th.bio = sektor_hs.types.sub_sat_u8(th.bio, 2)
+            g.tiles[col] = th
+            push_log(mut g, sektor_hs.types.LOG_PLAY_SERUM, col.to_u32(), def.id, 4, 0, 0)
         }
-        bump_anim(mut g, 3, 255, 254, -(def.spell_aoe_enemy.to_i32()))
-    }
-    if def.spell_heal > 0 {
-        if is_player { heal_hero(mut g.player, def.spell_heal, mut eb, true) } else { heal_hero(mut g.enemy, def.spell_heal, mut eb, false) }
-        bump_anim(mut g, 3, 255, 255, def.spell_heal.to_i32())
-    }
-    if def.spell_armor > 0 {
-        if is_player {
-            g.player.armor = sektor_hs.types.clamp_armor(sektor_hs.types.add_clamp(g.player.armor, def.spell_armor, sektor_hs.types.MAX_ARMOR))
-            eb.push_fx(sektor_hs.types.FX_FLASH_ARMOR, 0.0, 0.0, 0.25, 0.16)
-        } else {
-            g.enemy.armor = sektor_hs.types.clamp_armor(sektor_hs.types.add_clamp(g.enemy.armor, def.spell_armor, sektor_hs.types.MAX_ARMOR))
+        10 => { // Brudna Strzykawka: buff friendly (+3 ATK, DESANT, +1 AP, +2 inf, +1 bio) or infect enemy
+            g.grave.push(removed)
+            let pu = g.player_lane[col]
+            if pu.is_present() && !pu.is_barrier() {
+                pu.atk = sektor_hs.types.add_clamp_u8(pu.atk, 3, 20)
+                pu.flags = pu.flags | sektor_hs.types.UF_CAN_ATTACK
+                pu.infection = sektor_hs.types.clamp_infection(pu.infection.to_u32() + 2).to_u8()
+                g.player_lane[col] = pu
+                g.ap = sektor_hs.types.clamp_ap(g.ap + 1)
+                if pu.infection >= 3 {
+                    push_log(mut g, sektor_hs.types.LOG_MUTATION, col.to_u32(), pu.kind.to_u32(), 2, 0, 1)
+                    apply_dmg_to_slot(mut g, false, col, 2, 0, mut eb)
+                    let survivor = g.player_lane[col]
+                    if survivor.is_present() { survivor.infection = 0; g.player_lane[col] = survivor }
+                    apply_bio(mut g, col, 2, mut eb)
+                } else {
+                    apply_bio(mut g, col, 1, mut eb)
+                }
+                eb.push_audio(sektor_hs.types.CUE_VIRUS, 0.9, 1.0)
+                push_log(mut g, sektor_hs.types.LOG_PLAY_SERUM, col.to_u32(), def.id, 3, 0, 1)
+            } else if g.enemy_lane[col].is_present() {
+                let eu = g.enemy_lane[col]
+                eu.hp = sektor_hs.types.add_clamp_u8(eu.hp, 1, 20)
+                eu.max_hp = if eu.hp > eu.max_hp { eu.hp } else { eu.max_hp }
+                g.enemy_lane[col] = eu
+                apply_bio(mut g, col, 2, mut eb)
+                push_log(mut g, sektor_hs.types.LOG_PLAY_SERUM, col.to_u32(), def.id, 2, 0, 2)
+            } else {
+                apply_bio(mut g, col, 2, mut eb)
+                push_log(mut g, sektor_hs.types.LOG_PLAY_SERUM, col.to_u32(), def.id, 2, 0, 0)
+            }
         }
-        eb.push_audio(sektor_hs.types.CUE_ARMOR, 0.9, def.spell_armor.to_f32())
-    }
-    if def.buff_atk > 0 || def.buff_hp > 0 {
-        let tidx = target.to_u64()
-        if is_player {
-            g.player.board[tidx].atk = g.player.board[tidx].atk + def.buff_atk
-            g.player.board[tidx].hp = g.player.board[tidx].hp + def.buff_hp
-            g.player.board[tidx].max_hp = g.player.board[tidx].max_hp + def.buff_hp
-        } else {
-            g.enemy.board[tidx].atk = g.enemy.board[tidx].atk + def.buff_atk
-            g.enemy.board[tidx].hp = g.enemy.board[tidx].hp + def.buff_hp
-            g.enemy.board[tidx].max_hp = g.enemy.board[tidx].max_hp + def.buff_hp
-        }
-        eb.push_audio(sektor_hs.types.CUE_VIRUS, 0.85, 1.0)
-        eb.push_fx(sektor_hs.types.FX_VIRUS, 640.0, if is_player { 420.0 } else { 260.0 }, 12.0, 0.4)
-        bump_anim(mut g, 3, 255, target.to_u32(), def.buff_hp.to_i32())
-    }
-    if def.spell_draw > 0 {
-        for _ in 0..def.spell_draw {
-            if is_player { draw_card_for(mut g.player, mut eb, true) } else { draw_card_for(mut g.enemy, mut eb, false) }
+        _ => { // Serum-0: cleanse whole lane bio & unit inf, +4 hero HP, +1 armor per stack, -3 noise; enemy col takes 2*bio DMG!
+            g.grave.push(removed)
+            let col_bio = g.tiles[col].bio.to_u32()
+            let total_removed: u32 = 0
+            for c in 0..sektor_hs.types.COLS {
+                let th = g.tiles[c]
+                total_removed += th.bio.to_u32()
+                th.bio = 0
+                g.tiles[c] = th
+                let pu = g.player_lane[c]
+                if pu.is_present() && pu.infection > 0 {
+                    total_removed += pu.infection.to_u32()
+                    pu.infection = 0
+                    g.player_lane[c] = pu
+                }
+            }
+            if g.enemy_lane[col].is_present() && col_bio > 0 {
+                apply_dmg_to_slot(mut g, true, col, col_bio * 2, 2, mut eb)
+            }
+            heal_player_hero(mut g, 4, mut eb)
+            g.player_armor = sektor_hs.types.clamp_armor(sektor_hs.types.add_clamp(g.player_armor, total_removed, sektor_hs.types.MAX_ARMOR))
+            reduce_noise(mut g, 3)
+            eb.push_fx(sektor_hs.types.FX_HEAL, 640.0, 318.0, 18.0, 0.5)
+            push_log(mut g, sektor_hs.types.LOG_CLEANSE, col.to_u32(), def.id, total_removed, -3, 0)
         }
     }
 
-    collect_dead_on(mut g.enemy, mut g.player, mut eb, false)
-    collect_dead_on(mut g.player, mut g.enemy, mut eb, true)
+    bump_anim(mut g, 3, col.to_u32(), col.to_u32(), 0)
+    if def.noise > 0 {
+        add_noise(mut g, def.noise.to_u32(), mut eb)
+    }
+    roll_all_enemy_intents(mut g)
     let _ = check_win_loss(mut g, mut eb)
     .Applied
 }
 
-priv fn execute_attack(
-    mut g: sektor_hs.types.MatchState
-    is_player: bool
-    attacker_idx: u8
-    target: u8
-    mut eb: engine.events.EventBuffer
-) -> sektor_hs.types.StepOutcome {
-    let aidx = attacker_idx.to_u64()
-    let own_len = if is_player { g.player.board.len() } else { g.enemy.board.len() }
-    if aidx >= own_len { return .Rejected }
-    let attacker = if is_player { g.player.board[aidx] } else { g.enemy.board[aidx] }
-    if !attacker.can_attack || attacker.attacks_left == 0 || attacker.atk == 0 {
-        return .Rejected
-    }
+priv fn execute_player_attack(mut g: sektor_hs.types.MatchState, col_u8: u8, mut eb: engine.events.EventBuffer) -> sektor_hs.types.StepOutcome {
+    let col = col_u8.to_u64()
+    if col >= sektor_hs.types.COLS { return .Rejected }
+    let pu = g.player_lane[col]
+    if !pu.is_present() || !pu.can_act() { return .Rejected }
+    pu.flags = pu.flags & (0xFF ^ sektor_hs.types.UF_CAN_ATTACK)
+    g.player_lane[col] = pu
 
-    // Strict Hearthstone Taunt check!
-    let foe_has_taunt = if is_player { sektor_hs.types.side_has_taunt(g.enemy) } else { sektor_hs.types.side_has_taunt(g.player) }
-    if target == sektor_hs.types.TARGET_HERO {
-        if foe_has_taunt { return .Rejected }
-        if is_player {
-            g.player.board[aidx].attacks_left = g.player.board[aidx].attacks_left - 1
-            g.player.board[aidx].can_attack = false
-            damage_hero(mut g.enemy, attacker.atk, mut eb, false)
-            bump_anim(mut g, 1, attacker_idx.to_u32(), 255, -(attacker.atk.to_i32()))
-        } else {
-            g.enemy.board[aidx].attacks_left = g.enemy.board[aidx].attacks_left - 1
-            g.enemy.board[aidx].can_attack = false
-            damage_hero(mut g.player, attacker.atk, mut eb, true)
-            bump_anim(mut g, 2, attacker_idx.to_u32(), 255, -(attacker.atk.to_i32()))
+    let eu = g.enemy_lane[col]
+    if eu.is_present() {
+        let patk = pu.atk.to_u32()
+        let eatk = eu.atk.to_u32()
+        apply_dmg_to_slot(mut g, true, col, patk, 0, mut eb)
+        apply_dmg_to_slot(mut g, false, col, eatk, 0, mut eb)
+        eb.push_audio(sektor_hs.types.CUE_HIT, 0.9, patk.to_f32())
+        eb.push_fx(sektor_hs.types.FX_SHAKE, 0.0, 0.0, 6.5, 0.16)
+        push_log(mut g, sektor_hs.types.LOG_ATTACK, col.to_u32(), pu.kind.to_u32(), patk, 0, 0)
+        bump_anim(mut g, 1, col.to_u32(), col.to_u32(), -(patk.to_i32()))
+    } else {
+        // Unopposed lane punches straight into Patient Zero!
+        damage_boss(mut g, pu.atk.to_u32(), mut eb, col.to_u32())
+        bump_anim(mut g, 1, col.to_u32(), 255, -(pu.atk.to_i32()))
+    }
+    let _ = check_win_loss(mut g, mut eb)
+    .Applied
+}
+
+priv fn execute_move_unit(mut g: sektor_hs.types.MatchState, from_u8: u8, to_u8: u8, mut eb: engine.events.EventBuffer) -> sektor_hs.types.StepOutcome {
+    let from_c = from_u8.to_u64()
+    let to_c = to_u8.to_u64()
+    if from_c >= sektor_hs.types.COLS || to_c >= sektor_hs.types.COLS { return .Rejected }
+    let diff = if from_c > to_c { from_c - to_c } else { to_c - from_c }
+    if diff != 1 { return .Rejected }
+    if g.ap < 1 { return .Rejected }
+    let pu = g.player_lane[from_c]
+    if !pu.is_present() || pu.is_barrier() || pu.has_moved() { return .Rejected }
+    if g.player_lane[to_c].is_present() { return .Rejected }
+    g.ap = sektor_hs.types.clamp_ap(sektor_hs.types.sub_sat(g.ap, 1))
+    pu.col = to_c.to_u8()
+    pu.flags = pu.flags | sektor_hs.types.UF_MOVED
+    g.player_lane[from_c] = sektor_hs.types.Unit.empty(from_c.to_u8())
+    g.player_lane[to_c] = pu
+    eb.push_audio(sektor_hs.types.CUE_DRAW, 0.7, 0.0)
+    push_log(mut g, sektor_hs.types.LOG_MOVE, to_c.to_u32(), pu.kind.to_u32(), from_c.to_u32(), 0, 0)
+    bump_anim(mut g, 6, from_c.to_u32(), to_c.to_u32(), 0)
+    .Applied
+}
+
+priv fn execute_protocol(mut g: sektor_hs.types.MatchState, target_col: u8, mut eb: engine.events.EventBuffer) -> sektor_hs.types.StepOutcome {
+    if g.protocol_used || g.ap < sektor_hs.types.PROTOCOL_COST { return .Rejected }
+    let chosen: u64 = 255
+    if target_col.to_u64() < sektor_hs.types.COLS {
+        chosen = target_col.to_u64()
+    } else {
+        // Auto-select unblocked enemy threat column first, else first empty column.
+        for c in 0..sektor_hs.types.COLS {
+            if g.enemy_lane[c].is_present() && !g.player_lane[c].is_present() {
+                chosen = c
+                break
+            }
         }
+        if chosen == 255 {
+            for c in 0..sektor_hs.types.COLS {
+                if !g.player_lane[c].is_present() { chosen = c; break }
+            }
+        }
+    }
+    g.ap = sektor_hs.types.clamp_ap(sektor_hs.types.sub_sat(g.ap, sektor_hs.types.PROTOCOL_COST))
+    g.protocol_used = true
+    if chosen < sektor_hs.types.COLS {
+        let pu = g.player_lane[chosen]
+        if !pu.is_present() {
+            g.player_lane[chosen] = make_unit(g.next_uid, sektor_hs.cards.CARD_KEVLAR, chosen.to_u8(), true, true, 3)
+            g.next_uid = g.next_uid + 1
+            push_log(mut g, sektor_hs.types.LOG_BARRIER, chosen.to_u32(), 0, 3, 0, 0)
+        } else if pu.is_barrier() {
+            pu.hp = sektor_hs.types.add_clamp_u8(pu.hp, 3, 8)
+            pu.max_hp = if pu.hp > pu.max_hp { pu.hp } else { pu.max_hp }
+            g.player_lane[chosen] = pu
+            push_log(mut g, sektor_hs.types.LOG_BARRIER, chosen.to_u32(), 0, 3, 0, 1)
+        } else {
+            pu.armor = sektor_hs.types.add_clamp_u8(pu.armor, 2, 20)
+            g.player_lane[chosen] = pu
+            push_log(mut g, sektor_hs.types.LOG_BARRIER, chosen.to_u32(), 0, 2, 0, 2)
+        }
+        let th = g.tiles[chosen]
+        th.bio = sektor_hs.types.sub_sat_u8(th.bio, 1)
+        g.tiles[chosen] = th
+        eb.push_fx(sektor_hs.types.FX_ARMOR, col_cx(chosen), 402.0, 12.0, 0.38)
+        bump_anim(mut g, 4, chosen.to_u32(), chosen.to_u32(), 3)
+    } else {
+        g.player_armor = sektor_hs.types.clamp_armor(sektor_hs.types.add_clamp(g.player_armor, 2, sektor_hs.types.MAX_ARMOR))
+        eb.push_fx(sektor_hs.types.FX_ARMOR, 140.0, 560.0, 10.0, 0.35)
+        bump_anim(mut g, 4, 255, 255, 2)
+    }
+    eb.push_audio(sektor_hs.types.CUE_ARMOR, 0.9, 2.0)
+    .Applied
+}
+
+priv fn execute_overdrive(mut g: sektor_hs.types.MatchState, mut eb: engine.events.EventBuffer) -> sektor_hs.types.StepOutcome {
+    if g.ap >= sektor_hs.types.MAX_AP_POOL { return .Rejected }
+    if g.overload >= sektor_hs.types.MAX_OVERLOAD {
+        // Short-circuit penalty!
+        damage_player_hero(mut g, 2, mut eb)
+        push_log(mut g, sektor_hs.types.LOG_SHORT_CIRCUIT, 255, 0, 2, 1, 1)
+        add_noise(mut g, 1, mut eb)
+        bump_anim(mut g, 8, 255, 255, -2)
         let _ = check_win_loss(mut g, mut eb)
         return .Applied
     }
-
-    let tidx = target.to_u64()
-    let foe_len = if is_player { g.enemy.board.len() } else { g.player.board.len() }
-    if tidx >= foe_len { return .Rejected }
-    let defender = if is_player { g.enemy.board[tidx] } else { g.player.board[tidx] }
-    if foe_has_taunt && !defender.taunt { return .Rejected }
-
-    if is_player {
-        g.player.board[aidx].attacks_left = g.player.board[aidx].attacks_left - 1
-        g.player.board[aidx].can_attack = false
-        g.enemy.board[tidx].hp = sektor_hs.types.sub_sat(g.enemy.board[tidx].hp, attacker.atk)
-        g.player.board[aidx].hp = sektor_hs.types.sub_sat(g.player.board[aidx].hp, defender.atk)
-        bump_anim(mut g, 1, attacker_idx.to_u32(), target.to_u32(), -(attacker.atk.to_i32()))
-    } else {
-        g.enemy.board[aidx].attacks_left = g.enemy.board[aidx].attacks_left - 1
-        g.enemy.board[aidx].can_attack = false
-        g.player.board[tidx].hp = sektor_hs.types.sub_sat(g.player.board[tidx].hp, attacker.atk)
-        g.enemy.board[aidx].hp = sektor_hs.types.sub_sat(g.enemy.board[aidx].hp, defender.atk)
-        bump_anim(mut g, 2, attacker_idx.to_u32(), target.to_u32(), -(attacker.atk.to_i32()))
-    }
-    eb.push_audio(sektor_hs.types.CUE_HIT, 0.95, attacker.atk.to_f32())
-    eb.push_fx(sektor_hs.types.FX_SHAKE, 0.0, 0.0, 6.5, 0.16)
-    eb.push_fx(sektor_hs.types.FX_BLOOD, 640.0, 320.0, 14.0, 0.4)
-
-    collect_dead_on(mut g.enemy, mut g.player, mut eb, false)
-    collect_dead_on(mut g.player, mut g.enemy, mut eb, true)
+    g.overload = sektor_hs.types.clamp_overload(g.overload + 1)
+    g.locked_ap = sektor_hs.types.add_clamp(g.locked_ap, 1, sektor_hs.types.BASE_AP)
+    g.ap = sektor_hs.types.clamp_ap(g.ap + 1)
+    eb.push_audio(sektor_hs.types.CUE_TURN, 0.9, 2.0)
+    eb.push_fx(sektor_hs.types.FX_SHOCKWAVE, 140.0, 626.0, 10.0, 0.35)
+    push_log(mut g, sektor_hs.types.LOG_OVERDRIVE, 255, 0, 1, 1, 0)
+    add_noise(mut g, 1, mut eb)
+    bump_anim(mut g, 8, 255, 255, 1)
     let _ = check_win_loss(mut g, mut eb)
     .Applied
 }
 
-priv fn use_hero_power_for(mut g: sektor_hs.types.MatchState, is_player: bool, mut eb: engine.events.EventBuffer) -> sektor_hs.types.StepOutcome {
-    if is_player {
-        if g.player.hero_power_used || g.player.mana < sektor_hs.types.HERO_POWER_COST { return .Rejected }
-        g.player.mana = sektor_hs.types.clamp_mana(sektor_hs.types.sub_sat(g.player.mana, sektor_hs.types.HERO_POWER_COST))
-        g.player.hero_power_used = true
-        g.player.armor = sektor_hs.types.clamp_armor(sektor_hs.types.add_clamp(g.player.armor, 2, sektor_hs.types.MAX_ARMOR))
-        heal_hero(mut g.player, 1, mut eb, true)
-        eb.push_audio(sektor_hs.types.CUE_ARMOR, 0.85, 2.0)
-        bump_anim(mut g, 4, 255, 255, 1)
-        .Applied
-    } else {
-        if g.enemy.hero_power_used || g.enemy.mana < sektor_hs.types.HERO_POWER_COST { return .Rejected }
-        g.enemy.mana = sektor_hs.types.clamp_mana(sektor_hs.types.sub_sat(g.enemy.mana, sektor_hs.types.HERO_POWER_COST))
-        g.enemy.hero_power_used = true
-        if g.enemy.board.len() < sektor_hs.types.MAX_BOARD {
-            let tok = sektor_hs.types.CardInst { uid: g.next_uid, kind: sektor_hs.cards.CARD_SPORE_TOKEN }
-            g.next_uid = g.next_uid + 1
-            g.enemy.total_cards_owned = g.enemy.total_cards_owned + 1
-            let def = sektor_hs.cards.def_of(sektor_hs.cards.CARD_SPORE_TOKEN)
-            spawn_minion(mut g.enemy, mut g.player, tok, def, mut eb, false)
-            bump_anim(mut g, 4, 255, (g.enemy.board.len() - 1).to_u32(), 0)
-        } else {
-            damage_hero(mut g.player, 2, mut eb, true)
-            bump_anim(mut g, 4, 255, 255, -2)
+priv fn ai_step_impl(mut g: sektor_hs.types.MatchState, mut eb: engine.events.EventBuffer) {
+    // Process enemy intents left-to-right across fixed columns 0..4.
+    while g.ai_cursor.to_u64() < sektor_hs.types.COLS {
+        let c = g.ai_cursor.to_u64()
+        g.ai_cursor = g.ai_cursor + 1
+        let eu = g.enemy_lane[c]
+        if !eu.is_present() { continue }
+        match eu.intent_kind {
+            3 => { // Zakażony Medyk: +1 bio + buff adjacent enemies (+2 HP / +1 ATK)
+                apply_bio(mut g, c, 1, mut eb)
+                if c > 0 && g.enemy_lane[c - 1].is_present() {
+                    let lt = g.enemy_lane[c - 1]
+                    lt.atk = sektor_hs.types.add_clamp_u8(lt.atk, 1, 20)
+                    lt.hp = sektor_hs.types.add_clamp_u8(lt.hp, 2, 20)
+                    lt.max_hp = if lt.hp > lt.max_hp { lt.hp } else { lt.max_hp }
+                    g.enemy_lane[c - 1] = lt
+                }
+                if c + 1 < sektor_hs.types.COLS && g.enemy_lane[c + 1].is_present() {
+                    let rt = g.enemy_lane[c + 1]
+                    rt.atk = sektor_hs.types.add_clamp_u8(rt.atk, 1, 20)
+                    rt.hp = sektor_hs.types.add_clamp_u8(rt.hp, 2, 20)
+                    rt.max_hp = if rt.hp > rt.max_hp { rt.hp } else { rt.max_hp }
+                    g.enemy_lane[c + 1] = rt
+                }
+                eb.push_audio(sektor_hs.types.CUE_VIRUS, 0.8, 1.0)
+                push_log(mut g, sektor_hs.types.LOG_ENEMY_ACT, c.to_u32(), eu.kind.to_u32(), 2, 0, 3)
+                bump_anim(mut g, 2, c.to_u32(), c.to_u32(), 0)
+            }
+            4 => { // Rzeźnik: 2x vs barrier + push player unit!
+                let dmg = eu.intent_val.to_u32()
+                let pu = g.player_lane[c]
+                if pu.is_present() {
+                    let actual = if pu.is_barrier() { dmg * 2 } else { dmg }
+                    apply_dmg_to_slot(mut g, false, c, actual, 0, mut eb)
+                    if g.player_lane[c].is_present() {
+                        push_unit_on_lane(mut g, false, c, eu.intent_dir, mut eb)
+                    }
+                    push_log(mut g, sektor_hs.types.LOG_ENEMY_ACT, c.to_u32(), eu.kind.to_u32(), actual, 0, 4)
+                    bump_anim(mut g, 2, c.to_u32(), c.to_u32(), -(actual.to_i32()))
+                } else {
+                    damage_player_hero(mut g, dmg, mut eb)
+                    g.breach = sektor_hs.types.clamp_breach(sektor_hs.types.add_clamp(g.breach, 1, sektor_hs.types.MAX_BREACH))
+                    push_log(mut g, sektor_hs.types.LOG_BREACH_HIT, c.to_u32(), eu.kind.to_u32(), dmg, 0, 0)
+                    bump_anim(mut g, 7, c.to_u32(), 255, -(dmg.to_i32()))
+                }
+            }
+            2 => { // Nosiciel Zarodników: attack + bio
+                let dmg = eu.intent_val.to_u32()
+                if g.player_lane[c].is_present() {
+                    apply_dmg_to_slot(mut g, false, c, dmg, 0, mut eb)
+                } else {
+                    damage_player_hero(mut g, dmg, mut eb)
+                    g.breach = sektor_hs.types.clamp_breach(sektor_hs.types.add_clamp(g.breach, 1, sektor_hs.types.MAX_BREACH))
+                    push_log(mut g, sektor_hs.types.LOG_BREACH_HIT, c.to_u32(), eu.kind.to_u32(), dmg, 0, 0)
+                }
+                apply_bio(mut g, c, 1, mut eb)
+                bump_anim(mut g, 2, c.to_u32(), c.to_u32(), -(dmg.to_i32()))
+            }
+            _ => {
+                let dmg = eu.intent_val.to_u32()
+                if g.player_lane[c].is_present() {
+                    apply_dmg_to_slot(mut g, false, c, dmg, 0, mut eb)
+                    push_log(mut g, sektor_hs.types.LOG_ENEMY_ACT, c.to_u32(), eu.kind.to_u32(), dmg, 0, 1)
+                    bump_anim(mut g, 2, c.to_u32(), c.to_u32(), -(dmg.to_i32()))
+                } else {
+                    damage_player_hero(mut g, dmg, mut eb)
+                    g.breach = sektor_hs.types.clamp_breach(sektor_hs.types.add_clamp(g.breach, 1, sektor_hs.types.MAX_BREACH))
+                    push_log(mut g, sektor_hs.types.LOG_BREACH_HIT, c.to_u32(), eu.kind.to_u32(), dmg, 0, 0)
+                    bump_anim(mut g, 7, c.to_u32(), 255, -(dmg.to_i32()))
+                }
+            }
         }
         let _ = check_win_loss(mut g, mut eb)
-        .Applied
-    }
-}
-
-priv fn ai_pick_and_step(mut g: sektor_hs.types.MatchState, mut eb: engine.events.EventBuffer) {
-    // 1. Try playing highest-cost affordable minion or spell.
-    let best_hand: i32 = -1
-    let best_cost: i32 = -1
-    let best_target: u8 = 254
-    for i in 0..g.enemy.hand.len() {
-        let def = sektor_hs.cards.def_of(g.enemy.hand[i].kind)
-        if def.cost > g.enemy.mana { continue }
-        if def.card_type is .Minion && g.enemy.board.len() < sektor_hs.types.MAX_BOARD {
-            if def.cost.to_i32() > best_cost {
-                best_cost = def.cost.to_i32()
-                best_hand = i.to_i32()
-                best_target = 254
-            }
-        } else if def.card_type is .Spell {
-            if def.target is .AnyEnemy {
-                let tgt = if g.player.board.len() > 0 && def.spell_dmg <= 3 { 0u8 } else { sektor_hs.types.TARGET_HERO }
-                if def.cost.to_i32() > best_cost {
-                    best_cost = def.cost.to_i32()
-                    best_hand = i.to_i32()
-                    best_target = tgt
-                }
-            } else if def.target is .AnyFriendly && g.enemy.board.len() > 0 {
-                if def.cost.to_i32() > best_cost {
-                    best_cost = def.cost.to_i32()
-                    best_hand = i.to_i32()
-                    best_target = 0
-                }
-            } else if def.target is .None {
-                let worth = if def.spell_aoe_enemy > 0 { g.player.board.len() > 0 } else { true }
-                if worth && def.cost.to_i32() > best_cost {
-                    best_cost = def.cost.to_i32()
-                    best_hand = i.to_i32()
-                    best_target = 254
-                }
-            }
-        }
-    }
-    if best_hand >= 0 {
-        let _ = play_card_for(mut g, false, best_hand.to_u8(), best_target, mut eb)
         return
     }
 
-    // 2. Try Enemy Hero Power (summon Zarażony 1/2 or deal 2 dmg).
-    if !g.enemy.hero_power_used && g.enemy.mana >= sektor_hs.types.HERO_POWER_COST {
-        let _ = use_hero_power_for(mut g, false, mut eb)
-        return
+    // Drop queued strain & check alarm spawn (noise 4..6 adds +1 spore!).
+    if pick_empty_enemy_col(g, g.next_drop_col.to_u64()) is .Some(dc) {
+        let _ = spawn_enemy_at(mut g, dc, g.next_drop_kind.to_u32(), mut eb)
     }
-
-    // 3. Attack with first ready minion (strictly obeying Taunt!).
-    for i in 0..g.enemy.board.len() {
-        if g.enemy.board[i].can_attack && g.enemy.board[i].attacks_left > 0 && g.enemy.board[i].atk > 0 {
-            let target = sektor_hs.types.TARGET_HERO
-            if sektor_hs.types.side_has_taunt(g.player) {
-                for j in 0..g.player.board.len() {
-                    if g.player.board[j].taunt {
-                        target = j.to_u8()
-                        break
-                    }
-                }
-            } else if g.player.board.len() > 0 {
-                // Favorable trade if enemy minion kills target and survives, else face.
-                for j in 0..g.player.board.len() {
-                    if g.enemy.board[i].atk >= g.player.board[j].hp && g.enemy.board[i].hp > g.player.board[j].atk {
-                        target = j.to_u8()
-                        break
-                    }
-                }
-            }
-            let _ = execute_attack(mut g, false, i.to_u8(), target, mut eb)
-            return
+    if g.noise >= 4 {
+        if pick_empty_enemy_col(g, 0) is .Some(sc) {
+            let _ = spawn_enemy_at(mut g, sc, sektor_hs.cards.CARD_SPORE, mut eb)
         }
     }
+    if g.enemy_hp <= 12 && !g.avatar_spawned {
+        g.avatar_spawned = true
+        if pick_empty_enemy_col(g, 2) is .Some(ac) {
+            let _ = spawn_enemy_at(mut g, ac, sektor_hs.cards.CARD_AVATAR_ZERO, mut eb)
+        }
+    }
+    queue_next_drop(mut g)
 
-    // 4. No AI moves left -> pass turn back to Player!
+    // Hand turn back to player!
     g.turn = g.turn + 1
     g.phase = .PlayerTurn
-    start_side_turn(mut g.player, mut eb, true)
+    start_player_turn(mut g, mut eb)
     eb.push_audio(sektor_hs.types.CUE_TURN, 0.85, 0.0)
-    eb.push_fx(sektor_hs.types.FX_BANNER, 0.0, 0.0, 1.0, 0.7)
-    let _ = check_win_loss(mut g, mut eb)
+    eb.push_fx(sektor_hs.types.FX_BANNER, 0.0, 0.0, 1.0, 0.65)
 }
 
-/// Core deterministic Hearthstone state transition. Illegal actions return `.Rejected` without mutation.
+/// Pure read-only preview calculation so JS displays 1:1 Blood-exact impact deltas.
+pub fn compute_preview(g: sektor_hs.types.MatchState, action: sektor_hs.types.Action) -> sektor_hs.types.PreviewState {
+    let p = sektor_hs.types.PreviewState.idle()
+    if g.phase != .PlayerTurn { return p }
+    match action {
+        .PlayCard { hand_idx, target_col, push_dir } => {
+            let idx = hand_idx.to_u64()
+            let col = target_col.to_u64()
+            if idx >= g.hand.len() || col >= sektor_hs.types.COLS { return p }
+            let def = sektor_hs.cards.def_of(g.hand[idx].kind)
+            if g.ap < def.ap_cost.to_u32() { return p }
+            p.ap_cost = def.ap_cost.to_u32()
+            p.noise_delta = def.noise.to_i32()
+            if def.category is .Unit && g.player_lane[col].is_present() { return p }
+            if (def.id == 4 || def.id == 5 || def.id == 6) && !g.enemy_lane[col].is_present() { return p }
+            p.valid = 1
+            match def.id {
+                4 => {
+                    let crit = g.tiles[col].fire > 0 || g.tiles[col].bio == 0
+                    let dmg: i32 = if crit { 4 } else { 2 }
+                    p.set_dmg(col, dmg)
+                    if g.enemy_lane[col].hp.to_i32() <= dmg { p.kill_mask = p.kill_mask | (1 << col.to_u32()) }
+                }
+                5 => {
+                    p.set_dmg(col, 3)
+                    p.silence_mask = p.silence_mask | (1 << col.to_u32())
+                    if g.enemy_lane[col].hp <= 3 { p.kill_mask = p.kill_mask | (1 << col.to_u32()) }
+                    if col > 0 && g.enemy_lane[col - 1].is_present() { p.set_dmg(col - 1, 1) }
+                    if col + 1 < sektor_hs.types.COLS && g.enemy_lane[col + 1].is_present() { p.set_dmg(col + 1, 1) }
+                }
+                6 => {
+                    p.set_dmg(col, 5)
+                    p.boss_dmg = 2
+                    if g.enemy_lane[col].hp <= 5 { p.kill_mask = p.kill_mask | (1 << col.to_u32()) }
+                    let d: i32 = if push_dir == 0 { if col <= 2 { 1 } else { -1 } } else if push_dir < 0 { -1 } else { 1 }
+                    let dest = col.to_i32() + d
+                    p.push_from = col.to_u32()
+                    p.push_to = if dest < 0 || dest >= 5 { 254 } else { dest.to_u32() }
+                }
+                7 => {
+                    // Simulate aerosol ignition chain mask!
+                    for c in 0..sektor_hs.types.COLS {
+                        let near = (c == col) || (c + 1 == col) || (col + 1 == c)
+                        if near && g.tiles[c].bio > 0 {
+                            p.chain_mask = p.chain_mask | (1 << c.to_u32())
+                            let blast = g.tiles[c].bio.to_i32() * 2
+                            p.set_dmg(c, blast)
+                            if g.enemy_lane[c].is_present() && g.enemy_lane[c].hp.to_i32() <= blast {
+                                p.kill_mask = p.kill_mask | (1 << c.to_u32())
+                            }
+                        } else if near {
+                            p.set_dmg(c, 2)
+                        }
+                    }
+                }
+                11 => {
+                    p.noise_delta = -3
+                    if g.enemy_lane[col].is_present() && g.tiles[col].bio > 0 {
+                        p.set_dmg(col, g.tiles[col].bio.to_i32() * 2)
+                    }
+                }
+                _ => {}
+            }
+            p
+        }
+        .Attack { col } => {
+            let c = col.to_u64()
+            if c >= sektor_hs.types.COLS { return p }
+            let pu = g.player_lane[c]
+            if !pu.is_present() || !pu.can_act() { return p }
+            p.valid = 1
+            if g.enemy_lane[c].is_present() {
+                p.set_dmg(c, pu.atk.to_i32())
+                if g.enemy_lane[c].hp <= pu.atk { p.kill_mask = 1 << c.to_u32() }
+            } else {
+                p.boss_dmg = pu.atk.to_i32()
+            }
+            p
+        }
+        .UseProtocol { target_col } => {
+            if g.protocol_used || g.ap < sektor_hs.types.PROTOCOL_COST { return p }
+            p.valid = 1
+            p.ap_cost = sektor_hs.types.PROTOCOL_COST
+            if target_col.to_u64() < sektor_hs.types.COLS {
+                p.push_from = target_col.to_u32()
+            }
+            p
+        }
+        .Overdrive => {
+            if g.ap >= sektor_hs.types.MAX_AP_POOL { return p }
+            p.valid = 1
+            p.noise_delta = 1
+            p.overload_delta = 1
+            p
+        }
+        _ => p
+    }
+}
+
+/// Core deterministic BSL-4 state transition. Illegal actions return `.Rejected` without mutation.
 pub fn step(
     mut g: sektor_hs.types.MatchState
     action: sektor_hs.types.Action
@@ -513,37 +1112,54 @@ pub fn step(
             g.step_count = g.step_count + 1
             g.turn = 1
             g.phase = .PlayerTurn
-            for _ in 0..3 { draw_card_for(mut g.player, mut eb, true) }
-            for _ in 0..3 { draw_card_for(mut g.enemy, mut eb, false) }
-            start_side_turn(mut g.player, mut eb, true)
+            setup_opening_wave(mut g, mut eb)
+            g.preview = sektor_hs.types.PreviewState.idle()
             eb.push_audio(sektor_hs.types.CUE_TURN, 0.85, 0.0)
-            eb.push_fx(sektor_hs.types.FX_BANNER, 0.0, 0.0, 1.0, 0.9)
+            eb.push_fx(sektor_hs.types.FX_BANNER, 0.0, 0.0, 1.0, 0.85)
             .Applied
         }
-        .PlayCard { hand_idx, target } => {
+        .PlayCard { hand_idx, target_col, push_dir } => {
             if g.phase != .PlayerTurn {
                 eb.push_audio(sektor_hs.types.CUE_REJECT, 0.5, 0.0)
                 return .Rejected
             }
-            let res = play_card_for(mut g, true, hand_idx, target, mut eb)
+            let res = play_card_impl(mut g, hand_idx, target_col, push_dir, mut eb)
             if res is .Applied { g.step_count = g.step_count + 1 } else { eb.push_audio(sektor_hs.types.CUE_REJECT, 0.5, 0.0) }
             res
         }
-        .Attack { attacker_idx, target } => {
+        .Attack { col } => {
             if g.phase != .PlayerTurn {
                 eb.push_audio(sektor_hs.types.CUE_REJECT, 0.5, 0.0)
                 return .Rejected
             }
-            let res = execute_attack(mut g, true, attacker_idx, target, mut eb)
+            let res = execute_player_attack(mut g, col, mut eb)
             if res is .Applied { g.step_count = g.step_count + 1 } else { eb.push_audio(sektor_hs.types.CUE_REJECT, 0.5, 0.0) }
             res
         }
-        .UseHeroPower => {
+        .MoveUnit { from_col, to_col } => {
             if g.phase != .PlayerTurn {
                 eb.push_audio(sektor_hs.types.CUE_REJECT, 0.5, 0.0)
                 return .Rejected
             }
-            let res = use_hero_power_for(mut g, true, mut eb)
+            let res = execute_move_unit(mut g, from_col, to_col, mut eb)
+            if res is .Applied { g.step_count = g.step_count + 1 } else { eb.push_audio(sektor_hs.types.CUE_REJECT, 0.5, 0.0) }
+            res
+        }
+        .UseProtocol { target_col } => {
+            if g.phase != .PlayerTurn {
+                eb.push_audio(sektor_hs.types.CUE_REJECT, 0.5, 0.0)
+                return .Rejected
+            }
+            let res = execute_protocol(mut g, target_col, mut eb)
+            if res is .Applied { g.step_count = g.step_count + 1 } else { eb.push_audio(sektor_hs.types.CUE_REJECT, 0.5, 0.0) }
+            res
+        }
+        .Overdrive => {
+            if g.phase != .PlayerTurn {
+                eb.push_audio(sektor_hs.types.CUE_REJECT, 0.5, 0.0)
+                return .Rejected
+            }
+            let res = execute_overdrive(mut g, mut eb)
             if res is .Applied { g.step_count = g.step_count + 1 } else { eb.push_audio(sektor_hs.types.CUE_REJECT, 0.5, 0.0) }
             res
         }
@@ -553,19 +1169,24 @@ pub fn step(
                 return .Rejected
             }
             g.step_count = g.step_count + 1
+            // Carry over 0..2 unused AP to reserve for next turn!
+            g.reserve_ap = if g.ap >= sektor_hs.types.MAX_RESERVE_AP { sektor_hs.types.MAX_RESERVE_AP } else { g.ap }
+            // Silent turn rewards -2 noise!
+            if g.turn_noise_spent == 0 {
+                reduce_noise(mut g, 2)
+            }
+            g.ap = 0
+            g.ai_cursor = 0
             g.phase = .EnemyTurn
-            start_side_turn(mut g.enemy, mut eb, false)
+            g.preview = sektor_hs.types.PreviewState.idle()
             eb.push_audio(sektor_hs.types.CUE_TURN, 0.85, 1.0)
-            eb.push_fx(sektor_hs.types.FX_BANNER, 0.0, 0.0, 2.0, 0.65)
-            let _ = check_win_loss(mut g, mut eb)
+            eb.push_fx(sektor_hs.types.FX_BANNER, 0.0, 0.0, 2.0, 0.6)
             .Applied
         }
         .AiStep => {
-            if g.phase != .EnemyTurn {
-                return .Rejected
-            }
+            if g.phase != .EnemyTurn { return .Rejected }
             g.step_count = g.step_count + 1
-            ai_pick_and_step(mut g, mut eb)
+            ai_step_impl(mut g, mut eb)
             .Applied
         }
         .Restart { seed } => {
@@ -573,9 +1194,7 @@ pub fn step(
             fresh.step_count = 1
             fresh.turn = 1
             fresh.phase = .PlayerTurn
-            for _ in 0..3 { draw_card_for(mut fresh.player, mut eb, true) }
-            for _ in 0..3 { draw_card_for(mut fresh.enemy, mut eb, false) }
-            start_side_turn(mut fresh.player, mut eb, true)
+            setup_opening_wave(mut fresh, mut eb)
             g = fresh
             eb.push_audio(sektor_hs.types.CUE_TURN, 0.85, 0.0)
             .Applied
@@ -583,25 +1202,17 @@ pub fn step(
     }
 }
 
-priv fn hash_side(mut h: engine.rng.Hasher, s: sektor_hs.types.Side) {
-    h.u32(s.hero_hp)
-    h.u32(s.armor)
-    h.u32(s.mana)
-    h.u32(s.max_mana)
-    h.bool(s.hero_power_used)
-    h.u32(s.fatigue)
-    h.u32(s.total_cards_owned)
-    h.u32(s.deck.len().to_u32())
-    for c in s.deck { h.u32(c.uid); h.u32(c.kind) }
-    h.u32(s.hand.len().to_u32())
-    for c in s.hand { h.u32(c.uid); h.u32(c.kind) }
-    h.u32(s.board.len().to_u32())
-    for m in s.board {
-        h.u32(m.uid); h.u32(m.atk); h.u32(m.hp)
-        h.bool(m.taunt); h.bool(m.can_attack); h.u32(m.attacks_left)
-    }
-    h.u32(s.grave.len().to_u32())
-    for c in s.grave { h.u32(c.uid); h.u32(c.kind) }
+priv fn hash_unit(mut h: engine.rng.Hasher, u: sektor_hs.types.Unit) {
+    h.u32(u.uid)
+    h.u32(u.kind.to_u32())
+    h.u32(u.col.to_u32())
+    h.u32(u.atk.to_u32())
+    h.u32(u.hp.to_u32())
+    h.u32(u.armor.to_u32())
+    h.u32(u.infection.to_u32())
+    h.u32(u.flags.to_u32())
+    h.u32(u.intent_kind.to_u32())
+    h.u32(u.intent_val.to_u32())
 }
 
 pub fn checksum(g: sektor_hs.types.MatchState) -> u64 {
@@ -612,7 +1223,23 @@ pub fn checksum(g: sektor_hs.types.MatchState) -> u64 {
     h.u32(g.turn)
     h.u64(g.step_count)
     h.u32(g.next_uid)
-    hash_side(mut h, g.player)
-    hash_side(mut h, g.enemy)
+    h.u32(g.player_hp); h.u32(g.player_armor)
+    h.u32(g.ap); h.u32(g.reserve_ap); h.u32(g.overload); h.u32(g.locked_ap)
+    h.bool(g.protocol_used); h.u32(g.turn_noise_spent)
+    h.u32(g.noise); h.u32(g.breach)
+    h.u32(g.enemy_hp); h.u32(g.enemy_armor); h.bool(g.avatar_spawned)
+    h.u32(g.next_drop_col.to_u32()); h.u32(g.next_drop_kind.to_u32())
+    h.u32(g.ai_cursor.to_u32()); h.u32(g.total_cards_owned)
+    h.u32(g.deck.len().to_u32())
+    for c in g.deck { h.u32(c.uid); h.u32(c.kind) }
+    h.u32(g.hand.len().to_u32())
+    for c in g.hand { h.u32(c.uid); h.u32(c.kind) }
+    h.u32(g.grave.len().to_u32())
+    for c in g.grave { h.u32(c.uid); h.u32(c.kind) }
+    for u in g.player_lane { hash_unit(mut h, u) }
+    for u in g.enemy_lane { hash_unit(mut h, u) }
+    for th in g.tiles {
+        h.u32(th.bio.to_u32()); h.u32(th.fire.to_u32()); h.u32(th.drop_kind.to_u32())
+    }
     h.finish()
 }

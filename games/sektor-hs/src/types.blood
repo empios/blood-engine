@@ -1,23 +1,55 @@
 namespace sektor_hs.types
 
+// BSL-4 Quarantine Protocol domain bounds.
 pub const MAX_HERO_HP: u32 = 30
 pub const MAX_ARMOR: u32 = 30
-pub const MAX_MANA: u32 = 10
-pub const MAX_BOARD: u64 = 5
+pub const COLS: u64 = 5
 pub const MAX_HAND: u64 = 8
-pub const HERO_POWER_COST: u32 = 2
-pub const CARD_COUNT: u32 = 14
+pub const BASE_AP: u32 = 4
+pub const MAX_RESERVE_AP: u32 = 2
+pub const MAX_OVERLOAD: u32 = 4
+pub const MAX_AP_POOL: u32 = 10
+pub const PROTOCOL_COST: u32 = 2
+pub const MAX_NOISE: u32 = 10
+pub const MAX_BREACH: u32 = 10
+pub const MAX_INFECTION: u32 = 3
+pub const MAX_BIO: u32 = 3
+pub const MAX_FIRE: u32 = 3
+pub const LOG_CAP: u64 = 8
+pub const CARD_COUNT: u32 = 16
 pub const TARGET_HERO: u8 = 255
 
-// Refinement types (`where`) enforcing Hearthstone domain bounds.
+// Refinement types (`where`) enforcing BSL-4 domain invariants.
 pub type HeroHp = u32 where self <= 30
 pub type ArmorAmt = u32 where self <= 30
-pub type ManaAmt = u32 where self <= 10
-pub type BoardIdx = u64 where self < 5
+pub type ColIdx = u8 where self < 5
 pub type HandIdx = u64 where self < 8
-pub type CardKindId = u32 where self < 14
+pub type CardKindId = u32 where self < 16
+pub type NoiseAmt = u32 where self <= 10
+pub type BreachAmt = u32 where self <= 10
+pub type ApAmt = u32 where self <= 10
+pub type OverloadAmt = u32 where self <= 4
+pub type InfectionAmt = u32 where self <= 3
+pub type BioStack = u32 where self <= 3
+pub type FireTurns = u32 where self <= 3
 
-// Audio cue IDs (reusing web/audio.js biohazard synth).
+// Unit bitflags (packed into u8 so Unit stays 16 bytes, Copy-safe).
+pub const UF_PRESENT: u8 = 1
+pub const UF_BARRIER: u8 = 2
+pub const UF_TOKEN: u8 = 4
+pub const UF_FIRE_IMMUNE: u8 = 8
+pub const UF_CAN_ATTACK: u8 = 16
+pub const UF_MOVED: u8 = 32
+pub const UF_SILENCED: u8 = 64
+
+// Intent codes (EnemyIntent telegraphing).
+pub const INTENT_NONE: u8 = 0
+pub const INTENT_ATTACK_COL: u8 = 1
+pub const INTENT_SPRAY_BIO: u8 = 2
+pub const INTENT_MUTATE_ADJ: u8 = 3
+pub const INTENT_CRUSH_PUSH: u8 = 4
+
+// Audio cue IDs (reusing web/audio.js synth).
 pub const CUE_DRAW: u32 = 1
 pub const CUE_FIRE: u32 = 2
 pub const CUE_HIT: u32 = 3
@@ -43,6 +75,28 @@ pub const FX_FLASH_VIRUS: u32 = 8
 pub const FX_FLASH_ARMOR: u32 = 9
 pub const FX_FLASH_HEAL: u32 = 10
 pub const FX_BANNER: u32 = 12
+pub const FX_SHOCKWAVE: u32 = 13
+
+// Structured combat log event codes (decoded in JS, zero strings in WASM).
+pub const LOG_PLAY_UNIT: u32 = 1
+pub const LOG_PLAY_WEAPON: u32 = 2
+pub const LOG_PLAY_PROTOCOL: u32 = 3
+pub const LOG_PLAY_SERUM: u32 = 4
+pub const LOG_ATTACK: u32 = 5
+pub const LOG_BREACH_HIT: u32 = 6
+pub const LOG_COLLISION: u32 = 7
+pub const LOG_IGNITION: u32 = 8
+pub const LOG_MUTATION: u32 = 9
+pub const LOG_BARRIER: u32 = 10
+pub const LOG_OVERDRIVE: u32 = 11
+pub const LOG_SHORT_CIRCUIT: u32 = 12
+pub const LOG_ALARM_BREACH: u32 = 13
+pub const LOG_DROP: u32 = 14
+pub const LOG_ENEMY_ACT: u32 = 15
+pub const LOG_MOVE: u32 = 16
+pub const LOG_CLEANSE: u32 = 17
+pub const LOG_SILENCE: u32 = 18
+pub const LOG_BOSS_HIT: u32 = 19
 
 @derive(Copy, std.Eq, std.Show)
 pub enum Phase {
@@ -64,41 +118,46 @@ pub fn Phase.to_u32(p: Phase) -> u32 {
 }
 
 @derive(Copy, std.Eq, std.Show)
-pub enum CardType {
-    Minion
-    Spell
+pub enum CardCategory {
+    Unit
+    Weapon
+    Protocol
+    Serum
+    Strain
 }
 
 @derive(Copy, std.Eq, std.Show)
-pub enum SpellTarget {
-    None
-    AnyEnemy
-    AnyFriendly
-    AnyTarget
+pub enum CardTarget {
+    EnemyCol
+    PlayerCol
+    AnyCol
 }
 
-@derive(std.Eq, std.Show)
+@derive(Copy)
 pub struct CardDef {
     id: u32
-    cost: u32
-    card_type: CardType
-    target: SpellTarget
-    atk: u32
-    hp: u32
-    taunt: bool
-    charge: bool
-    battlecry_dmg: u32
-    battlecry_heal: u32
-    battlecry_armor: u32
-    deathrattle_dmg: u32
-    deathrattle_draw: u32
-    spell_dmg: u32
-    spell_aoe_enemy: u32
-    spell_heal: u32
-    spell_armor: u32
-    spell_draw: u32
-    buff_atk: u32
-    buff_hp: u32
+    category: CardCategory
+    target: CardTarget
+    ap_cost: u8
+    noise: u8
+    atk: u8
+    hp: u8
+    dmg: u8
+    bio_apply: u8
+    fire_apply: u8
+    splash_dmg: u8
+    boss_dmg: u8
+    armor_gain: u8
+    heal_amt: u8
+    cleanse_amt: u8
+    ap_grant: u8
+    infection_apply: u8
+    barrier_hp: u8
+    noise_reduce: u8
+    push_flag: bool
+    silence: bool
+    desant: bool
+    fire_immune: bool
 }
 
 @derive(Copy, std.Eq, std.Show)
@@ -107,44 +166,136 @@ pub struct CardInst {
     kind: u32
 }
 
+/// Compact 16-byte unit slot living inside a fixed 5-column lane (zero shifting on death).
 @derive(Copy, std.Eq, std.Show)
-pub struct Minion {
+pub struct Unit {
     uid: u32
-    kind: u32
-    atk: u32
-    hp: u32
-    max_hp: u32
-    taunt: bool
-    charge: bool
-    can_attack: bool
-    attacks_left: u32
-    deathrattle_dmg: u32
-    deathrattle_draw: u32
+    kind: u8
+    col: u8
+    atk: u8
+    hp: u8
+    max_hp: u8
+    armor: u8
+    infection: u8
+    flags: u8
+    intent_kind: u8
+    intent_val: u8
+    intent_dir: i8
 }
 
-pub struct Side {
-    hero_hp: u32
-    armor: u32
-    mana: u32
-    max_mana: u32
-    hero_power_used: bool
-    fatigue: u32
-    deck: Vec<CardInst>
-    hand: Vec<CardInst>
-    board: Vec<Minion>
-    grave: Vec<CardInst>
-    total_cards_owned: u32
+pub fn Unit.empty(col: u8) -> Unit {
+    Unit {
+        uid: 0
+        kind: 0
+        col
+        atk: 0
+        hp: 0
+        max_hp: 0
+        armor: 0
+        infection: 0
+        flags: 0
+        intent_kind: INTENT_NONE
+        intent_val: 0
+        intent_dir: 0
+    }
+}
+
+pub fn Unit.is_present(u: Unit) -> bool { (u.flags & UF_PRESENT) != 0 }
+pub fn Unit.is_barrier(u: Unit) -> bool { (u.flags & UF_BARRIER) != 0 }
+pub fn Unit.is_token(u: Unit) -> bool { (u.flags & UF_TOKEN) != 0 }
+pub fn Unit.is_fire_immune(u: Unit) -> bool { (u.flags & UF_FIRE_IMMUNE) != 0 }
+pub fn Unit.can_act(u: Unit) -> bool { (u.flags & UF_CAN_ATTACK) != 0 && u.atk > 0 && (u.flags & UF_BARRIER) == 0 }
+pub fn Unit.has_moved(u: Unit) -> bool { (u.flags & UF_MOVED) != 0 }
+pub fn Unit.is_silenced(u: Unit) -> bool { (u.flags & UF_SILENCED) != 0 }
+
+@derive(Copy, std.Eq, std.Show)
+pub struct TileHazard {
+    bio: u8
+    fire: u8
+    drop_kind: u8
+    flags: u8
+}
+
+pub fn TileHazard.empty() -> TileHazard {
+    TileHazard { bio: 0, fire: 0, drop_kind: 0, flags: 0 }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct LogEntry {
+    turn_code: u32
+    col_val: u32
+    noise_flags: u32
+}
+
+/// Pure single-source-of-truth combat preview calculated inside Blood.
+@derive(Copy, std.Eq, std.Show)
+pub struct PreviewState {
+    valid: u32
+    ap_cost: u32
+    noise_delta: i32
+    overload_delta: i32
+    dmg0: i32
+    dmg1: i32
+    dmg2: i32
+    dmg3: i32
+    dmg4: i32
+    chain_mask: u32
+    kill_mask: u32
+    silence_mask: u32
+    push_from: u32
+    push_to: u32
+    boss_dmg: i32
+}
+
+pub fn PreviewState.idle() -> PreviewState {
+    PreviewState {
+        valid: 0
+        ap_cost: 0
+        noise_delta: 0
+        overload_delta: 0
+        dmg0: 0, dmg1: 0, dmg2: 0, dmg3: 0, dmg4: 0
+        chain_mask: 0
+        kill_mask: 0
+        silence_mask: 0
+        push_from: 255
+        push_to: 255
+        boss_dmg: 0
+    }
+}
+
+pub fn PreviewState.dmg_at(p: PreviewState, col: u64) -> i32 {
+    match col {
+        0 => p.dmg0
+        1 => p.dmg1
+        2 => p.dmg2
+        3 => p.dmg3
+        4 => p.dmg4
+        _ => 0
+    }
+}
+
+pub fn PreviewState.set_dmg(mut p: PreviewState, col: u64, v: i32) {
+    match col {
+        0 => { p.dmg0 = v }
+        1 => { p.dmg1 = v }
+        2 => { p.dmg2 = v }
+        3 => { p.dmg3 = v }
+        4 => { p.dmg4 = v }
+        _ => {}
+    }
 }
 
 @derive(Copy, std.Eq, std.Show)
 pub enum Action {
     StartMatch
-    PlayCard { hand_idx: u8, target: u8 } // target: 0..4 minion slot, 255 = enemy/friendly hero, 254 = none
-    Attack { attacker_idx: u8, target: u8 } // target: 0..4 enemy minion slot, 255 = enemy hero
-    UseHeroPower
+    PlayCard { hand_idx: u8, target_col: u8, push_dir: i8 }
+    Attack { col: u8 }
+    UseProtocol { target_col: u8 }
     EndTurn
     AiStep
     Restart { seed: u64 }
+    MoveUnit { from_col: u8, to_col: u8 }
+    Overdrive
 }
 
 @derive(Copy, std.Eq, std.Show)
@@ -153,14 +304,13 @@ pub enum StepOutcome {
     Rejected
 }
 
-/// Last animated attack/spell lunge reported to renderer for crisp Hearthstone combat feel.
 @derive(Copy, std.Eq, std.Show)
 pub struct CombatAnim {
-    kind: u32        // 0=none, 1=player_atk, 2=enemy_atk, 3=spell, 4=hero_power
-    src_slot: u32    // 0..4 or 255=hero
-    dst_slot: u32    // 0..4 or 255=hero
-    amount: i32      // negative damage, positive heal
-    seq: u32         // increments on each event so JS triggers fresh tween
+    kind: u32        // 0=none, 1=player_atk, 2=enemy_atk, 3=card, 4=protocol, 5=ignition, 6=push, 7=breach, 8=overdrive
+    src_col: u32
+    dst_col: u32
+    amount: i32
+    seq: u32
 }
 
 pub struct MatchState {
@@ -170,13 +320,45 @@ pub struct MatchState {
     turn: u32
     step_count: u64
     next_uid: u32
-    player: Side
-    enemy: Side
+    // Player commander & AP rail
+    player_hp: u32
+    player_armor: u32
+    ap: u32
+    reserve_ap: u32
+    overload: u32
+    locked_ap: u32
+    protocol_used: bool
+    turn_noise_spent: u32
+    // Global escalation
+    noise: u32
+    breach: u32
+    // Boss (Patient Zero)
+    enemy_hp: u32
+    enemy_armor: u32
+    avatar_spawned: bool
+    next_drop_col: u8
+    next_drop_kind: u8
+    ai_cursor: u8
+    // Cards (player deck/hand/grave conserve total_cards_owned)
+    deck: Vec<CardInst>
+    hand: Vec<CardInst>
+    grave: Vec<CardInst>
+    total_cards_owned: u32
+    // Strain deck (infinite cyclic mutation queue, no player cards)
+    strain_deck: Vec<u8>
+    // Fixed 5-column tactical corridor (never shifts on death!)
+    player_lane: Vec<Unit>
+    enemy_lane: Vec<Unit>
+    tiles: Vec<TileHazard>
+    // Structured 8-entry combat log ring
+    logs: Vec<LogEntry>
+    // Visual & preview state
     anim: CombatAnim
-    last_msg: u32
+    preview: PreviewState
 }
 
 priv fn unwrap_u32(v: u32) -> u32 { v }
+priv fn unwrap_u8(v: u8) -> u8 { v }
 
 pub fn clamp_hero_hp(v: u32) -> u32 {
     let h: HeroHp = if v <= MAX_HERO_HP { v } else { MAX_HERO_HP }
@@ -188,9 +370,41 @@ pub fn clamp_armor(v: u32) -> u32 {
     unwrap_u32(a)
 }
 
-pub fn clamp_mana(v: u32) -> u32 {
-    let m: ManaAmt = if v <= MAX_MANA { v } else { MAX_MANA }
-    unwrap_u32(m)
+pub fn clamp_ap(v: u32) -> u32 {
+    let a: ApAmt = if v <= MAX_AP_POOL { v } else { MAX_AP_POOL }
+    unwrap_u32(a)
+}
+
+pub fn clamp_overload(v: u32) -> u32 {
+    let o: OverloadAmt = if v <= MAX_OVERLOAD { v } else { MAX_OVERLOAD }
+    unwrap_u32(o)
+}
+
+pub fn clamp_noise(v: u32) -> u32 {
+    let n: NoiseAmt = if v <= MAX_NOISE { v } else { MAX_NOISE }
+    unwrap_u32(n)
+}
+
+pub fn clamp_breach(v: u32) -> u32 {
+    let b: BreachAmt = if v <= MAX_BREACH { v } else { MAX_BREACH }
+    unwrap_u32(b)
+}
+
+pub fn clamp_infection(v: u32) -> u32 {
+    let i: InfectionAmt = if v <= MAX_INFECTION { v } else { MAX_INFECTION }
+    unwrap_u32(i)
+}
+
+pub fn clamp_bio(v: u8) -> u8 {
+    let vu = v.to_u32()
+    let b: BioStack = if vu <= MAX_BIO { vu } else { MAX_BIO }
+    unwrap_u32(b).to_u8()
+}
+
+pub fn clamp_fire(v: u8) -> u8 {
+    let vu = v.to_u32()
+    let f: FireTurns = if vu <= MAX_FIRE { vu } else { MAX_FIRE }
+    unwrap_u32(f).to_u8()
 }
 
 pub fn checked_card_id(v: u32) -> u32 {
@@ -198,7 +412,16 @@ pub fn checked_card_id(v: u32) -> u32 {
     unwrap_u32(c)
 }
 
+pub fn checked_col(v: u8) -> u8 {
+    let c: ColIdx = if v < 5 { v } else { 0 }
+    unwrap_u8(c)
+}
+
 pub fn sub_sat(a: u32, b: u32) -> u32 {
+    if a >= b { a - b } else { 0 }
+}
+
+pub fn sub_sat_u8(a: u8, b: u8) -> u8 {
     if a >= b { a - b } else { 0 }
 }
 
@@ -207,27 +430,47 @@ pub fn add_clamp(a: u32, b: u32, cap: u32) -> u32 {
     if s >= cap.to_u64() { cap } else { s.to_u32() }
 }
 
-pub fn side_has_taunt(s: Side) -> bool {
-    for m in s.board {
-        if m.taunt && m.hp > 0 {
-            return true
-        }
-    }
-    false
+pub fn add_clamp_u8(a: u8, b: u8, cap: u8) -> u8 {
+    let s = a.to_u32() + b.to_u32()
+    if s >= cap.to_u32() { cap } else { s.to_u8() }
 }
 
-pub fn side_card_count(s: Side) -> u32 {
-    (s.deck.len() + s.hand.len() + s.board.len() + s.grave.len()).to_u32()
+pub fn player_board_cards(g: MatchState) -> u32 {
+    let count: u32 = 0
+    for u in g.player_lane {
+        if u.is_present() && !u.is_token() {
+            count += 1
+        }
+    }
+    count
+}
+
+pub fn player_card_total(g: MatchState) -> u32 {
+    g.deck.len().to_u32() + g.hand.len().to_u32() + g.grave.len().to_u32() + player_board_cards(g)
 }
 
 pub fn MatchState.invariants_hold(g: MatchState) -> bool {
-    if g.player.hero_hp > MAX_HERO_HP || g.enemy.hero_hp > MAX_HERO_HP { return false }
-    if g.player.armor > MAX_ARMOR || g.enemy.armor > MAX_ARMOR { return false }
-    if g.player.mana > MAX_MANA || g.enemy.mana > MAX_MANA { return false }
-    if g.player.max_mana > MAX_MANA || g.enemy.max_mana > MAX_MANA { return false }
-    if g.player.board.len() > MAX_BOARD || g.enemy.board.len() > MAX_BOARD { return false }
-    if g.player.hand.len() > MAX_HAND || g.enemy.hand.len() > MAX_HAND { return false }
-    if side_card_count(g.player) != g.player.total_cards_owned { return false }
-    if side_card_count(g.enemy) != g.enemy.total_cards_owned { return false }
+    if g.player_hp > MAX_HERO_HP || g.enemy_hp > MAX_HERO_HP { return false }
+    if g.player_armor > MAX_ARMOR || g.enemy_armor > MAX_ARMOR { return false }
+    if g.ap > MAX_AP_POOL || g.reserve_ap > MAX_RESERVE_AP { return false }
+    if g.overload > MAX_OVERLOAD || g.locked_ap > BASE_AP { return false }
+    if g.noise > MAX_NOISE || g.breach > MAX_BREACH { return false }
+    if g.hand.len() > MAX_HAND { return false }
+    if g.player_lane.len() != COLS || g.enemy_lane.len() != COLS || g.tiles.len() != COLS { return false }
+    if g.logs.len() > LOG_CAP { return false }
+    if g.next_drop_col >= 5 { return false }
+    for i in 0..COLS {
+        let pu = g.player_lane[i]
+        let eu = g.enemy_lane[i]
+        let th = g.tiles[i]
+        if pu.col.to_u64() != i || eu.col.to_u64() != i { return false }
+        if pu.is_present() && pu.hp == 0 { return false }
+        if eu.is_present() && eu.hp == 0 { return false }
+        if pu.infection.to_u32() > MAX_INFECTION || eu.infection.to_u32() > MAX_INFECTION { return false }
+        if th.bio.to_u32() > MAX_BIO || th.fire.to_u32() > MAX_FIRE { return false }
+        // Hard chemistry invariant: bio and fire can NEVER coexist after a step!
+        if th.bio > 0 && th.fire > 0 { return false }
+    }
+    if player_card_total(g) != g.total_cards_owned { return false }
     true
 }

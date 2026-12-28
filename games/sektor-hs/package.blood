@@ -25,6 +25,7 @@ Package {
             "hs_replay_begin"
             "hs_replay_step"
             "hs_replay_len"
+            "hs_preview"
         ]
     }
 }

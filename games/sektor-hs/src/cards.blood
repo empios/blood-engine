@@ -1,142 +1,148 @@
 namespace sektor_hs.cards
 
-// Minions (0..7) + Spells (8..13), all reusing our cohesive Hearthstone WebP illustrations!
-pub const CARD_SCOUT: u32 = 0          // Zwiadowca (1 mana, 2/1, Szarża)
-pub const CARD_GUARD: u32 = 1          // Wartownik Bunkra (2 mana, 2/4, Prowokacja)
-pub const CARD_MEDIC: u32 = 2          // Medyk Polowy (2 mana, 2/3, Okrzyk: +3 HP bohatera)
-pub const CARD_PYRO: u32 = 3           // Inżynier Ognia (3 mana, 3/2, Okrzyk: 2 obr. wrogowi)
-pub const CARD_HUNTER: u32 = 4         // Łowca Zombi (3 mana, 4/3, Agonia: dobierz 1)
-pub const CARD_TROOPER: u32 = 5        // Szturmowiec (4 mana, 4/3, Szarża)
-pub const CARD_BUTCHER: u32 = 6        // Rzeźnik (5 mana, 4/6, Prowokacja)
-pub const CARD_SPORE_TOKEN: u32 = 7    // Zarażony (1 mana, 1/2, token / wróg)
+// BSL-4 player squad units (0..3)
+pub const CARD_SCOUT: u32 = 0       // Zwiadowca (1 AP, 0 hałasu, 2/2, DESANT)
+pub const CARD_SAPER: u32 = 1       // Saper (2 AP, 0 hałasu, 2/4, ognioodporny, -1 bio)
+pub const CARD_PYRO: u32 = 2        // Pirotechnik (2 AP, 1 hałasu, 2/3, fire=1 w col)
+pub const CARD_EXPERT: u32 = 3      // Ekspert BSL-4 (3 AP, 0 hałasu, 3/3, ODWET: +1 AP rez, -2 hałas)
 
-pub const CARD_KNIFE: u32 = 8          // Nóż Taktyczny (1 mana spell: 3 obr. w cel)
-pub const CARD_ARMOR_PLATE: u32 = 9    // Płyta Balistyczna (2 mana spell: +4 Osłony, dobierz 1)
-pub const CARD_MOLOTOV: u32 = 10       // Koktajl Mołotowa (3 mana spell: 2 obr. wszystkim wrogim stronnikom)
-pub const CARD_SERUM: u32 = 11         // Surowica (2 mana spell: +5 HP, dobierz 1)
-pub const CARD_ADRENALINE: u32 = 12    // Adrenalina (1 mana spell: +2/+2 stronnikowi)
-pub const CARD_SHOTGUN: u32 = 13       // Strzelba Kal. 12 (4 mana spell: 6 obr. w cel)
+// Player weapons (4..6)
+pub const CARD_KNIFE: u32 = 4       // Nóż Taktyczny (1 AP, 0 hałasu, 2 DMG / 4 DMG krytyk)
+pub const CARD_MACHETE: u32 = 5     // Maczeta (2 AP, 1 hałasu, 3 DMG, WYCISZA ODWET, +1 splash)
+pub const CARD_SHOTGUN: u32 = 6     // Strzelba Kal. 12 (2 AP, 3 hałasu, 5 DMG, ODRZUT, +2 boss)
+
+// Player protocols (7..8)
+pub const CARD_MOLOTOV: u32 = 7     // Koktajl Mołotowa (2 AP, 2 hałasu, fire=2 w col, fire=1 obok)
+pub const CARD_KEVLAR: u32 = 8      // Płyta Kevlar / Zapora (1 AP, 0 hałasu, BARIERA 0/5 lub +3/+2 PANC)
+
+// Player serum (9..11)
+pub const CARD_MEDKIT: u32 = 9      // Apteczka BSL-4 (1 AP, 0 hałasu, +4 HP, -2 inf/bio)
+pub const CARD_SYRINGE: u32 = 10    // Brudna Strzykawka (0 AP, 0 hałasu, +3 ATK +1 AP / +2 inf +1 bio)
+pub const CARD_SERUM: u32 = 11      // Serum-0 (3 AP, 0 hałasu, czyści pas, +4 HP, +PANC, -3 hałas)
+
+// Asymmetric enemy strains (12..15)
+pub const CARD_SPORE: u32 = 12      // Nosiciel Zarodników (1/2, ODWET zależny od zabójstwa)
+pub const CARD_INF_MEDIC: u32 = 13  // Zakażony Medyk (1/4, +1 bio i buff sąsiadów!)
+pub const CARD_BUTCHER: u32 = 14    // Rzeźnik Sektora (3/7, 2x w barierę + ODRZUT)
+pub const CARD_AVATAR_ZERO: u32 = 15 // Awatar Zero (3/5, ODWET: +2 bio i -6 bossowi)
 
 pub fn def_of(kind: u32) -> sektor_hs.types.CardDef {
     let k = sektor_hs.types.checked_card_id(kind)
     match k {
         0 => sektor_hs.types.CardDef {
-            id: 0, cost: 1, card_type: .Minion, target: .None
-            atk: 2, hp: 1, taunt: false, charge: true
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+            id: 0, category: .Unit, target: .PlayerCol, ap_cost: 1, noise: 0
+            atk: 2, hp: 2, dmg: 0, bio_apply: 0, fire_apply: 0, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 0, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: false, silence: false, desant: true, fire_immune: false
         }
         1 => sektor_hs.types.CardDef {
-            id: 1, cost: 2, card_type: .Minion, target: .None
-            atk: 2, hp: 4, taunt: true, charge: false
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+            id: 1, category: .Unit, target: .PlayerCol, ap_cost: 2, noise: 0
+            atk: 2, hp: 4, dmg: 0, bio_apply: 0, fire_apply: 0, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 1, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: false, silence: false, desant: false, fire_immune: true
         }
         2 => sektor_hs.types.CardDef {
-            id: 2, cost: 2, card_type: .Minion, target: .None
-            atk: 2, hp: 3, taunt: false, charge: false
-            battlecry_dmg: 0, battlecry_heal: 3, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+            id: 2, category: .Unit, target: .PlayerCol, ap_cost: 2, noise: 1
+            atk: 2, hp: 3, dmg: 0, bio_apply: 0, fire_apply: 1, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 0, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: false, silence: false, desant: false, fire_immune: false
         }
         3 => sektor_hs.types.CardDef {
-            id: 3, cost: 3, card_type: .Minion, target: .None
-            atk: 3, hp: 2, taunt: false, charge: false
-            battlecry_dmg: 2, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+            id: 3, category: .Unit, target: .PlayerCol, ap_cost: 3, noise: 0
+            atk: 3, hp: 3, dmg: 0, bio_apply: 0, fire_apply: 0, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 0, ap_grant: 1, infection_apply: 0, barrier_hp: 0, noise_reduce: 2
+            push_flag: false, silence: false, desant: false, fire_immune: false
         }
         4 => sektor_hs.types.CardDef {
-            id: 4, cost: 3, card_type: .Minion, target: .None
-            atk: 4, hp: 3, taunt: false, charge: false
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 1
-            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+            id: 4, category: .Weapon, target: .EnemyCol, ap_cost: 1, noise: 0
+            atk: 0, hp: 0, dmg: 2, bio_apply: 0, fire_apply: 0, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 0, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: false, silence: false, desant: false, fire_immune: false
         }
         5 => sektor_hs.types.CardDef {
-            id: 5, cost: 4, card_type: .Minion, target: .None
-            atk: 4, hp: 3, taunt: false, charge: true
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+            id: 5, category: .Weapon, target: .EnemyCol, ap_cost: 2, noise: 1
+            atk: 0, hp: 0, dmg: 3, bio_apply: 0, fire_apply: 0, splash_dmg: 1, boss_dmg: 0
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 0, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: false, silence: true, desant: false, fire_immune: false
         }
         6 => sektor_hs.types.CardDef {
-            id: 6, cost: 5, card_type: .Minion, target: .None
-            atk: 4, hp: 6, taunt: true, charge: false
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 2
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+            id: 6, category: .Weapon, target: .EnemyCol, ap_cost: 2, noise: 3
+            atk: 0, hp: 0, dmg: 5, bio_apply: 0, fire_apply: 0, splash_dmg: 0, boss_dmg: 2
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 0, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: true, silence: false, desant: false, fire_immune: false
         }
         7 => sektor_hs.types.CardDef {
-            id: 7, cost: 1, card_type: .Minion, target: .None
-            atk: 1, hp: 2, taunt: false, charge: false
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 1, deathrattle_draw: 0
-            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+            id: 7, category: .Protocol, target: .AnyCol, ap_cost: 2, noise: 2
+            atk: 0, hp: 0, dmg: 0, bio_apply: 0, fire_apply: 2, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 0, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: false, silence: false, desant: false, fire_immune: false
         }
         8 => sektor_hs.types.CardDef {
-            id: 8, cost: 1, card_type: .Spell, target: .AnyEnemy
-            atk: 0, hp: 0, taunt: false, charge: false
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 3, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+            id: 8, category: .Protocol, target: .PlayerCol, ap_cost: 1, noise: 0
+            atk: 0, hp: 0, dmg: 0, bio_apply: 0, fire_apply: 0, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 3, heal_amt: 0, cleanse_amt: 0, ap_grant: 0, infection_apply: 0, barrier_hp: 5, noise_reduce: 0
+            push_flag: false, silence: false, desant: false, fire_immune: true
         }
         9 => sektor_hs.types.CardDef {
-            id: 9, cost: 2, card_type: .Spell, target: .None
-            atk: 0, hp: 0, taunt: false, charge: false
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 4, spell_draw: 1, buff_atk: 0, buff_hp: 0
+            id: 9, category: .Serum, target: .PlayerCol, ap_cost: 1, noise: 0
+            atk: 0, hp: 0, dmg: 0, bio_apply: 0, fire_apply: 0, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 0, heal_amt: 4, cleanse_amt: 2, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: false, silence: false, desant: false, fire_immune: false
         }
         10 => sektor_hs.types.CardDef {
-            id: 10, cost: 3, card_type: .Spell, target: .None
-            atk: 0, hp: 0, taunt: false, charge: false
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 0, spell_aoe_enemy: 2, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+            id: 10, category: .Serum, target: .AnyCol, ap_cost: 0, noise: 0
+            atk: 3, hp: 1, dmg: 0, bio_apply: 1, fire_apply: 0, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 0, ap_grant: 1, infection_apply: 2, barrier_hp: 0, noise_reduce: 0
+            push_flag: false, silence: false, desant: true, fire_immune: false
         }
         11 => sektor_hs.types.CardDef {
-            id: 11, cost: 2, card_type: .Spell, target: .None
-            atk: 0, hp: 0, taunt: false, charge: false
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 5, spell_armor: 0, spell_draw: 1, buff_atk: 0, buff_hp: 0
+            id: 11, category: .Serum, target: .AnyCol, ap_cost: 3, noise: 0
+            atk: 0, hp: 0, dmg: 0, bio_apply: 0, fire_apply: 0, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 1, heal_amt: 4, cleanse_amt: 3, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 3
+            push_flag: false, silence: false, desant: false, fire_immune: false
         }
         12 => sektor_hs.types.CardDef {
-            id: 12, cost: 1, card_type: .Spell, target: .AnyFriendly
-            atk: 0, hp: 0, taunt: false, charge: false
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 2, buff_hp: 2
+            id: 12, category: .Strain, target: .EnemyCol, ap_cost: 0, noise: 0
+            atk: 1, hp: 2, dmg: 0, bio_apply: 2, fire_apply: 0, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 0, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: false, silence: false, desant: false, fire_immune: false
+        }
+        13 => sektor_hs.types.CardDef {
+            id: 13, category: .Strain, target: .EnemyCol, ap_cost: 0, noise: 0
+            atk: 1, hp: 4, dmg: 0, bio_apply: 1, fire_apply: 0, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 0, heal_amt: 2, cleanse_amt: 0, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: false, silence: false, desant: false, fire_immune: false
+        }
+        14 => sektor_hs.types.CardDef {
+            id: 14, category: .Strain, target: .EnemyCol, ap_cost: 0, noise: 0
+            atk: 3, hp: 7, dmg: 0, bio_apply: 0, fire_apply: 0, splash_dmg: 0, boss_dmg: 0
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 0, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: true, silence: false, desant: false, fire_immune: false
         }
         _ => sektor_hs.types.CardDef {
-            id: 13, cost: 4, card_type: .Spell, target: .AnyEnemy
-            atk: 0, hp: 0, taunt: false, charge: false
-            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
-            deathrattle_dmg: 0, deathrattle_draw: 0
-            spell_dmg: 6, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+            id: 15, category: .Strain, target: .EnemyCol, ap_cost: 0, noise: 0
+            atk: 3, hp: 5, dmg: 0, bio_apply: 2, fire_apply: 0, splash_dmg: 0, boss_dmg: 6
+            armor_gain: 0, heal_amt: 0, cleanse_amt: 0, ap_grant: 0, infection_apply: 0, barrier_hp: 0, noise_reduce: 0
+            push_flag: false, silence: false, desant: false, fire_immune: false
         }
     }
 }
 
-/// Player's 16-card tactical survivor deck (balanced Hearthstone mana curve 1..5).
+/// Player's 16-card tactical BSL-4 dossier deck (pure humans, weapons, protocols, serums).
 pub fn player_deck_kinds() -> Vec<u32> {
     [
-        CARD_SCOUT, CARD_SCOUT, CARD_KNIFE, CARD_KNIFE,
-        CARD_ADRENALINE, CARD_GUARD, CARD_GUARD, CARD_MEDIC,
-        CARD_ARMOR_PLATE, CARD_SERUM, CARD_PYRO, CARD_HUNTER,
-        CARD_MOLOTOV, CARD_TROOPER, CARD_SHOTGUN, CARD_BUTCHER
+        CARD_SCOUT, CARD_SCOUT, CARD_SAPER, CARD_SAPER,
+        CARD_PYRO, CARD_EXPERT, CARD_KNIFE, CARD_KNIFE,
+        CARD_MACHETE, CARD_MACHETE, CARD_SHOTGUN, CARD_MOLOTOV,
+        CARD_KEVLAR, CARD_MEDKIT, CARD_SYRINGE, CARD_SERUM
     ]
 }
 
-/// Enemy's 16-card infected swarm deck (Patient Zero).
-pub fn enemy_deck_kinds() -> Vec<u32> {
+/// Asymmetric enemy strain queue (exclusively mutants — never guns, serum, or human gear!).
+pub fn enemy_strain_kinds() -> Vec<u8> {
     [
-        CARD_SPORE_TOKEN, CARD_SPORE_TOKEN, CARD_SPORE_TOKEN, CARD_SCOUT,
-        CARD_KNIFE, CARD_KNIFE, CARD_GUARD, CARD_MEDIC,
-        CARD_ADRENALINE, CARD_PYRO, CARD_HUNTER, CARD_MOLOTOV,
-        CARD_TROOPER, CARD_SERUM, CARD_BUTCHER, CARD_SHOTGUN
+        CARD_SPORE.to_u8(), CARD_INF_MEDIC.to_u8(), CARD_SPORE.to_u8(),
+        CARD_BUTCHER.to_u8(), CARD_SPORE.to_u8(), CARD_INF_MEDIC.to_u8(),
+        CARD_SPORE.to_u8(), CARD_BUTCHER.to_u8()
     ]
 }

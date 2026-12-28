@@ -3,6 +3,6 @@
   "game": "sektor_hs",
   "target": "wasm32-unknown-unknown",
   "opt": "z",
-  "rawBytes": 51801,
-  "gzipBytes": 19571
+  "rawBytes": 69886,
+  "gzipBytes": 25979
 }

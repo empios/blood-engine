@@ -13,6 +13,15 @@ pub const ACTION_CARD_4: u32 = 14
 pub const ACTION_CARD_5: u32 = 15
 pub const ACTION_CARD_6: u32 = 16
 pub const ACTION_CARD_7: u32 = 17
+pub const ACTION_CARD_8: u32 = 18
+pub const ACTION_HERO_PROTOCOL: u32 = 20
+pub const ACTION_OVERDRIVE: u32 = 21
+pub const ACTION_MOVE_UNIT: u32 = 22
+pub const ACTION_COL_0: u32 = 30
+pub const ACTION_COL_1: u32 = 31
+pub const ACTION_COL_2: u32 = 32
+pub const ACTION_COL_3: u32 = 33
+pub const ACTION_COL_4: u32 = 34
 
 @derive(Copy, std.Eq, std.Show)
 pub struct InputBinding {

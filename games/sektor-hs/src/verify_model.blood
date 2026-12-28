@@ -1,96 +1,147 @@
 namespace sektor_hs.verify_model
 
-/// Abstract finite Hearthstone state model verifying:
-/// - No attacking during EnemyTurn
-/// - No bypassing Taunt minions to hit enemy hero
-/// - Card conservation (deck + hand + board + grave == total)
+/// Abstract finite BSL-4 Quarantine Protocol state model verifying:
+/// - No player action outside PlayerTurn
+/// - Chemistry invariant: bio and fire NEVER coexist on a tile after a step
+/// - Local Barrier blocks breach damage in its column
+/// - Bounded Overdrive (<= 4) & locked AP consumed at next turn start
+/// - Card conservation (deck + hand + board_cards + grave == total)
 /// - Victory/Defeat reachability & Restart deadlock freedom
 @derive(Copy, std.Eq, std.Hash, std.Show)
-pub struct HsModelState {
-    phase: u8           // 0=Title, 1=PlayerTurn, 2=EnemyTurn, 3=Victory, 4=Defeat
+pub struct BslModelState {
+    phase: u8         // 0=Title, 1=PlayerTurn, 2=EnemyTurn, 3=Victory, 4=Defeat
     player_alive: bool
     enemy_alive: bool
-    enemy_has_taunt: bool
-    friendly_ready: bool
+    barrier_up: bool
+    tile_bio: u8      // 0..2
+    tile_fire: u8     // 0..1
+    noise: u8         // 0..3 abstract alarm bucket
+    overload: u8      // 0..4
+    locked_next: u8   // 0..4
+    infection: u8     // 0..3
     deck: u8
     hand: u8
-    board: u8
+    board_cards: u8   // non-token units only (barrier is a token)
     grave: u8
     total: u8
-    mana: u8
 }
 
 @derive(Copy, std.Eq, std.Hash, std.Show)
-pub enum HsModelAction {
+pub enum BslModelAction {
     Start
-    PlayMinion
-    AttackFace
-    AttackTaunt
+    PlayUnit
+    PlaceBarrier
+    ApplyBio
+    ApplyFire
+    Overdrive
+    InfectMutate
     EndTurn
-    EnemyResolveSurvive
-    EnemyResolveKillPlayer
-    KillEnemy
+    EnemyBreachKill
+    EnemyBlockedByBarrier
+    KillBoss
     Restart
 }
 
-pub fn initial() -> HsModelState {
-    HsModelState {
+pub fn initial() -> BslModelState {
+    BslModelState {
         phase: 0
         player_alive: true
         enemy_alive: true
-        enemy_has_taunt: true
-        friendly_ready: false
+        barrier_up: false
+        tile_bio: 0
+        tile_fire: 0
+        noise: 0
+        overload: 0
+        locked_next: 0
+        infection: 0
         deck: 2
         hand: 0
-        board: 0
+        board_cards: 0
         grave: 0
         total: 2
-        mana: 0
     }
 }
 
-pub fn apply(s: HsModelState, a: HsModelAction) -> Option<HsModelState> {
+pub fn apply(s: BslModelState, a: BslModelAction) -> Option<BslModelState> {
     match a {
         .Start => {
             if s.phase != 0 { return .None }
-            .Some(HsModelState { phase: 1, deck: 1, hand: 1, mana: 2, ..s })
+            .Some(BslModelState { phase: 1, deck: 1, hand: 1, ..s })
         }
-        .PlayMinion => {
-            if s.phase != 1 || s.hand == 0 || s.mana == 0 || s.board >= 2 { return .None }
-            .Some(HsModelState { hand: s.hand - 1, board: s.board + 1, mana: s.mana - 1, friendly_ready: true, ..s })
+        .PlayUnit => {
+            if s.phase != 1 || s.hand == 0 || s.board_cards >= 1 { return .None }
+            .Some(BslModelState { hand: s.hand - 1, board_cards: s.board_cards + 1, ..s })
         }
-        .AttackFace => {
-            // Strict Taunt invariant: CANNOT hit face while enemy has Taunt!
-            if s.phase != 1 || !s.friendly_ready || s.enemy_has_taunt { return .None }
-            .Some(HsModelState { friendly_ready: false, ..s })
+        .PlaceBarrier => {
+            if s.phase != 1 || s.barrier_up { return .None }
+            .Some(BslModelState { barrier_up: true, ..s })
         }
-        .AttackTaunt => {
-            if s.phase != 1 || !s.friendly_ready || !s.enemy_has_taunt { return .None }
-            .Some(HsModelState { friendly_ready: false, enemy_has_taunt: false, ..s })
+        .ApplyBio => {
+            if s.phase != 1 { return .None }
+            // Bio hitting active fire triggers aerosol ignition -> bio resets to 0!
+            if s.tile_fire > 0 {
+                .Some(BslModelState { tile_bio: 0, tile_fire: 1, ..s })
+            } else {
+                let nb: u8 = if s.tile_bio < 2 { s.tile_bio + 1 } else { 2 }
+                .Some(BslModelState { tile_bio: nb, ..s })
+            }
         }
-        .KillEnemy => {
-            if s.phase != 1 || !s.friendly_ready || s.enemy_has_taunt { return .None }
-            .Some(HsModelState { phase: 3, enemy_alive: false, friendly_ready: false, mana: 0, ..s })
+        .ApplyFire => {
+            if s.phase != 1 { return .None }
+            // Fire hitting bio immediately ignites and zeroes bio!
+            .Some(BslModelState { tile_bio: 0, tile_fire: 1, ..s })
+        }
+        .Overdrive => {
+            if s.phase != 1 || s.overload >= 4 { return .None }
+            let nn: u8 = if s.noise < 3 { s.noise + 1 } else { 1 }
+            .Some(BslModelState {
+                overload: s.overload + 1
+                locked_next: if s.locked_next < 4 { s.locked_next + 1 } else { 4 }
+                noise: nn
+                ..s
+            })
+        }
+        .InfectMutate => {
+            if s.phase != 1 || s.board_cards == 0 { return .None }
+            let next_inf = s.infection + 1
+            if next_inf >= 3 {
+                // Mutation burst resets infection and destroys unit into grave!
+                let nb: u8 = if s.tile_fire > 0 { 0 } else { 2 }
+                .Some(BslModelState {
+                    infection: 0
+                    board_cards: s.board_cards - 1
+                    grave: s.grave + 1
+                    tile_bio: nb
+                    ..s
+                })
+            } else {
+                .Some(BslModelState { infection: next_inf, ..s })
+            }
         }
         .EndTurn => {
             if s.phase != 1 { return .None }
-            .Some(HsModelState { phase: 2, friendly_ready: false, mana: 0, ..s })
+            .Some(BslModelState { phase: 2, overload: 0, ..s })
         }
-        .EnemyResolveSurvive => {
-            if s.phase != 2 { return .None }
+        .EnemyBlockedByBarrier => {
+            if s.phase != 2 || !s.barrier_up { return .None }
             let draw = s.deck > 0 && s.hand < 2
-            .Some(HsModelState {
+            .Some(BslModelState {
                 phase: 1
-                mana: 2
-                friendly_ready: s.board > 0
+                barrier_up: false
+                locked_next: 0
+                tile_fire: 0
                 deck: if draw { s.deck - 1 } else { s.deck }
                 hand: if draw { s.hand + 1 } else { s.hand }
                 ..s
             })
         }
-        .EnemyResolveKillPlayer => {
-            if s.phase != 2 { return .None }
-            .Some(HsModelState { phase: 4, player_alive: false, mana: 0, ..s })
+        .EnemyBreachKill => {
+            if s.phase != 2 || s.barrier_up { return .None }
+            .Some(BslModelState { phase: 4, player_alive: false, locked_next: 0, ..s })
+        }
+        .KillBoss => {
+            if s.phase != 1 || !s.player_alive { return .None }
+            .Some(BslModelState { phase: 3, enemy_alive: false, locked_next: 0, ..s })
         }
         .Restart => {
             if s.phase != 3 && s.phase != 4 { return .None }

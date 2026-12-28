@@ -52,6 +52,9 @@ pub struct FxState {
     rng: engine.rng.StreamRng
     particles: engine.events.Particle.SoA
     max_particles: u64
+    ambient_x: f32
+    ambient_y: f32
+    ambient_spread: f32
 }
 
 pub fn FxState.new(seed: u64, max_particles: u64) -> FxState {
@@ -77,6 +80,9 @@ pub fn FxState.new(seed: u64, max_particles: u64) -> FxState {
         rng: engine.rng.StreamRng.seeded(visual_seed)
         particles: engine.events.Particle.SoA.with_capacity(cap)
         max_particles: cap
+        ambient_x: 112.0
+        ambient_y: 210.0
+        ambient_spread: 14.0
     }
 }
 
@@ -158,6 +164,38 @@ pub fn FxState.spawn_burst(mut fx: FxState, x: f32, y: f32, count: u32, kind: u3
     }
 }
 
+pub fn FxState.set_ambient_anchor(mut fx: FxState, x: f32, y: f32, spread: f32) {
+    fx.ambient_x = clamp_finite(x, 0.0, 1280.0, 112.0)
+    fx.ambient_y = clamp_finite(y, 0.0, 720.0, 210.0)
+    fx.ambient_spread = clamp_finite(spread, 0.0, 240.0, 14.0)
+}
+
+pub fn FxState.spawn_ambient_at(mut fx: FxState, x: f32, y: f32, spread: f32, kind: u32, vy_min: f32, vy_max: f32, size: f32) {
+    if fx.particles.len() >= fx.max_particles {
+        return
+    }
+    let sx = clamp_finite(x, 0.0, 1280.0, 640.0)
+    let sy = clamp_finite(y, 0.0, 720.0, 360.0)
+    let sp = clamp_finite(spread, 0.0, 120.0, 20.0)
+    let px = clamp_finite(sx + fx.rng.range_f32(-sp, sp), 0.0, 1280.0, sx)
+    let vy_lo = clamp_finite(vy_min, -200.0, 200.0, -30.0)
+    let vy_hi = clamp_finite(vy_max, vy_lo, 200.0, -8.0)
+    let sz = clamp_finite(size, 1.0, 14.0, 3.0)
+    let life = fx.rng.range_f32(0.55, 1.35)
+    let p = engine.events.Particle {
+        x: px
+        y: sy
+        vx: fx.rng.range_f32(-16.0, 16.0)
+        vy: fx.rng.range_f32(vy_lo, vy_hi)
+        life
+        max_life: life
+        size: sz
+        kind
+        alpha: 0.72
+    }
+    fx.particles.push(move p)
+}
+
 /// Runs fixed-timestep updates (60Hz) for flicker, fog, shake, flashes, banners, and SoA particles.
 pub fn FxState.advance(mut fx: FxState, frame_dt: f32, low_sanity: bool) {
     let ticks = fx.acc.advance(frame_dt)
@@ -217,19 +255,19 @@ pub fn FxState.advance(mut fx: FxState, frame_dt: f32, low_sanity: bool) {
             fx.card_play_anim = 0.0
         }
 
-        // Ambient candle ember / dust mote spawn.
+        // Ambient spark / dust mote spawn using configurable anchor.
         if fx.particles.len() < fx.max_particles && fx.rng.below(10) == 0 {
-            let is_ember = fx.rng.below(3) == 0
-            let px = if is_ember { 112.0 + fx.rng.range_f32(-14.0, 14.0) } else { fx.rng.range_f32(40.0, 1240.0) }
-            let py = if is_ember { 210.0 } else { fx.rng.range_f32(100.0, 680.0) }
+            let is_spark = fx.rng.below(3) == 0
+            let px = if is_spark { fx.ambient_x + fx.rng.range_f32(-fx.ambient_spread, fx.ambient_spread) } else { fx.rng.range_f32(40.0, 1240.0) }
+            let py = if is_spark { fx.ambient_y } else { fx.rng.range_f32(100.0, 680.0) }
             let vx = fx.rng.range_f32(-10.0, 10.0)
-            let vy = if is_ember { fx.rng.range_f32(-48.0, -18.0) } else { fx.rng.range_f32(-12.0, -3.0) }
-            let life = if is_ember { fx.rng.range_f32(0.8, 1.8) } else { fx.rng.range_f32(2.0, 4.5) }
-            let kind: u32 = if is_ember { 1 } else { 2 }
-            let sz = if is_ember { fx.rng.range_f32(1.5, 3.2) } else { fx.rng.range_f32(1.0, 2.4) }
+            let vy = if is_spark { fx.rng.range_f32(-48.0, -18.0) } else { fx.rng.range_f32(-12.0, -3.0) }
+            let life = if is_spark { fx.rng.range_f32(0.8, 1.8) } else { fx.rng.range_f32(2.0, 4.5) }
+            let kind: u32 = if is_spark { 1 } else { 2 }
+            let sz = if is_spark { fx.rng.range_f32(1.5, 3.2) } else { fx.rng.range_f32(1.0, 2.4) }
             let p = engine.events.Particle {
-                x: px
-                y: py
+                x: clamp_finite(px, 0.0, 1280.0, 640.0)
+                y: clamp_finite(py, 0.0, 720.0, 360.0)
                 vx
                 vy
                 life
