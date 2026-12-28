@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check-test-wasm:
+    runs-on: ubuntu-latest
+    env:
+      BLOOD_VERSION: "0.0.26"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system toolchain (clang, lld/wasm-ld)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld
+
+      - name: Cache Blood toolchain
+        id: cache-blood
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.blood
+            ~/.cache/blood
+          key: blood-${{ runner.os }}-${{ env.BLOOD_VERSION }}-v1
+
+      - name: Install Blood ${{ env.BLOOD_VERSION }}
+        run: |
+          if [ ! -x "$HOME/.blood/bin/blood" ]; then
+            curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version "${BLOOD_VERSION}"
+          fi
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          "$HOME/.blood/bin/blood" --version
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch locked dependencies
+        run: blood pkg fetch
+
+      - name: Check workspace
+        run: blood check
+
+      - name: Lint workspace
+        run: blood lint
+
+      - name: Run unit, Tape property, and verify model tests
+        run: blood test --show-output
+
+      - name: Build freestanding WASM and measure size
+        run: ./scripts/build-wasm.sh
+
+      - name: Run Node.js WASM smoke test
+        run: node web/smoke.mjs
+
+      - name: Upload web demo artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blood-engine-web
+          path: web/

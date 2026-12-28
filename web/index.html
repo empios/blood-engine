@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Płomień i Cień — blood-engine</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23120c09'/%3E%3Cpath d='M16 4c-5 7-7 11-7 15a7 7 0 0 0 14 0c0-4-2-8-7-15z' fill='%23f0a44b'/%3E%3Cpath d='M16 11c-2.5 3.8-3.5 6-3.5 8a3.5 3.5 0 0 0 7 0c0-2-1-4.2-3.5-8z' fill='%23fff1b8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar" aria-label="Pasek gry">
+      <div class="brand">
+        <span class="brand-sigil" aria-hidden="true">✦</span>
+        <div>
+          <h1>Płomień i Cień</h1>
+          <p class="subtitle">Demo silnika 2D w języku Blood (freestanding WASM)</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="seed-box" title="Deterministyczne ziarno rozgrywki">
+          <span class="label">SEED</span>
+          <code id="seed-display">—</code>
+        </div>
+        <button id="btn-replay" type="button" class="btn btn-ghost" disabled title="Odtwórz rozgrywkę krok po kroku">
+          ↺ Replay
+        </button>
+        <button id="btn-new" type="button" class="btn btn-ghost" title="Nowa rozgrywka (R)">
+          ↻ Nowa gra
+        </button>
+        <button id="btn-mute" type="button" class="btn btn-ghost" aria-pressed="false" title="Włącz/wyłącz dźwięk (M)">
+          ♪ Dźwięk: Wł.
+        </button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Stół gry karcianej Płomień i Cień"></canvas>
+
+      <div id="overlay-controls" class="overlay-controls" aria-live="polite">
+        <div id="title-panel" class="panel" hidden>
+          <p class="eyebrow">OKULTYSTYCZNA KARCIANKA · BLOOD ENGINE</p>
+          <h2>Płomień i Cień</h2>
+          <p class="panel-copy">
+            Przejdź cztery mroczne spotkania przy gasnącej świecy. Chroń ciało (HP),
+            strzeż Poczytalności i nie pozwól zapałkom wypalić się przedwcześnie.
+          </p>
+          <button id="btn-start" type="button" class="btn btn-primary">Zapal świecę</button>
+        </div>
+
+        <div id="reward-panel" class="panel panel-wide" hidden>
+          <p class="eyebrow">SPOTKANIE POKONANE</p>
+          <h2>Wybierz nową kartę</h2>
+          <div id="reward-buttons" class="reward-grid"></div>
+          <button id="btn-skip-reward" type="button" class="btn btn-ghost">Pomiń (+8 HP, +5 Sanity)</button>
+        </div>
+
+        <div id="end-panel" class="panel" hidden>
+          <p id="end-eyebrow" class="eyebrow">KONIEC</p>
+          <h2 id="end-title">—</h2>
+          <p id="end-copy" class="panel-copy">—</p>
+          <div class="end-actions">
+            <button id="btn-end-replay" type="button" class="btn btn-ghost">↺ Obejrzyj replay</button>
+            <button id="btn-end-restart" type="button" class="btn btn-primary">Zagraj ponownie</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-end-turn" type="button" class="btn btn-turn" hidden>
+        Zakończ turę <kbd>E</kbd>
+      </button>
+
+      <div id="hand-a11y" class="sr-only" aria-live="polite"></div>
+    </main>
+
+    <footer class="statusbar" aria-label="Informacje techniczne">
+      <div class="status-group">
+        <span class="chip" id="info-blood">Blood 0.0.26</span>
+        <span class="chip" id="info-wasm">WASM: ładowanie…</span>
+        <span class="chip" id="info-cards">Karty: —</span>
+        <span class="chip mono" id="info-checksum">CRC: —</span>
+      </div>
+      <div class="status-hints">
+        <span><kbd>1</kbd>–<kbd>7</kbd> zagraj kartę</span>
+        <span><kbd>E</kbd>/<kbd>Spacja</kbd> koniec tury</span>
+        <span><kbd>R</kbd> restart</span>
+        <span><kbd>M</kbd> dźwięk</span>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
