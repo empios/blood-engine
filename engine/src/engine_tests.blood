@@ -142,3 +142,101 @@ test "headless render backend submits scene frame" {
     }
 }
 
+test "scene tree z-sorts draw queue, reparents cycle-safe, and despawns subtrees" {
+    let tree = engine.scene.SceneTree.new(16)
+    let a = tree.spawn(tree.root, .Sprite2D, engine.scene.Transform2D.at(10.0, 0.0), 1, 30, 10)
+    let b = tree.spawn(tree.root, .Sprite2D, engine.scene.Transform2D.at(20.0, 0.0), 2, 5, 20)
+    let child = tree.spawn(a, .Sprite2D, engine.scene.Transform2D.at(5.0, 5.0), 3, 15, 30)
+
+    // Cannot reparent node under its own child (cycle guard).
+    assert !tree.reparent(a, child)
+    assert tree.propagate_and_collect() == 3
+    assert tree.draw_queue[0].p0 == 2  // z=5
+    assert tree.draw_queue[1].p0 == 3  // z=15
+    assert tree.draw_queue[2].p0 == 1  // z=30
+
+    // Subtree despawn frees both `a` and `child`!
+    assert tree.despawn(a)
+    assert !tree.pool.is_alive(a)
+    assert !tree.pool.is_alive(child)
+    assert tree.pool.is_alive(b)
+    assert tree.propagate_and_collect() == 1
+}
+
+test "camera2d projects world to screen and back with zoom and shake" {
+    let cam = engine.scene.Camera2D.new(1280.0, 720.0)
+    cam.set_target(200.0, 100.0, 1.0)
+    cam.set_zoom(2.0)
+    cam.set_shake(6.0, -4.0)
+    let (sx, sy) = cam.world_to_screen(250.0, 125.0)
+    let (wx, wy) = cam.screen_to_world(sx, sy)
+    assert std.f32.abs(wx - 250.0) < 0.05
+    assert std.f32.abs(wy - 125.0) < 0.05
+}
+
+test "physics rect, circle, slab raycast, and collider layer mask queries" {
+    let cp = engine.physics.ColliderPool.new(8)
+    let wall = engine.physics.Rect2.new(100.0, 0.0, 32.0, 100.0)
+    let enemy = engine.physics.Rect2.new(200.0, 20.0, 32.0, 32.0)
+    let _ = cp.insert(wall, 1, 255, 11)
+    let h_enemy = cp.insert(enemy, 2, 255, 22)
+
+    let hit_wall = cp.raycast(0.0, 36.0, 1.0, 0.0, 400.0, 1 | 2)
+    assert hit_wall is .Some(hw) && hw.tag == 11 && hw.dist > 99.0 && hw.dist < 101.0
+
+    let hit_enemy_only = cp.raycast(0.0, 36.0, 1.0, 0.0, 400.0, 2)
+    assert hit_enemy_only is .Some(he) && he.tag == 22 && he.dist > 199.0 && he.dist < 201.0
+
+    assert cp.remove(h_enemy)
+    assert cp.raycast(0.0, 36.0, 1.0, 0.0, 400.0, 2).is_none()
+
+    let c = engine.physics.Circle.new(95.0, 50.0, 10.0)
+    assert c.intersects_rect(wall)
+}
+
+test "tween pool steps easing curves, handles delays, and completes finitely" {
+    let tp = engine.tween.TweenPool.new(8)
+    let t1 = tp.play(1, 0, 0.0, 100.0, 1.0, 0.25, .OutQuad, .Once)
+    let t2 = tp.play(2, 0, 0.0, 50.0, 0.5, 0.0, .OutBounce, .PingPong)
+    let _ = tp.step(0.1)
+    assert tp.value(t1) == .Some(0.0) // still in delay
+    for _ in 0..20 {
+        let _ = tp.step(0.1)
+        assert tp.all_finite()
+    }
+    assert tp.is_done(t1)
+    assert tp.value(t1) == .Some(100.0)
+    assert !tp.is_done(t2)
+}
+
+test "tilemap sliding collision, Bresenham LOS, and BFS pathfinding route around walls" {
+    let tm = engine.tilemap.TileMap2D.new(7, 5, 32.0)
+    // Vertical opaque wall at x=3, rows 0..3 (opening at y=4!)
+    for y in 0..4 {
+        tm.set_cell(3, y.to_i32(), 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+    }
+    assert !tm.has_line_of_sight(1, 1, 5, 1)
+    assert tm.has_line_of_sight(1, 4, 5, 4)
+
+    let ns = tm.next_step_toward(1, 1, 5, 1)
+    assert ns is .Some((nx, ny)) && !tm.is_solid(nx, ny) && ny >= 1
+
+    let player = engine.physics.Rect2.new(68.0, 36.0, 20.0, 20.0)
+    let slid = tm.move_and_slide(player, 40.0, 16.0)
+    assert !tm.rect_hits_solid(slid)
+    assert slid.y > player.y
+}
+
+test "replay tape tracks seed, actions, bounds, and order-sensitive digest" {
+    let r1 = engine.replay.ReplayTape.new(99, 4)
+    let r2 = engine.replay.ReplayTape.new(99, 4)
+    assert r1.record(1, 2, 3)
+    assert r1.record(4, 5, 6)
+    assert r2.record(4, 5, 6)
+    assert r2.record(1, 2, 3)
+    assert r1.checksum() != r2.checksum()
+    assert r1.record(7, 8, 9)
+    assert r1.record(10, 11, 12)
+    assert !r1.record(13, 14, 15) // capped at 4
+    assert r1.len() == 4
+}

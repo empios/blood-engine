@@ -1,0 +1,520 @@
+namespace sector_runner.game
+
+pub const SNAP_MAGIC: u32 = 0x52554E32 // "RUN2"
+pub const ABI_VERSION: u32 = 1
+
+pub const MAP_W: u32 = 24
+pub const MAP_H: u32 = 15
+pub const TILE_SIZE: f32 = 48.0
+
+pub const TILE_FLOOR: u32 = 0
+pub const TILE_WALL: u32 = 1
+pub const TILE_ACID: u32 = 2
+pub const TILE_AIRLOCK: u32 = 3
+
+pub const LAYER_WALL: u32 = 1
+pub const LAYER_ENEMY: u32 = 2
+
+pub const PLAYER_SIZE: f32 = 24.0
+pub const ZOMBIE_SIZE: f32 = 24.0
+pub const MAX_HP: u32 = 100
+pub const MAX_AMMO: u32 = 8
+pub const MAX_CORES: u32 = 3
+
+// Audio cues reusing web/audio.js HorrorAudio
+pub const CUE_STEP: u32 = 1
+pub const CUE_FIRE: u32 = 2
+pub const CUE_HIT: u32 = 3
+pub const CUE_PICKUP: u32 = 5
+pub const CUE_ACID: u32 = 6
+pub const CUE_HEARTBEAT: u32 = 7
+pub const CUE_UNLOCK: u32 = 8
+pub const CUE_VICTORY: u32 = 10
+pub const CUE_DEFEAT: u32 = 11
+pub const CUE_EMPTY: u32 = 12
+
+@derive(Copy, std.Eq, std.Show)
+pub struct Zombie {
+    active: bool
+    kind: u8       // 0=shambler, 1=runner, 2=brute
+    alerted: bool
+    x: f32
+    y: f32
+    hp: u32
+    max_hp: u32
+    speed: f32
+    hit_flash: f32
+    dmg_cd: f32
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct Pickup {
+    active: bool
+    kind: u8       // 0=bio_core, 1=medkit
+    x: f32
+    y: f32
+    tween_h: engine.handles.Handle
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct Tracer {
+    active: bool
+    x0: f32
+    y0: f32
+    x1: f32
+    y1: f32
+    ttl: f32
+}
+
+pub struct RunnerState {
+    seed: u64
+    rng: engine.rng.StreamRng
+    phase: u32         // 0=Title, 1=Playing, 2=Victory, 3=Defeat
+    tick_count: u64
+    map: engine.tilemap.TileMap2D
+    colliders: engine.physics.ColliderPool
+    scene: engine.scene.SceneTree
+    cam: engine.scene.Camera2D
+    tweens: engine.tween.TweenPool
+    fx: engine.fx.FxState
+    // Player
+    px: f32
+    py: f32
+    aim_rad: f32
+    hp: u32
+    ammo: u32
+    reload_timer: f32
+    fire_cd: f32
+    acid_cd: f32
+    hurt_flash: f32
+    score: u32
+    kills: u32
+    cores_collected: u32
+    exit_open: bool
+    exit_cx: i32
+    exit_cy: i32
+    // Entities
+    zombies: Vec<Zombie>
+    pickups: Vec<Pickup>
+    tracer: Tracer
+    // Input bits (WASD/Arrows + Fire + Reload)
+    input_mask: u32
+}
+
+priv fn add_wall_rect(mut tm: engine.tilemap.TileMap2D, mut cp: engine.physics.ColliderPool, x0: i32, y0: i32, x1: i32, y1: i32) {
+    let y = y0
+    while y <= y1 {
+        let x = x0
+        while x <= x1 {
+            tm.set_cell(x, y, TILE_WALL, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+            let _ = cp.insert(
+                engine.physics.Rect2.new(x.to_f32() * TILE_SIZE, y.to_f32() * TILE_SIZE, TILE_SIZE, TILE_SIZE),
+                LAYER_WALL, 255, 100
+            )
+            x += 1
+        }
+        y += 1
+    }
+}
+
+priv fn build_bunker_map(mut tm: engine.tilemap.TileMap2D, mut cp: engine.physics.ColliderPool) {
+    // Perimeter bulkheads
+    add_wall_rect(mut tm, mut cp, 0, 0, 23, 0)
+    add_wall_rect(mut tm, mut cp, 0, 14, 23, 14)
+    add_wall_rect(mut tm, mut cp, 0, 1, 0, 13)
+    add_wall_rect(mut tm, mut cp, 23, 1, 23, 13)
+
+    // Quarantine containment partitions (with wide doors for smooth movement & BFS routing!)
+    add_wall_rect(mut tm, mut cp, 6, 1, 6, 4)
+    add_wall_rect(mut tm, mut cp, 6, 7, 6, 10)
+    add_wall_rect(mut tm, mut cp, 12, 4, 12, 10)
+    add_wall_rect(mut tm, mut cp, 17, 1, 17, 5)
+    add_wall_rect(mut tm, mut cp, 17, 8, 17, 13)
+    add_wall_rect(mut tm, mut cp, 8, 3, 10, 3)
+    add_wall_rect(mut tm, mut cp, 14, 11, 15, 11)
+
+    // Bio-acid floor grates (TF_HAZARD)
+    tm.set_cell(4, 10, TILE_ACID, engine.tilemap.TF_HAZARD)
+    tm.set_cell(5, 10, TILE_ACID, engine.tilemap.TF_HAZARD)
+    tm.set_cell(9, 7, TILE_ACID, engine.tilemap.TF_HAZARD)
+    tm.set_cell(9, 8, TILE_ACID, engine.tilemap.TF_HAZARD)
+    tm.set_cell(15, 4, TILE_ACID, engine.tilemap.TF_HAZARD)
+    tm.set_cell(19, 6, TILE_ACID, engine.tilemap.TF_HAZARD)
+    tm.set_cell(20, 6, TILE_ACID, engine.tilemap.TF_HAZARD)
+
+    // Extraction airlock (right wing)
+    tm.set_cell(22, 7, TILE_AIRLOCK, engine.tilemap.TF_TRIGGER)
+}
+
+priv fn make_zombie(tm: engine.tilemap.TileMap2D, cx: i32, cy: i32, kind: u8) -> Zombie {
+    let (wx, wy) = tm.cell_center(cx, cy)
+    let hp: u32 = if kind == 2 { 5 } else if kind == 1 { 2 } else { 3 }
+    let spd: f32 = if kind == 1 { 112.0 } else if kind == 2 { 64.0 } else { 78.0 }
+    Zombie {
+        active: true, kind, alerted: false, x: wx, y: wy, hp, max_hp: hp, speed: spd, hit_flash: 0.0, dmg_cd: 0.0
+    }
+}
+
+pub fn new_game(seed: u64) -> RunnerState {
+    let rng = engine.rng.StreamRng.seeded(seed)
+    let tm = engine.tilemap.TileMap2D.new(MAP_W, MAP_H, TILE_SIZE)
+    let cp = engine.physics.ColliderPool.new(160)
+    build_bunker_map(mut tm, mut cp)
+
+    let scene = engine.scene.SceneTree.new(48)
+    let tweens = engine.tween.TweenPool.new(24)
+    let fx = engine.fx.FxState.new(seed, 96)
+    fx.set_ambient_anchor(576.0, 360.0, 300.0)
+    let cam = engine.scene.Camera2D.new(1280.0, 720.0)
+    let (px, py) = tm.cell_center(2, 7)
+    cam.set_target(px, py, 1.0)
+    cam.set_zoom(1.24)
+    cam.clamp_to_world(0.0, 0.0, MAP_W.to_f32() * TILE_SIZE, MAP_H.to_f32() * TILE_SIZE)
+
+    let zombies = Vec.with_capacity<Zombie>(16)
+    zombies.push(make_zombie(tm, 9, 2, 0))
+    zombies.push(make_zombie(tm, 9, 11, 1))
+    zombies.push(make_zombie(tm, 14, 3, 0))
+    zombies.push(make_zombie(tm, 15, 7, 1))
+    zombies.push(make_zombie(tm, 15, 12, 0))
+    zombies.push(make_zombie(tm, 20, 3, 2))
+    zombies.push(make_zombie(tm, 20, 11, 0))
+    zombies.push(make_zombie(tm, 19, 8, 1))
+
+    let pickups = Vec.with_capacity<Pickup>(8)
+    let t0 = tweens.play(1, 0, 0.85, 1.2, 0.9, 0.0, .InOutCubic, .PingPong)
+    let t1 = tweens.play(2, 0, 0.85, 1.2, 0.9, 0.3, .InOutCubic, .PingPong)
+    let t2 = tweens.play(3, 0, 0.85, 1.2, 0.9, 0.6, .InOutCubic, .PingPong)
+    let (c0x, c0y) = tm.cell_center(9, 1)
+    let (c1x, c1y) = tm.cell_center(14, 12)
+    let (c2x, c2y) = tm.cell_center(21, 2)
+    let (m0x, m0y) = tm.cell_center(4, 3)
+    let (m1x, m1y) = tm.cell_center(18, 12)
+    pickups.push(Pickup { active: true, kind: 0, x: c0x, y: c0y, tween_h: t0 })
+    pickups.push(Pickup { active: true, kind: 0, x: c1x, y: c1y, tween_h: t1 })
+    pickups.push(Pickup { active: true, kind: 0, x: c2x, y: c2y, tween_h: t2 })
+    pickups.push(Pickup { active: true, kind: 1, x: m0x, y: m0y, tween_h: engine.handles.Handle.invalid() })
+    pickups.push(Pickup { active: true, kind: 1, x: m1x, y: m1y, tween_h: engine.handles.Handle.invalid() })
+
+    let _ = scene.spawn(scene.root, .Sprite2D, engine.scene.Transform2D.at(px, py), 1, 20, 1)
+    RunnerState {
+        seed, rng, phase: 0, tick_count: 0, map: tm, colliders: cp, scene, cam, tweens, fx
+        px, py, aim_rad: 0.0, hp: MAX_HP, ammo: MAX_AMMO, reload_timer: 0.0, fire_cd: 0.0, acid_cd: 0.0
+        hurt_flash: 0.0, score: 0, kills: 0, cores_collected: 0, exit_open: false, exit_cx: 22, exit_cy: 7
+        zombies, pickups
+        tracer: Tracer { active: false, x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0, ttl: 0.0 }
+        input_mask: 0
+    }
+}
+
+pub fn fire_shot(mut g: RunnerState, mut eb: engine.events.EventBuffer) {
+    if g.phase != 1 || g.fire_cd > 0.0 || g.reload_timer > 0.0 { return }
+    if g.ammo == 0 {
+        g.reload_timer = 1.0
+        eb.push_audio(CUE_EMPTY, 0.7, 0.0)
+        return
+    }
+    g.ammo = g.ammo - 1
+    g.fire_cd = 0.18
+    let dx = engine.fx.fast_cos(g.aim_rad)
+    let dy = engine.fx.fast_sin(g.aim_rad)
+    let max_d: f32 = 420.0
+
+    // Raycast against walls first via engine.physics.ColliderPool!
+    let best_d = max_d
+    if g.colliders.raycast(g.px, g.py, dx, dy, max_d, LAYER_WALL) is .Some(wh) {
+        best_d = wh.dist
+    }
+
+    // Find closest active zombie hit before wall distance.
+    let hit_idx: i32 = -1
+    for i in 0..g.zombies.len() {
+        let z = g.zombies[i]
+        if !z.active { continue }
+        let zr = engine.physics.Rect2.new(z.x - 14.0, z.y - 14.0, 28.0, 28.0)
+        if engine.physics.raycast_rect(g.px, g.py, dx, dy, best_d, zr) is .Some(td) {
+            if td < best_d {
+                best_d = td
+                hit_idx = i.to_i32()
+            }
+        }
+    }
+
+    let ex = g.px + dx * best_d
+    let ey = g.py + dy * best_d
+    g.tracer = Tracer { active: true, x0: g.px + dx * 12.0, y0: g.py + dy * 12.0, x1: ex, y1: ey, ttl: 0.09 }
+    g.fx.trigger_shake(4.5)
+    g.fx.spawn_burst(g.px + dx * 16.0, g.py + dy * 16.0, 6, 4, 150.0, 3.0)
+    eb.push_audio(CUE_FIRE, 0.85, 0.0)
+
+    if hit_idx >= 0 {
+        let zi = hit_idx.to_u64()
+        let z = g.zombies[zi]
+        z.alerted = true
+        z.hit_flash = 0.14
+        z.hp = if z.hp > 1 { z.hp - 1 } else { 0 }
+        g.fx.spawn_burst(z.x, z.y, 12, 3, 180.0, 4.0)
+        eb.push_audio(CUE_HIT, 0.9, 1.0)
+        if z.hp == 0 {
+            z.active = false
+            g.kills = g.kills + 1
+            g.score = g.score + (if z.kind == 2 { 300 } else if z.kind == 1 { 150 } else { 100 })
+            g.fx.spawn_burst(z.x, z.y, 18, 6, 160.0, 4.8)
+        }
+        g.zombies[zi] = z
+    } else {
+        g.fx.spawn_burst(ex, ey, 6, 5, 110.0, 2.8)
+    }
+
+    if g.ammo == 0 {
+        g.reload_timer = 1.0
+    }
+}
+
+pub fn step_tick(mut g: RunnerState, input_mask: u32, aim_mrad: i32, dt_ms: u32, mut eb: engine.events.EventBuffer) {
+    let dt = engine.fx.clamp_finite(dt_ms.to_f32() * 0.001, 0.001, 0.05, 0.016)
+    g.tick_count = g.tick_count + 1
+    g.input_mask = input_mask
+    g.aim_rad = engine.fx.clamp_finite(aim_mrad.to_f32() * 0.001, -10.0, 10.0, 0.0)
+
+    if g.phase == 0 {
+        g.phase = 1
+    }
+    if g.phase != 1 {
+        g.fx.advance(dt, g.hp <= 30)
+        return
+    }
+
+    let _ = g.tweens.step(dt)
+    g.fx.advance(dt, g.hp <= 30)
+
+    if g.fire_cd > dt { g.fire_cd = g.fire_cd - dt } else { g.fire_cd = 0.0 }
+    if g.acid_cd > dt { g.acid_cd = g.acid_cd - dt } else { g.acid_cd = 0.0 }
+    if g.hurt_flash > dt { g.hurt_flash = g.hurt_flash - dt } else { g.hurt_flash = 0.0 }
+    if g.tracer.active {
+        if g.tracer.ttl > dt { g.tracer.ttl = g.tracer.ttl - dt } else { g.tracer.active = false }
+    }
+    if g.reload_timer > 0.0 {
+        if g.reload_timer > dt { g.reload_timer = g.reload_timer - dt } else { g.reload_timer = 0.0; g.ammo = MAX_AMMO }
+    } else if (input_mask & 32) != 0 && g.ammo < MAX_AMMO {
+        g.reload_timer = 0.85
+    }
+
+    // Player movement with TileMap2D sliding collision!
+    let mx: f32 = 0.0
+    let my: f32 = 0.0
+    if (input_mask & 1) != 0 { my = my - 1.0 } // up
+    if (input_mask & 2) != 0 { my = my + 1.0 } // down
+    if (input_mask & 4) != 0 { mx = mx - 1.0 } // left
+    if (input_mask & 8) != 0 { mx = mx + 1.0 } // right
+    if mx != 0.0 || my != 0.0 {
+        let len_sq = mx * mx + my * my
+        let inv: f32 = if len_sq > 1.5 { 0.707_106_78 } else { 1.0 }
+        let speed: f32 = 175.0
+        let box = engine.physics.Rect2.new(g.px - PLAYER_SIZE * 0.5, g.py - PLAYER_SIZE * 0.5, PLAYER_SIZE, PLAYER_SIZE)
+        let moved = g.map.move_and_slide(box, mx * inv * speed * dt, my * inv * speed * dt)
+        g.px = moved.x + PLAYER_SIZE * 0.5
+        g.py = moved.y + PLAYER_SIZE * 0.5
+    }
+
+    if (input_mask & 16) != 0 {
+        fire_shot(mut g, mut eb)
+    }
+
+    // Check acid hazard & pickups
+    let (pcx, pcy) = g.map.world_to_cell(g.px, g.py)
+    if g.map.is_hazard(pcx, pcy) && g.acid_cd <= 0.0 {
+        g.hp = if g.hp > 8 { g.hp - 8 } else { 0 }
+        g.acid_cd = 0.55
+        g.hurt_flash = 0.25
+        g.fx.trigger_shake(6.0)
+        g.fx.spawn_burst(g.px, g.py, 10, 6, 120.0, 3.8)
+        eb.push_audio(CUE_ACID, 0.85, 0.0)
+    }
+
+    for i in 0..g.pickups.len() {
+        let pk = g.pickups[i]
+        if !pk.active { continue }
+        let dx = pk.x - g.px
+        let dy = pk.y - g.py
+        if dx * dx + dy * dy <= 28.0 * 28.0 {
+            pk.active = false
+            g.pickups[i] = pk
+            if pk.kind == 0 {
+                g.cores_collected = g.cores_collected + 1
+                g.score = g.score + 250
+                g.fx.spawn_burst(pk.x, pk.y, 16, 7, 170.0, 4.5)
+                eb.push_audio(CUE_PICKUP, 0.9, 1.0)
+                if g.cores_collected >= MAX_CORES {
+                    g.exit_open = true
+                    eb.push_audio(CUE_UNLOCK, 1.0, 0.0)
+                }
+            } else {
+                g.hp = if g.hp + 30 <= MAX_HP { g.hp + 30 } else { MAX_HP }
+                g.fx.spawn_burst(pk.x, pk.y, 12, 7, 130.0, 4.0)
+                eb.push_audio(CUE_PICKUP, 0.85, 0.0)
+            }
+        }
+    }
+
+    // Extraction victory!
+    if g.exit_open && pcx == g.exit_cx && pcy == g.exit_cy {
+        g.phase = 2
+        g.score = g.score + 500
+        eb.push_audio(CUE_VICTORY, 1.0, 0.0)
+        return
+    }
+
+    // Zombies: Bresenham LOS alerts them; BFS routes cleanly around walls!
+    for i in 0..g.zombies.len() {
+        let z = g.zombies[i]
+        if !z.active { continue }
+        if z.hit_flash > dt { z.hit_flash = z.hit_flash - dt } else { z.hit_flash = 0.0 }
+        if z.dmg_cd > dt { z.dmg_cd = z.dmg_cd - dt } else { z.dmg_cd = 0.0 }
+
+        let (zcx, zcy) = g.map.world_to_cell(z.x, z.y)
+        let ddx = g.px - z.x
+        let ddy = g.py - z.y
+        let dist_sq = ddx * ddx + ddy * ddy
+        if dist_sq < 320.0 * 320.0 && g.map.has_line_of_sight(zcx, zcy, pcx, pcy) {
+            z.alerted = true
+        }
+
+        if z.alerted {
+            let move_x: f32 = 0.0
+            let move_y: f32 = 0.0
+            if g.map.has_line_of_sight(zcx, zcy, pcx, pcy) {
+                let d = std.f32.sqrt(if dist_sq < 1.0 { 1.0 } else { dist_sq })
+                move_x = ddx / d
+                move_y = ddy / d
+            } else if g.map.next_step_toward(zcx, zcy, pcx, pcy) is .Some((nx, ny)) {
+                let (wx, wy) = g.map.cell_center(nx, ny)
+                let bx = wx - z.x
+                let by = wy - z.y
+                let bd = std.f32.sqrt(if bx * bx + by * by < 1.0 { 1.0 } else { bx * bx + by * by })
+                move_x = bx / bd
+                move_y = by / bd
+            }
+            let zbox = engine.physics.Rect2.new(z.x - ZOMBIE_SIZE * 0.5, z.y - ZOMBIE_SIZE * 0.5, ZOMBIE_SIZE, ZOMBIE_SIZE)
+            let moved = g.map.move_and_slide(zbox, move_x * z.speed * dt, move_y * z.speed * dt)
+            z.x = moved.x + ZOMBIE_SIZE * 0.5
+            z.y = moved.y + ZOMBIE_SIZE * 0.5
+        }
+
+        let cdx = g.px - z.x
+        let cdy = g.py - z.y
+        if cdx * cdx + cdy * cdy <= 24.0 * 24.0 && z.dmg_cd <= 0.0 {
+            let dmg: u32 = if z.kind == 2 { 18 } else { 11 }
+            g.hp = if g.hp > dmg { g.hp - dmg } else { 0 }
+            z.dmg_cd = 0.75
+            g.hurt_flash = 0.3
+            g.fx.trigger_shake(9.0)
+            g.fx.spawn_burst(g.px, g.py, 14, 3, 180.0, 4.4)
+            eb.push_audio(CUE_HIT, 1.0, dmg.to_f32())
+            if g.hp <= 30 && g.hp > 0 { eb.push_audio(CUE_HEARTBEAT, 0.9, g.hp.to_f32()) }
+        }
+        g.zombies[i] = z
+    }
+
+    if g.hp == 0 {
+        g.phase = 3
+        eb.push_audio(CUE_DEFEAT, 1.0, 0.0)
+    }
+
+    // Smooth Godot Camera2D follow + shake sync
+    g.cam.set_target(g.px, g.py, 0.14)
+    g.cam.clamp_to_world(0.0, 0.0, MAP_W.to_f32() * TILE_SIZE, MAP_H.to_f32() * TILE_SIZE)
+    g.cam.set_shake(g.fx.shake_x, g.fx.shake_y)
+    let _ = g.scene.propagate_and_collect()
+}
+
+pub fn checksum(g: RunnerState) -> u64 {
+    let h = engine.rng.Hasher.new()
+    h.u64(g.seed)
+    h.u64(g.tick_count)
+    h.u32(g.phase)
+    h.u32(std.f32.to_bits(g.px))
+    h.u32(std.f32.to_bits(g.py))
+    h.u32(g.hp); h.u32(g.ammo); h.u32(g.score); h.u32(g.kills); h.u32(g.cores_collected)
+    h.bool(g.exit_open)
+    for z in g.zombies {
+        h.bool(z.active); h.u32(z.hp); h.u32(std.f32.to_bits(z.x)); h.u32(std.f32.to_bits(z.y))
+    }
+    h.finish()
+}
+
+pub fn encode_snapshot(g: RunnerState, mut out: engine.snapshot.SnapshotBuf) {
+    out.clear()
+    let cs = checksum(g)
+    out.push_u32(SNAP_MAGIC)
+    out.push_u32(ABI_VERSION)
+    out.push_u32(g.phase)
+    out.push_u32((g.tick_count & 0xFFFF_FFFF).to_u32())
+    out.push_u32(MAP_W)
+    out.push_u32(MAP_H)
+    out.push_f32(TILE_SIZE)
+
+    out.push_f32(g.px)
+    out.push_f32(g.py)
+    out.push_f32(g.aim_rad)
+    out.push_u32(g.hp)
+    out.push_u32(g.ammo)
+    out.push_f32(g.reload_timer)
+    out.push_f32(g.hurt_flash)
+    out.push_u32(g.score)
+    out.push_u32(g.kills)
+    out.push_u32(g.cores_collected)
+    out.push_u32(if g.exit_open { 1 } else { 0 })
+
+    out.push_f32(g.cam.x)
+    out.push_f32(g.cam.y)
+    out.push_f32(g.cam.zoom)
+    out.push_f32(g.cam.shake_x)
+    out.push_f32(g.cam.shake_y)
+
+    out.push_u32(if g.tracer.active { 1 } else { 0 })
+    out.push_f32(g.tracer.x0)
+    out.push_f32(g.tracer.y0)
+    out.push_f32(g.tracer.x1)
+    out.push_f32(g.tracer.y1)
+    out.push_u32((cs & 0xFFFF_FFFF).to_u32())
+    out.push_u32(((cs >> 32) & 0xFFFF_FFFF).to_u32())
+
+    // Pack 360 tiles (MAP_W*MAP_H = 360) with tile_id | (visible_bit << 4)!
+    let (pcx, pcy) = g.map.world_to_cell(g.px, g.py)
+    for ty in 0..MAP_H.to_i32() {
+        for tx in 0..MAP_W.to_i32() {
+            let tid = g.map.get_tile(tx, ty)
+            let vis: u32 = if g.map.has_line_of_sight(pcx, pcy, tx, ty) { 16 } else { 0 }
+            out.push_u32(tid | vis)
+        }
+    }
+
+    // Zombies
+    out.push_u32(g.zombies.len().to_u32())
+    for z in g.zombies {
+        let flags: u32 = (if z.active { 1 } else { 0 }) | (if z.alerted { 2 } else { 0 }) | (z.kind.to_u32() << 2)
+        out.push_u32(flags)
+        out.push_f32(z.x)
+        out.push_f32(z.y)
+        out.push_u32(z.hp)
+        out.push_u32(z.max_hp)
+        out.push_f32(z.hit_flash)
+    }
+
+    // Pickups (with TweenPool bob scale!)
+    out.push_u32(g.pickups.len().to_u32())
+    for pk in g.pickups {
+        let scale: f32 = g.tweens.value(pk.tween_h) ?? 1.0
+        out.push_u32((if pk.active { 1 } else { 0 }) | (pk.kind.to_u32() << 1))
+        out.push_f32(pk.x)
+        out.push_f32(pk.y)
+        out.push_f32(scale)
+    }
+
+    // Particles (SoA)
+    let count_idx = out.len()
+    out.push_u32(0)
+    let pc = engine.events.write_particles_snapshot(g.fx.particles, 80, mut out.words)
+    out.words[count_idx] = pc
+}

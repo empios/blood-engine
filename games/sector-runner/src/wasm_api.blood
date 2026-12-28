@@ -1,0 +1,149 @@
+namespace sector_runner.wasm
+
+pub struct RunnerSession {
+    game: sector_runner.game.RunnerState
+    events: engine.events.EventBuffer
+    snap_buf: engine.snapshot.SnapshotBuf
+    event_buf: engine.snapshot.SnapshotBuf
+    replay: engine.replay.ReplayTape
+    replay_mode: bool
+}
+
+fn rebuild(mut s: RunnerSession) {
+    sector_runner.game.encode_snapshot(s.game, mut s.snap_buf)
+    engine.snapshot.encode_events(s.events, mut s.event_buf)
+}
+
+@export("run_abi_version")
+pub fn run_abi_version() -> u32 { sector_runner.game.ABI_VERSION }
+
+@export("run_init")
+pub fn run_init(seed_lo: u32, seed_hi: u32) -> u64 {
+    let seed = seed_lo.to_u64() | (seed_hi.to_u64() << 32)
+    let session = RunnerSession {
+        game: sector_runner.game.new_game(seed)
+        events: engine.events.EventBuffer.new(24, 24)
+        snap_buf: engine.snapshot.SnapshotBuf.new(1024)
+        event_buf: engine.snapshot.SnapshotBuf.new(256)
+        replay: engine.replay.ReplayTape.new(seed, 3600)
+        replay_mode: false
+    }
+    rebuild(mut session)
+    match std.hot.try_box_new<RunnerSession>(move session) {
+        .Ok(h) => h
+        .Err(_) => 0
+    }
+}
+
+@export("run_destroy")
+pub fn run_destroy(handle: u64) -> u32 {
+    if std.hot.try_box_drop<RunnerSession>(handle) { 1 } else { 0 }
+}
+
+/// Steps fixed real-time tick (`a` = input_mask | (dt_ms << 16), `b` = aim_mrad signed bits).
+@export("run_step")
+pub fn run_step(handle: u64, kind: u32, a: u32, b: u32) -> u32 {
+    std.hot.try_with_box_mut<RunnerSession, u32>(handle) { mut s =>
+        if kind == 1 {
+            // Restart
+            let seed = a.to_u64() | (b.to_u64() << 32)
+            s.game = sector_runner.game.new_game(seed)
+            s.game.phase = 1
+            s.replay.reset(seed)
+            s.events.clear()
+            s.replay_mode = false
+            rebuild(mut s)
+            return 1
+        }
+        let input_mask = a & 0xFFFF
+        let dt_ms = (a >> 16) & 0xFFFF
+        let aim_mrad = b.to_i32()
+        let safe_dt = if dt_ms == 0 { 16 } else { dt_ms }
+        sector_runner.game.step_tick(mut s.game, input_mask, aim_mrad, safe_dt, mut s.events)
+        if !s.replay_mode {
+            let _ = s.replay.record(0, a, b)
+        }
+        rebuild(mut s)
+        1
+    } ?? 0
+}
+
+@export("run_checksum")
+pub fn run_checksum(handle: u64) -> u64 {
+    std.hot.try_with_box<RunnerSession, u64>(handle) { s => sector_runner.game.checksum(s.game) } ?? 0
+}
+
+@export("run_phase")
+pub fn run_phase(handle: u64) -> u32 {
+    std.hot.try_with_box<RunnerSession, u32>(handle) { s => s.game.phase } ?? 99
+}
+
+@export("run_clear_events")
+pub fn run_clear_events(handle: u64) -> u32 {
+    std.hot.try_with_box_mut<RunnerSession, u32>(handle) { mut s =>
+        s.events.clear()
+        engine.snapshot.encode_events(s.events, mut s.event_buf)
+        1
+    } ?? 0
+}
+
+@export("run_replay_len")
+pub fn run_replay_len(handle: u64) -> u32 {
+    std.hot.try_with_box<RunnerSession, u32>(handle) { s => s.replay.len().to_u32() } ?? 0
+}
+
+@export("run_replay_begin")
+pub fn run_replay_begin(handle: u64) -> u32 {
+    std.hot.try_with_box_mut<RunnerSession, u32>(handle) { mut s =>
+        s.game = sector_runner.game.new_game(s.replay.seed)
+        s.game.phase = 1
+        s.events.clear()
+        s.replay_mode = true
+        rebuild(mut s)
+        s.replay.len().to_u32()
+    } ?? 0
+}
+
+@export("run_replay_step")
+pub fn run_replay_step(handle: u64, idx: u32) -> u32 {
+    std.hot.try_with_box_mut<RunnerSession, u32>(handle) { mut s =>
+        let .Some(ev) = s.replay.get(idx.to_u64()) else { s.replay_mode = false; return 0 }
+        let input_mask = ev.a & 0xFFFF
+        let dt_ms = (ev.a >> 16) & 0xFFFF
+        let safe_dt = if dt_ms == 0 { 16 } else { dt_ms }
+        sector_runner.game.step_tick(mut s.game, input_mask, ev.b.to_i32(), safe_dt, mut s.events)
+        rebuild(mut s)
+        if idx.to_u64() + 1 >= s.replay.len() { s.replay_mode = false }
+        1
+    } ?? 0
+}
+
+@export("run_snapshot_ptr")
+pub fn run_snapshot_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<RunnerSession, u32>(handle) { s =>
+        let need = s.snap_buf.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.snap_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("run_snapshot_len")
+pub fn run_snapshot_len(handle: u64) -> u32 {
+    std.hot.try_with_box<RunnerSession, u32>(handle) { s => s.snap_buf.len().to_u32() } ?? 0
+}
+
+@export("run_events_ptr")
+pub fn run_events_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<RunnerSession, u32>(handle) { s =>
+        let need = s.event_buf.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.event_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("run_events_len")
+pub fn run_events_len(handle: u64) -> u32 {
+    std.hot.try_with_box<RunnerSession, u32>(handle) { s => s.event_buf.len().to_u32() } ?? 0
+}

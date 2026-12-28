@@ -1,0 +1,193 @@
+namespace engine.physics
+
+/// Axis-aligned bounding box mirroring Godot's Rect2 (zero NaN/Inf guaranteed via constructors).
+@derive(Copy, std.Eq, std.Show)
+pub struct Rect2 {
+    x: f32
+    y: f32
+    w: f32
+    h: f32
+}
+
+pub fn Rect2.new(x: f32, y: f32, w: f32, h: f32) -> Rect2 {
+    Rect2 {
+        x: engine.fx.clamp_finite(x, -50000.0, 50000.0, 0.0)
+        y: engine.fx.clamp_finite(y, -50000.0, 50000.0, 0.0)
+        w: engine.fx.clamp_finite(w, 0.0, 50000.0, 0.0)
+        h: engine.fx.clamp_finite(h, 0.0, 50000.0, 0.0)
+    }
+}
+
+pub fn Rect2.contains(r: Rect2, px: f32, py: f32) -> bool {
+    if !std.f32.is_finite(px) || !std.f32.is_finite(py) { return false }
+    px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h
+}
+
+pub fn Rect2.intersects(a: Rect2, b: Rect2) -> bool {
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+}
+
+pub fn Rect2.center(r: Rect2) -> (f32, f32) {
+    (r.x + r.w * 0.5, r.y + r.h * 0.5)
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct Circle {
+    cx: f32
+    cy: f32
+    radius: f32
+}
+
+pub fn Circle.new(cx: f32, cy: f32, radius: f32) -> Circle {
+    Circle {
+        cx: engine.fx.clamp_finite(cx, -50000.0, 50000.0, 0.0)
+        cy: engine.fx.clamp_finite(cy, -50000.0, 50000.0, 0.0)
+        radius: engine.fx.clamp_finite(radius, 0.0, 50000.0, 0.0)
+    }
+}
+
+pub fn Circle.intersects_circle(a: Circle, b: Circle) -> bool {
+    let dx = a.cx - b.cx
+    let dy = a.cy - b.cy
+    let r = a.radius + b.radius
+    dx * dx + dy * dy <= r * r
+}
+
+pub fn Circle.intersects_rect(c: Circle, r: Rect2) -> bool {
+    let nx = std.f32.clamp(c.cx, r.x, r.x + r.w)
+    let ny = std.f32.clamp(c.cy, r.y, r.y + r.h)
+    let dx = c.cx - nx
+    let dy = c.cy - ny
+    dx * dx + dy * dy <= c.radius * c.radius
+}
+
+/// Slab-method 2D ray vs AABB intersection. Returns hit distance t in [0.0, max_dist] or .None.
+pub fn raycast_rect(ox: f32, oy: f32, dx: f32, dy: f32, max_dist: f32, r: Rect2) -> Option<f32> {
+    if !std.f32.is_finite(ox) || !std.f32.is_finite(oy) || !std.f32.is_finite(dx) || !std.f32.is_finite(dy) {
+        return .None
+    }
+    let lim = engine.fx.clamp_finite(max_dist, 0.0, 50000.0, 0.0)
+    let tmin: f32 = 0.0
+    let tmax: f32 = lim
+
+    if std.f32.abs(dx) < 0.00001 {
+        if ox < r.x || ox > r.x + r.w { return .None }
+    } else {
+        let inv = 1.0 / dx
+        let t1 = (r.x - ox) * inv
+        let t2 = (r.x + r.w - ox) * inv
+        let lo = if t1 < t2 { t1 } else { t2 }
+        let hi = if t1 > t2 { t1 } else { t2 }
+        if lo > tmin { tmin = lo }
+        if hi < tmax { tmax = hi }
+        if tmin > tmax { return .None }
+    }
+
+    if std.f32.abs(dy) < 0.00001 {
+        if oy < r.y || oy > r.y + r.h { return .None }
+    } else {
+        let inv = 1.0 / dy
+        let t1 = (r.y - oy) * inv
+        let t2 = (r.y + r.h - oy) * inv
+        let lo = if t1 < t2 { t1 } else { t2 }
+        let hi = if t1 > t2 { t1 } else { t2 }
+        if lo > tmin { tmin = lo }
+        if hi < tmax { tmax = hi }
+        if tmin > tmax { return .None }
+    }
+
+    if tmin >= 0.0 && tmin <= lim {
+        .Some(tmin)
+    } else {
+        .None
+    }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct Collider {
+    rect: Rect2
+    layer: u32
+    mask: u32
+    tag: u32
+    active: bool
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct RayHit {
+    handle: engine.handles.Handle
+    tag: u32
+    dist: f32
+}
+
+/// Flat generational-handle collider pool with layer/mask filtering and zero per-frame allocations.
+pub struct ColliderPool {
+    handles: engine.handles.SlotPool
+    items: Vec<Collider>
+    gens: Vec<u32>
+}
+
+pub fn ColliderPool.new(capacity: u64) -> ColliderPool {
+    ColliderPool {
+        handles: engine.handles.SlotPool.new(capacity)
+        items: Vec.with_capacity<Collider>(capacity)
+        gens: Vec.with_capacity<u32>(capacity)
+    }
+}
+
+pub fn ColliderPool.insert(mut cp: ColliderPool, rect: Rect2, layer: u32, mask: u32, tag: u32) -> engine.handles.Handle {
+    let h = cp.handles.alloc()
+    let c = Collider { rect, layer, mask, tag, active: true }
+    let idx = h.idx.to_u64()
+    if idx < cp.items.len() {
+        cp.items[idx] = c
+        cp.gens[idx] = h.gen
+    } else {
+        cp.items.push(c)
+        cp.gens.push(h.gen)
+    }
+    h
+}
+
+pub fn ColliderPool.remove(mut cp: ColliderPool, h: engine.handles.Handle) -> bool {
+    let .Some(idx) = cp.handles.resolve(h) else { return false }
+    cp.items[idx].active = false
+    cp.handles.free(h)
+}
+
+pub fn ColliderPool.set_rect(mut cp: ColliderPool, h: engine.handles.Handle, rect: Rect2) -> bool {
+    let .Some(idx) = cp.handles.resolve(h) else { return false }
+    cp.items[idx].rect = rect
+    true
+}
+
+pub fn ColliderPool.query_rect(cp: ColliderPool, area: Rect2, mask: u32, mut out_tags: Vec<u32>) -> u32 {
+    out_tags.clear()
+    for c in cp.items {
+        if c.active && (c.layer & mask) != 0 && Rect2.intersects(c.rect, area) {
+            out_tags.push(c.tag)
+        }
+    }
+    out_tags.len().to_u32()
+}
+
+pub fn ColliderPool.raycast(cp: ColliderPool, ox: f32, oy: f32, dx: f32, dy: f32, max_dist: f32, mask: u32) -> Option<RayHit> {
+    let best_dist = engine.fx.clamp_finite(max_dist, 0.0, 50000.0, 0.0) + 1.0
+    let found = false
+    let best_hit = RayHit { handle: engine.handles.Handle.invalid(), tag: 0, dist: 0.0 }
+    for i in 0..cp.items.len() {
+        let c = cp.items[i]
+        if !c.active || (c.layer & mask) == 0 { continue }
+        if raycast_rect(ox, oy, dx, dy, max_dist, c.rect) is .Some(t) {
+            if t < best_dist {
+                best_dist = t
+                found = true
+                best_hit = RayHit {
+                    handle: engine.handles.Handle { idx: i.to_u32(), gen: cp.gens[i] }
+                    tag: c.tag
+                    dist: t
+                }
+            }
+        }
+    }
+    if found { .Some(best_hit) } else { .None }
+}

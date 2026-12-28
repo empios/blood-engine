@@ -1,0 +1,187 @@
+namespace engine.tilemap
+
+pub const TF_SOLID: u8 = 1
+pub const TF_OPAQUE: u8 = 2
+pub const TF_HAZARD: u8 = 4
+pub const TF_TRIGGER: u8 = 8
+
+/// Godot-inspired flat 2D TileMapLayer supporting collision sliding, Bresenham LOS, and deterministic BFS pathfinding.
+pub struct TileMap2D {
+    width: u32
+    height: u32
+    tile_size: f32
+    tiles: Vec<u32>
+    flags: Vec<u8>
+}
+
+pub fn TileMap2D.new(width: u32, height: u32, tile_size: f32) -> TileMap2D {
+    let w = if width == 0 { 1 } else if width > 128 { 128 } else { width }
+    let h = if height == 0 { 1 } else if height > 128 { 128 } else { height }
+    let n = w.to_u64() * h.to_u64()
+    let tiles = Vec.with_capacity<u32>(n)
+    let flags = Vec.with_capacity<u8>(n)
+    for _ in 0..n {
+        tiles.push(0)
+        flags.push(0)
+    }
+    TileMap2D {
+        width: w
+        height: h
+        tile_size: engine.fx.clamp_finite(tile_size, 1.0, 512.0, 32.0)
+        tiles
+        flags
+    }
+}
+
+pub fn TileMap2D.in_bounds(tm: TileMap2D, cx: i32, cy: i32) -> bool {
+    cx >= 0 && cy >= 0 && cx < tm.width.to_i32() && cy < tm.height.to_i32()
+}
+
+priv fn cell_idx(tm: TileMap2D, cx: i32, cy: i32) -> u64 {
+    cy.to_u64() * tm.width.to_u64() + cx.to_u64()
+}
+
+pub fn TileMap2D.set_cell(mut tm: TileMap2D, cx: i32, cy: i32, tile_id: u32, cell_flags: u8) {
+    if !tm.in_bounds(cx, cy) { return }
+    let i = cell_idx(tm, cx, cy)
+    tm.tiles[i] = tile_id
+    tm.flags[i] = cell_flags
+}
+
+pub fn TileMap2D.get_tile(tm: TileMap2D, cx: i32, cy: i32) -> u32 {
+    if !tm.in_bounds(cx, cy) { return 0 }
+    tm.tiles[cell_idx(tm, cx, cy)]
+}
+
+pub fn TileMap2D.get_flags(tm: TileMap2D, cx: i32, cy: i32) -> u8 {
+    if !tm.in_bounds(cx, cy) { return TF_SOLID | TF_OPAQUE }
+    tm.flags[cell_idx(tm, cx, cy)]
+}
+
+pub fn TileMap2D.is_solid(tm: TileMap2D, cx: i32, cy: i32) -> bool {
+    (tm.get_flags(cx, cy) & TF_SOLID) != 0
+}
+
+pub fn TileMap2D.is_opaque(tm: TileMap2D, cx: i32, cy: i32) -> bool {
+    (tm.get_flags(cx, cy) & TF_OPAQUE) != 0
+}
+
+pub fn TileMap2D.is_hazard(tm: TileMap2D, cx: i32, cy: i32) -> bool {
+    (tm.get_flags(cx, cy) & TF_HAZARD) != 0
+}
+
+pub fn TileMap2D.world_to_cell(tm: TileMap2D, wx: f32, wy: f32) -> (i32, i32) {
+    if !std.f32.is_finite(wx) || !std.f32.is_finite(wy) { return (0, 0) }
+    (std.f32.floor(wx / tm.tile_size).to_i32(), std.f32.floor(wy / tm.tile_size).to_i32())
+}
+
+pub fn TileMap2D.cell_center(tm: TileMap2D, cx: i32, cy: i32) -> (f32, f32) {
+    ((cx.to_f32() + 0.5) * tm.tile_size, (cy.to_f32() + 0.5) * tm.tile_size)
+}
+
+/// Checks whether a world-space AABB overlaps any solid tile in the map.
+pub fn TileMap2D.rect_hits_solid(tm: TileMap2D, r: engine.physics.Rect2) -> bool {
+    let (x0, y0) = tm.world_to_cell(r.x + 0.01, r.y + 0.01)
+    let (x1, y1) = tm.world_to_cell(r.x + r.w - 0.01, r.y + r.h - 0.01)
+    let cy = y0
+    while cy <= y1 {
+        let cx = x0
+        while cx <= x1 {
+            if tm.is_solid(cx, cy) { return true }
+            cx += 1
+        }
+        cy += 1
+    }
+    false
+}
+
+/// Moves an AABB by (dx, dy) with axis-separated sliding collision against solid tiles.
+pub fn TileMap2D.move_and_slide(tm: TileMap2D, r: engine.physics.Rect2, dx: f32, dy: f32) -> engine.physics.Rect2 {
+    let safe_dx = engine.fx.clamp_finite(dx, -1000.0, 1000.0, 0.0)
+    let safe_dy = engine.fx.clamp_finite(dy, -1000.0, 1000.0, 0.0)
+    let cur = r
+    let try_x = engine.physics.Rect2.new(cur.x + safe_dx, cur.y, cur.w, cur.h)
+    if !tm.rect_hits_solid(try_x) {
+        cur = try_x
+    }
+    let try_y = engine.physics.Rect2.new(cur.x, cur.y + safe_dy, cur.w, cur.h)
+    if !tm.rect_hits_solid(try_y) {
+        cur = try_y
+    }
+    cur
+}
+
+/// Bresenham integer line-of-sight check (returns true when no opaque cell lies between cells).
+pub fn TileMap2D.has_line_of_sight(tm: TileMap2D, x0: i32, y0: i32, x1: i32, y1: i32) -> bool {
+    if !tm.in_bounds(x0, y0) || !tm.in_bounds(x1, y1) { return false }
+    let dx = if x1 >= x0 { x1 - x0 } else { x0 - x1 }
+    let dy = if y1 >= y0 { y1 - y0 } else { y0 - y1 }
+    let sx: i32 = if x0 < x1 { 1 } else { -1 }
+    let sy: i32 = if y0 < y1 { 1 } else { -1 }
+    let err = dx - dy
+    let cx = x0
+    let cy = y0
+    let guard: u32 = 0
+    while guard < 512 {
+        if cx == x1 && cy == y1 { return true }
+        if (cx != x0 || cy != y0) && tm.is_opaque(cx, cy) { return false }
+        let e2 = err * 2
+        if e2 > -dy {
+            err = err - dy
+            cx = cx + sx
+        }
+        if e2 < dx {
+            err = err + dx
+            cy = cy + sy
+        }
+        guard += 1
+    }
+    false
+}
+
+/// Deterministic 4-directional BFS returning the FIRST next step toward `(gx, gy)` from `(sx, sy)`.
+pub fn TileMap2D.next_step_toward(tm: TileMap2D, sx: i32, sy: i32, gx: i32, gy: i32) -> Option<(i32, i32)> {
+    if !tm.in_bounds(sx, sy) || !tm.in_bounds(gx, gy) { return .None }
+    if sx == gx && sy == gy { return .Some((sx, sy)) }
+    let n = tm.width.to_u64() * tm.height.to_u64()
+    if n > 4096 { return .None }
+    let visited: Vec<u8> = Vec.with_capacity<u8>(n)
+    let first_dir: Vec<u8> = Vec.with_capacity<u8>(n)
+    for _ in 0..n {
+        visited.push(0)
+        first_dir.push(255)
+    }
+    let queue_x: Vec<i32> = Vec.with_capacity<i32>(n)
+    let queue_y: Vec<i32> = Vec.with_capacity<i32>(n)
+    let start_i = cell_idx(tm, sx, sy)
+    visited[start_i] = 1
+    queue_x.push(sx)
+    queue_y.push(sy)
+
+    let head: u64 = 0
+    while head < queue_x.len() {
+        let cx = queue_x[head]
+        let cy = queue_y[head]
+        let cur_i = cell_idx(tm, cx, cy)
+        head += 1
+
+        for dir in 0..4 {
+            let nx = cx + (if dir == 0 { 1 } else if dir == 1 { -1 } else { 0 })
+            let ny = cy + (if dir == 2 { 1 } else if dir == 3 { -1 } else { 0 })
+            if !tm.in_bounds(nx, ny) { continue }
+            let ni = cell_idx(tm, nx, ny)
+            if visited[ni] != 0 || tm.is_solid(nx, ny) { continue }
+            visited[ni] = 1
+            let step_d: u8 = if cx == sx && cy == sy { dir.to_u8() } else { first_dir[cur_i] }
+            first_dir[ni] = step_d
+            if nx == gx && ny == gy {
+                let rx = sx + (if step_d == 0 { 1 } else if step_d == 1 { -1 } else { 0 })
+                let ry = sy + (if step_d == 2 { 1 } else if step_d == 3 { -1 } else { 0 })
+                return .Some((rx, ry))
+            }
+            queue_x.push(nx)
+            queue_y.push(ny)
+        }
+    }
+    .None
+}

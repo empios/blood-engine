@@ -18,6 +18,84 @@ pub fn Transform2D.at(x: f32, y: f32) -> Transform2D {
     Transform2D { x, y, rotation: 0.0, scale_x: 1.0, scale_y: 1.0 }
 }
 
+/// Godot-inspired Camera2D supporting smooth follow, zoom, shake offset, and world/screen conversion.
+@derive(Copy, std.Eq, std.Show)
+pub struct Camera2D {
+    x: f32
+    y: f32
+    zoom: f32
+    viewport_w: f32
+    viewport_h: f32
+    shake_x: f32
+    shake_y: f32
+}
+
+pub fn Camera2D.new(viewport_w: f32, viewport_h: f32) -> Camera2D {
+    Camera2D {
+        x: viewport_w * 0.5
+        y: viewport_h * 0.5
+        zoom: 1.0
+        viewport_w: engine.fx.clamp_finite(viewport_w, 1.0, 8192.0, 1280.0)
+        viewport_h: engine.fx.clamp_finite(viewport_h, 1.0, 8192.0, 720.0)
+        shake_x: 0.0
+        shake_y: 0.0
+    }
+}
+
+pub fn Camera2D.set_target(mut cam: Camera2D, tx: f32, ty: f32, lerp: f32) {
+    let safe_l = engine.fx.clamp_finite(lerp, 0.0, 1.0, 1.0)
+    let sx = engine.fx.clamp_finite(tx, -20000.0, 20000.0, cam.x)
+    let sy = engine.fx.clamp_finite(ty, -20000.0, 20000.0, cam.y)
+    cam.x = cam.x + (sx - cam.x) * safe_l
+    cam.y = cam.y + (sy - cam.y) * safe_l
+}
+
+pub fn Camera2D.set_zoom(mut cam: Camera2D, z: f32) {
+    cam.zoom = engine.fx.clamp_finite(z, 0.1, 8.0, 1.0)
+}
+
+pub fn Camera2D.set_shake(mut cam: Camera2D, sx: f32, sy: f32) {
+    cam.shake_x = engine.fx.clamp_finite(sx, -120.0, 120.0, 0.0)
+    cam.shake_y = engine.fx.clamp_finite(sy, -120.0, 120.0, 0.0)
+}
+
+pub fn Camera2D.clamp_to_world(mut cam: Camera2D, min_x: f32, min_y: f32, max_x: f32, max_y: f32) {
+    let z = engine.fx.clamp_finite(cam.zoom, 0.1, 8.0, 1.0)
+    let hw = (cam.viewport_w * 0.5) / z
+    let hh = (cam.viewport_h * 0.5) / z
+    if max_x - min_x <= hw * 2.0 {
+        cam.x = (min_x + max_x) * 0.5
+    } else {
+        cam.x = std.f32.clamp(cam.x, min_x + hw, max_x - hw)
+    }
+    if max_y - min_y <= hh * 2.0 {
+        cam.y = (min_y + max_y) * 0.5
+    } else {
+        cam.y = std.f32.clamp(cam.y, min_y + hh, max_y - hh)
+    }
+}
+
+pub fn Camera2D.world_to_screen(cam: Camera2D, wx: f32, wy: f32) -> (f32, f32) {
+    let z = engine.fx.clamp_finite(cam.zoom, 0.1, 8.0, 1.0)
+    let sx = (wx - cam.x) * z + cam.viewport_w * 0.5 + cam.shake_x
+    let sy = (wy - cam.y) * z + cam.viewport_h * 0.5 + cam.shake_y
+    (engine.fx.clamp_finite(sx, -50000.0, 50000.0, 0.0), engine.fx.clamp_finite(sy, -50000.0, 50000.0, 0.0))
+}
+
+pub fn Camera2D.screen_to_world(cam: Camera2D, sx: f32, sy: f32) -> (f32, f32) {
+    let z = engine.fx.clamp_finite(cam.zoom, 0.1, 8.0, 1.0)
+    let wx = (sx - cam.viewport_w * 0.5 - cam.shake_x) / z + cam.x
+    let wy = (sy - cam.viewport_h * 0.5 - cam.shake_y) / z + cam.y
+    (engine.fx.clamp_finite(wx, -50000.0, 50000.0, 0.0), engine.fx.clamp_finite(wy, -50000.0, 50000.0, 0.0))
+}
+
+pub fn Camera2D.visible_bounds(cam: Camera2D) -> (f32, f32, f32, f32) {
+    let z = engine.fx.clamp_finite(cam.zoom, 0.1, 8.0, 1.0)
+    let hw = (cam.viewport_w * 0.5) / z
+    let hh = (cam.viewport_h * 0.5) / z
+    (cam.x - hw, cam.y - hh, hw * 2.0, hh * 2.0)
+}
+
 /// Godot-inspired node kinds inside the data-oriented SceneTree.
 @derive(Copy, std.Eq, std.Show)
 pub enum NodeKind {
@@ -38,6 +116,7 @@ pub struct SceneNode {
     local_tx: Transform2D
     world_x: f32
     world_y: f32
+    world_rot: f32
     world_scale_x: f32
     world_scale_y: f32
     z_index: i32
@@ -50,12 +129,13 @@ pub struct SceneNode {
 }
 
 /// Godot-inspired flat SceneTree backed by `engine.handles.SlotPool`.
-/// Works identically on native (`pkg/ui` / `pkg/gpu`) and freestanding WASM backends.
+/// Supports transform + rotation propagation, z-index sorting, reparenting, and full subtree despawn.
 pub struct SceneTree {
     pool: engine.handles.SlotPool
     nodes: Vec<SceneNode>
     root: engine.handles.Handle
     draw_queue: Vec<engine.events.DrawCmd>
+    active_cam: Camera2D
 }
 
 pub fn SceneTree.new(capacity: u64) -> SceneTree {
@@ -68,6 +148,7 @@ pub fn SceneTree.new(capacity: u64) -> SceneTree {
         local_tx: Transform2D.identity()
         world_x: 0.0
         world_y: 0.0
+        world_rot: 0.0
         world_scale_x: 1.0
         world_scale_y: 1.0
         z_index: 0
@@ -83,6 +164,7 @@ pub fn SceneTree.new(capacity: u64) -> SceneTree {
         nodes
         root: root_h
         draw_queue: Vec.with_capacity<engine.events.DrawCmd>(capacity)
+        active_cam: Camera2D.new(1280.0, 720.0)
     }
 }
 
@@ -103,6 +185,7 @@ pub fn SceneTree.spawn(
         local_tx
         world_x: local_tx.x
         world_y: local_tx.y
+        world_rot: local_tx.rotation
         world_scale_x: local_tx.scale_x
         world_scale_y: local_tx.scale_y
         z_index
@@ -119,7 +202,6 @@ pub fn SceneTree.spawn(
     } else {
         tree.nodes.push(node)
     }
-    // Prepend into parent's intrusive child list.
     if tree.pool.resolve(safe_parent) is .Some(p_idx) {
         let prev_first = tree.nodes[p_idx].first_child
         tree.nodes[idx].next_sibling = prev_first
@@ -130,8 +212,27 @@ pub fn SceneTree.spawn(
 
 pub fn SceneTree.set_position(mut tree: SceneTree, h: engine.handles.Handle, x: f32, y: f32) -> bool {
     let .Some(idx) = tree.pool.resolve(h) else { return false }
-    tree.nodes[idx].local_tx.x = engine.fx.clamp_finite(x, -10000.0, 10000.0, 0.0)
-    tree.nodes[idx].local_tx.y = engine.fx.clamp_finite(y, -10000.0, 10000.0, 0.0)
+    tree.nodes[idx].local_tx.x = engine.fx.clamp_finite(x, -20000.0, 20000.0, 0.0)
+    tree.nodes[idx].local_tx.y = engine.fx.clamp_finite(y, -20000.0, 20000.0, 0.0)
+    true
+}
+
+pub fn SceneTree.set_rotation(mut tree: SceneTree, h: engine.handles.Handle, rad: f32) -> bool {
+    let .Some(idx) = tree.pool.resolve(h) else { return false }
+    tree.nodes[idx].local_tx.rotation = engine.fx.clamp_finite(rad, -100.0, 100.0, 0.0)
+    true
+}
+
+pub fn SceneTree.set_scale(mut tree: SceneTree, h: engine.handles.Handle, sx: f32, sy: f32) -> bool {
+    let .Some(idx) = tree.pool.resolve(h) else { return false }
+    tree.nodes[idx].local_tx.scale_x = engine.fx.clamp_finite(sx, 0.01, 100.0, 1.0)
+    tree.nodes[idx].local_tx.scale_y = engine.fx.clamp_finite(sy, 0.01, 100.0, 1.0)
+    true
+}
+
+pub fn SceneTree.set_z_index(mut tree: SceneTree, h: engine.handles.Handle, z: i32) -> bool {
+    let .Some(idx) = tree.pool.resolve(h) else { return false }
+    tree.nodes[idx].z_index = z
     true
 }
 
@@ -146,11 +247,12 @@ pub fn SceneTree.get_world_pos(tree: SceneTree, h: engine.handles.Handle) -> Opt
     .Some((tree.nodes[idx].world_x, tree.nodes[idx].world_y))
 }
 
-pub fn SceneTree.despawn(mut tree: SceneTree, h: engine.handles.Handle) -> bool {
-    if h == tree.root {
-        return false
-    }
-    let .Some(idx) = tree.pool.resolve(h) else { return false }
+pub fn SceneTree.get_world_rot(tree: SceneTree, h: engine.handles.Handle) -> Option<f32> {
+    let .Some(idx) = tree.pool.resolve(h) else { return .None }
+    .Some(tree.nodes[idx].world_rot)
+}
+
+priv fn unlink_from_parent(mut tree: SceneTree, h: engine.handles.Handle, idx: u64) {
     let parent_h = tree.nodes[idx].parent
     let next_sib = tree.nodes[idx].next_sibling
     if tree.pool.resolve(parent_h) is .Some(p_idx) {
@@ -159,7 +261,7 @@ pub fn SceneTree.despawn(mut tree: SceneTree, h: engine.handles.Handle) -> bool 
             tree.nodes[p_idx].first_child = next_sib
         } else {
             loop (scan: engine.handles.Handle = cur, guard: u32 = 0) {
-                if guard > 512 || !scan.is_valid() { break }
+                if guard > 1024 || !scan.is_valid() { break }
                 let .Some(s_idx) = tree.pool.resolve(scan) else { break }
                 let nxt = tree.nodes[s_idx].next_sibling
                 if nxt == h {
@@ -170,10 +272,74 @@ pub fn SceneTree.despawn(mut tree: SceneTree, h: engine.handles.Handle) -> bool 
             }
         }
     }
-    tree.pool.free(h)
+    tree.nodes[idx].next_sibling = engine.handles.Handle.invalid()
 }
 
-/// Propagates local transforms to world transforms across the tree and emits `DrawCmd` entries.
+priv fn is_descendant_of(tree: SceneTree, candidate: engine.handles.Handle, ancestor: engine.handles.Handle) -> bool {
+    loop (cur: engine.handles.Handle = candidate, guard: u32 = 0) {
+        if guard > 1024 || !cur.is_valid() { return false }
+        if cur == ancestor { return true }
+        let .Some(idx) = tree.pool.resolve(cur) else { return false }
+        continue(tree.nodes[idx].parent, guard + 1)
+    }
+}
+
+/// Reparents a node cleanly while rejecting cycles (cannot reparent under itself or its descendant).
+pub fn SceneTree.reparent(mut tree: SceneTree, h: engine.handles.Handle, new_parent: engine.handles.Handle) -> bool {
+    if h == tree.root { return false }
+    let .Some(idx) = tree.pool.resolve(h) else { return false }
+    let .Some(np_idx) = tree.pool.resolve(new_parent) else { return false }
+    if is_descendant_of(tree, new_parent, h) { return false }
+    unlink_from_parent(mut tree, h, idx)
+    tree.nodes[idx].parent = new_parent
+    tree.nodes[idx].next_sibling = tree.nodes[np_idx].first_child
+    tree.nodes[np_idx].first_child = h
+    true
+}
+
+/// Iteratively despawns a node and its entire descendant subtree (zero leaked handles).
+pub fn SceneTree.despawn(mut tree: SceneTree, h: engine.handles.Handle) -> bool {
+    if h == tree.root { return false }
+    let .Some(idx) = tree.pool.resolve(h) else { return false }
+    unlink_from_parent(mut tree, h, idx)
+
+    let stack: Vec<engine.handles.Handle> = Vec.with_capacity<engine.handles.Handle>(64)
+    stack.push(h)
+    let guard: u32 = 0
+    while stack.len() > 0 && guard < 4096 {
+        let last = stack.len() - 1
+        let cur = stack[last]
+        stack.truncate(last)
+        let .Some(c_idx) = tree.pool.resolve(cur) else { continue }
+        let child = tree.nodes[c_idx].first_child
+        loop (ch: engine.handles.Handle = child, cg: u32 = 0) {
+            if cg > 1024 || !ch.is_valid() { break }
+            let .Some(ch_idx) = tree.pool.resolve(ch) else { break }
+            stack.push(ch)
+            continue(tree.nodes[ch_idx].next_sibling, cg + 1)
+        }
+        let _ = tree.pool.free(cur)
+        guard += 1
+    }
+    true
+}
+
+priv fn sort_draw_queue_by_z(mut queue: Vec<engine.events.DrawCmd>) {
+    // Stable insertion sort by DrawCmd.p2 (z_index) — preserves parent/child order within equal layers.
+    let n = queue.len()
+    if n <= 1 { return }
+    for i in 1..n {
+        let key = queue[i]
+        let j = i
+        while j > 0 && queue[j - 1].p2 > key.p2 {
+            queue[j] = queue[j - 1]
+            j -= 1
+        }
+        queue[j] = key
+    }
+}
+
+/// Propagates local transforms (pos, rotation, scale) -> world transforms and emits z-sorted DrawCmds.
 /// Bounded iterative stack avoids recursion limits on native and WASM targets.
 pub fn SceneTree.propagate_and_collect(mut tree: SceneTree) -> u32 {
     tree.draw_queue.clear()
@@ -191,20 +357,28 @@ pub fn SceneTree.propagate_and_collect(mut tree: SceneTree) -> u32 {
         }
         let px: f32 = 0.0
         let py: f32 = 0.0
+        let prot: f32 = 0.0
         let psx: f32 = 1.0
         let psy: f32 = 1.0
         if tree.pool.resolve(node.parent) is .Some(p_idx) {
             px = tree.nodes[p_idx].world_x
             py = tree.nodes[p_idx].world_y
+            prot = tree.nodes[p_idx].world_rot
             psx = tree.nodes[p_idx].world_scale_x
             psy = tree.nodes[p_idx].world_scale_y
         }
-        let wx = engine.fx.clamp_finite(px + node.local_tx.x * psx, -10000.0, 10000.0, 0.0)
-        let wy = engine.fx.clamp_finite(py + node.local_tx.y * psy, -10000.0, 10000.0, 0.0)
+        let lx = node.local_tx.x * psx
+        let ly = node.local_tx.y * psy
+        let c: f32 = if std.f32.abs(prot) < 0.0001 { 1.0 } else { engine.fx.fast_cos(prot) }
+        let s: f32 = if std.f32.abs(prot) < 0.0001 { 0.0 } else { engine.fx.fast_sin(prot) }
+        let wx = engine.fx.clamp_finite(px + lx * c - ly * s, -50000.0, 50000.0, 0.0)
+        let wy = engine.fx.clamp_finite(py + lx * s + ly * c, -50000.0, 50000.0, 0.0)
+        let wrot = engine.fx.clamp_finite(prot + node.local_tx.rotation, -1000.0, 1000.0, 0.0)
         let wsx = engine.fx.clamp_finite(psx * node.local_tx.scale_x, 0.01, 100.0, 1.0)
         let wsy = engine.fx.clamp_finite(psy * node.local_tx.scale_y, 0.01, 100.0, 1.0)
         tree.nodes[idx].world_x = wx
         tree.nodes[idx].world_y = wy
+        tree.nodes[idx].world_rot = wrot
         tree.nodes[idx].world_scale_x = wsx
         tree.nodes[idx].world_scale_y = wsy
 
@@ -223,12 +397,13 @@ pub fn SceneTree.propagate_and_collect(mut tree: SceneTree) -> u32 {
         }
         visited += 1
         let child = node.first_child
-        loop (c: engine.handles.Handle = child, cguard: u32 = 0) {
-            if cguard > 512 || !c.is_valid() { break }
-            let .Some(c_idx) = tree.pool.resolve(c) else { break }
-            stack.push(c)
+        loop (ch: engine.handles.Handle = child, cguard: u32 = 0) {
+            if cguard > 1024 || !ch.is_valid() { break }
+            let .Some(c_idx) = tree.pool.resolve(ch) else { break }
+            stack.push(ch)
             continue(tree.nodes[c_idx].next_sibling, cguard + 1)
         }
     }
+    sort_draw_queue_by_z(mut tree.draw_queue)
     tree.draw_queue.len().to_u32()
 }

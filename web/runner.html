@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>BUNKIER 2D — Sector Runner · blood-engine</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='4,2 28,2 30,4 30,28 28,30 4,30 2,28 2,4' fill='%23111513' stroke='%235ec29f' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23c9d955'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./bsl4.css">
+</head>
+<body>
+  <div class="bsl-shell">
+    <header class="bsl-topbar" aria-label="Pasek gry Bunkier 2D">
+      <div class="bsl-brand">
+        <span class="bsl-dot" style="background: var(--serum)" aria-hidden="true"></span>
+        <h1>BUNKIER 2D · SECTOR RUNNER</h1>
+        <span id="run-pill" class="bsl-turn-pill" data-phase="title">OCZEKIWANIE</span>
+      </div>
+
+      <div class="bsl-controls">
+        <a class="bsl-btn" href="./index.html">⇄ Protokół BSL-4</a>
+        <a class="bsl-btn" href="./classic.html">⇄ Kampania</a>
+        <button id="btn-mute" type="button" class="bsl-btn" aria-pressed="false">Audio: Wł. [M]</button>
+        <button id="btn-replay" type="button" class="bsl-btn" disabled>↺ Replay</button>
+        <button id="btn-new" type="button" class="bsl-btn">↻ Reset [R]</button>
+        <button id="btn-dev" type="button" class="bsl-btn" aria-expanded="false" aria-controls="dev-drawer">[F1] Dev</button>
+      </div>
+    </header>
+
+    <aside id="dev-drawer" class="bsl-dev-drawer" aria-label="Dane diagnostyczne silnika" hidden>
+      <div class="bsl-dev-group">
+        <span class="bsl-chip">Blood 0.0.26</span>
+        <span class="bsl-chip" id="info-wasm">WASM: ładowanie…</span>
+        <span class="bsl-chip" id="info-checksum">CRC: —</span>
+        <span class="bsl-chip" id="info-replay">TAPE: 0</span>
+      </div>
+      <div class="bsl-dev-group">
+        <span>[WASD / Strzałki] Ruch</span>
+        <span>[Mysz] Latarka / Cel</span>
+        <span>[LPM / Spacja] Strzał</span>
+        <span>[R] Reset / Przeładuj</span>
+      </div>
+    </aside>
+
+    <main class="bsl-stage-main">
+      <div class="bsl-stage-wrap">
+        <canvas id="game-canvas" width="1280" height="720" aria-label="Bunkier 2D — top-down survival horror na silniku blood-engine"></canvas>
+
+        <div id="overlay-controls" class="bsl-overlay" aria-live="polite">
+          <div id="title-panel" class="bsl-panel" hidden>
+            <p class="bsl-eyebrow">TRYB REAL-TIME 60 HZ · TILEMAP2D · RAYCAST · BFS · TWEENPOOL</p>
+            <h2>BUNKIER 2D</h2>
+            <p class="bsl-copy">
+              Skompletuj <strong>3 bio-rdzenie</strong> w skażonym kompleksie i ucieknij przez <strong>śluzę ewakuacyjną</strong> po prawej.
+              Omijaj zielone kraty kwasu i używaj latarki — mutanty za ścianą śledzą Cię przez algorytm <strong>BFS</strong>!
+            </p>
+            <div class="bsl-rules-grid">
+              <div class="bsl-rule-cell ap"><strong>WASD / Strzałki</strong>: płynny ruch z <code>move_and_slide</code>.</div>
+              <div class="bsl-rule-cell fire"><strong>Mysz + LPM / Spacja</strong>: celowanie i raycast <code>ColliderPool</code>.</div>
+              <div class="bsl-rule-cell bio"><strong>Latarka Bresenham LOS</strong>: real-time widoczność liczona w Blood.</div>
+              <div class="bsl-rule-cell alert"><strong>ReplayTape</strong>: pełna deterministyczna powtórka każdego ticku.</div>
+            </div>
+            <div class="bsl-actions">
+              <button id="btn-start" type="button" class="bsl-btn bsl-btn-primary">Wejdź do bunkra</button>
+            </div>
+          </div>
+
+          <div id="end-panel" class="bsl-panel" hidden>
+            <p id="end-eyebrow" class="bsl-eyebrow">KONIEC</p>
+            <h2 id="end-title">—</h2>
+            <p id="end-copy" class="bsl-copy">—</p>
+            <div class="bsl-actions">
+              <button id="btn-end-replay" type="button" class="bsl-btn">↺ Odtwórz replay</button>
+              <button id="btn-end-restart" type="button" class="bsl-btn bsl-btn-primary">Zagraj ponownie</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="./runner.js"></script>
+</body>
+</html>

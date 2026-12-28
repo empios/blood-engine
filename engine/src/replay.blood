@@ -1,0 +1,63 @@
+namespace engine.replay
+
+/// Compact reusable action record for deterministic cross-platform replays.
+@derive(Copy, std.Eq, std.Show)
+pub struct ReplayEvent {
+    kind: u32
+    a: u32
+    b: u32
+}
+
+/// Generic bounded replay tape shared across games on `blood-engine`.
+/// Stores initial seed, compact `(kind, a, b)` actions, and rolling FNV-1a digest.
+pub struct ReplayTape {
+    seed: u64
+    max_events: u64
+    events: Vec<ReplayEvent>
+    digest: u64
+}
+
+pub fn ReplayTape.new(seed: u64, max_events: u64) -> ReplayTape {
+    let cap = if max_events == 0 { 1 } else { max_events }
+    let h = engine.rng.Hasher.new()
+    h.u64(seed)
+    ReplayTape {
+        seed
+        max_events: cap
+        events: Vec.with_capacity<ReplayEvent>(if cap > 256 { 256 } else { cap })
+        digest: h.finish()
+    }
+}
+
+pub fn ReplayTape.reset(mut tape: ReplayTape, seed: u64) {
+    tape.seed = seed
+    tape.events.clear()
+    let h = engine.rng.Hasher.new()
+    h.u64(seed)
+    tape.digest = h.finish()
+}
+
+pub fn ReplayTape.record(mut tape: ReplayTape, kind: u32, a: u32, b: u32) -> bool {
+    if tape.events.len() >= tape.max_events { return false }
+    tape.events.push(ReplayEvent { kind, a, b })
+    let h = engine.rng.Hasher.new()
+    h.u64(tape.digest)
+    h.u32(kind)
+    h.u32(a)
+    h.u32(b)
+    tape.digest = h.finish()
+    true
+}
+
+pub fn ReplayTape.len(tape: ReplayTape) -> u64 {
+    tape.events.len()
+}
+
+pub fn ReplayTape.get(tape: ReplayTape, idx: u64) -> Option<ReplayEvent> {
+    if idx >= tape.events.len() { return .None }
+    .Some(tape.events[idx])
+}
+
+pub fn ReplayTape.checksum(tape: ReplayTape) -> u64 {
+    tape.digest
+}

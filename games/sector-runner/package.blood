@@ -1,0 +1,26 @@
+Package {
+    name: "sector_runner"
+    version: "0.1.0"
+    caps: []
+    deps: [
+        Dep { name: "engine", source: .Path { path: "../../engine" }, caps: [] }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "run_abi_version"
+            "run_init"
+            "run_destroy"
+            "run_step"
+            "run_checksum"
+            "run_phase"
+            "run_snapshot_ptr"
+            "run_snapshot_len"
+            "run_events_ptr"
+            "run_events_len"
+            "run_clear_events"
+            "run_replay_begin"
+            "run_replay_step"
+            "run_replay_len"
+        ]
+    }
+}

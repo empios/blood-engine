@@ -1,0 +1,210 @@
+namespace engine.tween
+
+/// Godot-inspired libm-free easing curves guaranteed finite on [0.0, 1.0].
+@derive(Copy, std.Eq, std.Show)
+pub enum Ease {
+    Linear
+    InQuad
+    OutQuad
+    InOutCubic
+    OutBack
+    OutBounce
+}
+
+pub fn ease_eval(e: Ease, t_raw: f32) -> f32 {
+    let t = engine.fx.clamp_finite(t_raw, 0.0, 1.0, 0.0)
+    match e {
+        .Linear => t
+        .InQuad => t * t
+        .OutQuad => 1.0 - (1.0 - t) * (1.0 - t)
+        .InOutCubic => {
+            if t < 0.5 {
+                4.0 * t * t * t
+            } else {
+                let u = -2.0 * t + 2.0
+                1.0 - (u * u * u) * 0.5
+            }
+        }
+        .OutBack => {
+            let c1: f32 = 1.701_58
+            let c3: f32 = c1 + 1.0
+            let u = t - 1.0
+            1.0 + c3 * u * u * u + c1 * u * u
+        }
+        .OutBounce => {
+            let n1: f32 = 7.5625
+            let d1: f32 = 2.75
+            if t < 1.0 / d1 {
+                n1 * t * t
+            } else if t < 2.0 / d1 {
+                let u = t - 1.5 / d1
+                n1 * u * u + 0.75
+            } else if t < 2.5 / d1 {
+                let u = t - 2.25 / d1
+                n1 * u * u + 0.9375
+            } else {
+                let u = t - 2.625 / d1
+                n1 * u * u + 0.984_375
+            }
+        }
+    }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub enum LoopMode {
+    Once
+    Repeat
+    PingPong
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct TweenEntry {
+    target_id: u32
+    prop_id: u32
+    from_val: f32
+    to_val: f32
+    cur_val: f32
+    duration: f32
+    delay: f32
+    elapsed: f32
+    ease: Ease
+    loop_mode: LoopMode
+    dir_rev: bool
+    active: bool
+    done: bool
+}
+
+/// Fixed-capacity flat TweenPool (zero per-frame allocations, deterministic fixed-dt stepping).
+pub struct TweenPool {
+    handles: engine.handles.SlotPool
+    entries: Vec<TweenEntry>
+}
+
+pub fn TweenPool.new(capacity: u64) -> TweenPool {
+    TweenPool {
+        handles: engine.handles.SlotPool.new(capacity)
+        entries: Vec.with_capacity<TweenEntry>(capacity)
+    }
+}
+
+pub fn TweenPool.play(
+    mut tp: TweenPool
+    target_id: u32
+    prop_id: u32
+    from_val: f32
+    to_val: f32
+    duration: f32
+    delay: f32
+    ease: Ease
+    loop_mode: LoopMode
+) -> engine.handles.Handle {
+    let f = engine.fx.clamp_finite(from_val, -50000.0, 50000.0, 0.0)
+    let to = engine.fx.clamp_finite(to_val, -50000.0, 50000.0, f)
+    let dur = engine.fx.clamp_finite(duration, 0.001, 300.0, 0.25)
+    let dly = engine.fx.clamp_finite(delay, 0.0, 60.0, 0.0)
+    let h = tp.handles.alloc()
+    let e = TweenEntry {
+        target_id
+        prop_id
+        from_val: f
+        to_val: to
+        cur_val: f
+        duration: dur
+        delay: dly
+        elapsed: 0.0
+        ease
+        loop_mode
+        dir_rev: false
+        active: true
+        done: false
+    }
+    let idx = h.idx.to_u64()
+    if idx < tp.entries.len() {
+        tp.entries[idx] = e
+    } else {
+        tp.entries.push(e)
+    }
+    h
+}
+
+pub fn TweenPool.cancel(mut tp: TweenPool, h: engine.handles.Handle) -> bool {
+    let .Some(idx) = tp.handles.resolve(h) else { return false }
+    tp.entries[idx].active = false
+    tp.handles.free(h)
+}
+
+pub fn TweenPool.value(tp: TweenPool, h: engine.handles.Handle) -> Option<f32> {
+    let .Some(idx) = tp.handles.resolve(h) else { return .None }
+    .Some(tp.entries[idx].cur_val)
+}
+
+pub fn TweenPool.is_done(tp: TweenPool, h: engine.handles.Handle) -> bool {
+    let .Some(idx) = tp.handles.resolve(h) else { return true }
+    tp.entries[idx].done
+}
+
+/// Steps all active tweens by `dt`. Returns count of tweens currently active/updated.
+pub fn TweenPool.step(mut tp: TweenPool, dt_raw: f32) -> u32 {
+    if !std.f32.is_finite(dt_raw) || dt_raw <= 0.0 { return 0 }
+    let dt = std.f32.clamp(dt_raw, 0.0, 0.25)
+    let active_count: u32 = 0
+    for i in 0..tp.entries.len() {
+        let e = tp.entries[i]
+        if !e.active || e.done { continue }
+        active_count += 1
+        if e.delay > 0.0 {
+            if dt < e.delay {
+                e.delay = e.delay - dt
+                tp.entries[i] = e
+                continue
+            }
+            let carry = dt - e.delay
+            e.delay = 0.0
+            e.elapsed = e.elapsed + carry
+        } else {
+            e.elapsed = e.elapsed + dt
+        }
+
+        if e.elapsed >= e.duration {
+            match e.loop_mode {
+                .Once => {
+                    e.elapsed = e.duration
+                    e.cur_val = e.to_val
+                    e.done = true
+                    e.active = false
+                }
+                .Repeat => {
+                    e.elapsed = e.elapsed - e.duration
+                    let t = std.f32.clamp(e.elapsed / e.duration, 0.0, 1.0)
+                    e.cur_val = e.from_val + (e.to_val - e.from_val) * ease_eval(e.ease, t)
+                }
+                .PingPong => {
+                    e.elapsed = e.elapsed - e.duration
+                    e.dir_rev = !e.dir_rev
+                    let raw_t = std.f32.clamp(e.elapsed / e.duration, 0.0, 1.0)
+                    let t = if e.dir_rev { 1.0 - raw_t } else { raw_t }
+                    e.cur_val = e.from_val + (e.to_val - e.from_val) * ease_eval(e.ease, t)
+                }
+            }
+        } else {
+            let raw_t = std.f32.clamp(e.elapsed / e.duration, 0.0, 1.0)
+            let t = if e.dir_rev { 1.0 - raw_t } else { raw_t }
+            e.cur_val = e.from_val + (e.to_val - e.from_val) * ease_eval(e.ease, t)
+        }
+        e.cur_val = engine.fx.clamp_finite(e.cur_val, -100000.0, 100000.0, e.from_val)
+        tp.entries[i] = e
+    }
+    active_count
+}
+
+pub fn TweenPool.all_finite(tp: TweenPool) -> bool {
+    for e in tp.entries {
+        if !std.f32.is_finite(e.from_val) || !std.f32.is_finite(e.to_val) || !std.f32.is_finite(e.cur_val) {
+            return false
+        }
+        if !std.f32.is_finite(e.duration) || !std.f32.is_finite(e.delay) || !std.f32.is_finite(e.elapsed) {
+            return false
+        }
+    }
+    true
+}

@@ -1,0 +1,56 @@
+namespace engine.prop_tests
+
+test "prop: tilemap move_and_slide never penetrates solid walls" (_seed: u64, mut t: std.Tape) {
+    let tm = engine.tilemap.TileMap2D.new(10, 8, 32.0)
+    for x in 0..10 {
+        tm.set_cell(x.to_i32(), 0, 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+        tm.set_cell(x.to_i32(), 7, 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+    }
+    for y in 0..8 {
+        tm.set_cell(0, y.to_i32(), 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+        tm.set_cell(9, y.to_i32(), 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+    }
+    tm.set_cell(4, 3, 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+    tm.set_cell(5, 3, 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+
+    let box = engine.physics.Rect2.new(40.0, 40.0, 20.0, 20.0)
+    let steps = t.pick(40)
+    for _ in 0..steps {
+        let dx = t.pick(41).to_f32() - 20.0
+        let dy = t.pick(41).to_f32() - 20.0
+        box = tm.move_and_slide(box, dx, dy)
+        assert !tm.rect_hits_solid(box)
+        assert std.f32.is_finite(box.x) && std.f32.is_finite(box.y)
+    }
+}
+
+test "prop: tween pool always stays finite across random easings and dt spikes" (_seed: u64, mut t: std.Tape) {
+    let tp = engine.tween.TweenPool.new(12)
+    let count = t.pick(8) + 1
+    for i in 0..count {
+        let ease: engine.tween.Ease = match t.pick(6) {
+            0 => .Linear
+            1 => .InQuad
+            2 => .OutQuad
+            3 => .InOutCubic
+            4 => .OutBack
+            _ => .OutBounce
+        }
+        let lm: engine.tween.LoopMode = match t.pick(3) {
+            0 => .Once
+            1 => .Repeat
+            _ => .PingPong
+        }
+        let from_v = t.pick(200).to_f32() - 100.0
+        let to_v = t.pick(200).to_f32() - 100.0
+        let dur = (t.pick(20) + 1).to_f32() * 0.1
+        let dly = t.pick(5).to_f32() * 0.05
+        let _ = tp.play(i.to_u32(), 0, from_v, to_v, dur, dly, ease, lm)
+    }
+    let ticks = t.pick(35)
+    for _ in 0..ticks {
+        let dt = (t.pick(10) + 1).to_f32() * 0.03
+        let _ = tp.step(dt)
+        assert tp.all_finite()
+    }
+}

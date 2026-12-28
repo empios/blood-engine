@@ -1,9 +1,10 @@
 # blood-engine
 
-Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Transform2D`, `AssetRegistry`, `InputMap`, `GameApp`, `RenderBackend`), napisany od zera w języku **[Blood](https://github.com/anomalyco/blood)** (`anomalyco/blood`) — z **dwoma** grami demonstracyjnymi działającymi na tym samym rdzeniu:
+Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Transform2D`, `AssetRegistry`, `InputMap`, `GameApp`, `RenderBackend`), napisany od zera w języku **[Blood](https://github.com/anomalyco/blood)** (`anomalyco/blood`) — z **trzema** grami demonstracyjnymi działającymi na tym samym rdzeniu:
 
 1. **PROTOKÓŁ KWARANTANNY — Stół Dowodzenia BSL-4 (`games/sektor-hs/`, domyślna strona `web/index.html`)** — autorska taktyczna karcianka survival-horror (stała siatka `2×5` kolumn bez zsuwania po śmierci, lokalne ognioodporne **Bariery**, asymetryczny **Pacjent Zero** z jawnymi intencjami i kolejką mutacji, **Zasilanie `4 AP` + rezerwa `0–2` + czerwone LED `Overdrive`**, **Hałas `0–10` → Wyłom**, chemia kolumny **`Bio × Ogień`** z reakcją łańcuchową zapłonu aerozolu, wyciszanie **Odwetu** Maczetą, kolizje **Odrzutu** Strzelbą, `SKANER / LOG` oraz podgląd obrażeń liczony w Blood).
-2. **SEKTOR ZERO: Kampania (`games/horror-cards/`, `web/classic.html`)** — survival-horrorowy roguelite deckbuilder (4 bossów, HP / Odporność na wirusa / Zapałki-Ammo, infekcje wrzucane do talii).
+2. **BUNKIER 2D — Sector Runner (`games/sector-runner/`, `web/runner.html`)** — gra akcji **real-time 60 Hz** top-down survival horror udowadniająca wielogatunkowość `blood-engine`: **`TileMap2D`** (kolizja ślizgowa `move_and_slide`, latarka Bresenham LOS, BFS pathfinding mutantów), **`ColliderPool`** (raycast strzałów), **`Camera2D`** (`zoom`, `shake`, `clamp_to_world`), **`TweenPool`**, `Particle.SoA` i **`ReplayTape`**.
+3. **SEKTOR ZERO: Kampania (`games/horror-cards/`, `web/classic.html`)** — survival-horrorowy roguelite deckbuilder (4 bossów, HP / Odporność na wirusa / Zapałki-Ammo, infekcje wrzucane do talii).
 
 > **Blood to NIE jest język webowy.** To kompilowany język systemowy (LLVM) z własnym stosem natywnym (`pkg/ui`, `pkg/gpu`, `pkg/shader`, `pkg/audio`). Freestanding WebAssembly to tu jeden z backendów pod wygodny podgląd w przeglądarce — zobacz [`docs/godot-architecture.md`](docs/godot-architecture.md).
 
@@ -14,21 +15,26 @@ Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Tr
 | Metryka | Wartość |
 |---|---|
 | Kompilator Blood | `blood 0.0.26 (#9278c48e, store vintage #33f2e756)` |
-| Importy hosta WASM | **0** (`IMPORTS: []`) w obu grach |
+| Importy hosta WASM | **0** (`IMPORTS: []`) w wszystkich 3 grach |
 | `sektor_hs.wasm` (BSL-4 `ABI v2 "BSL4"`) | **69 886 B (68.2 KiB raw)** / **25 979 B (25.4 KiB gzip)** |
+| `sector_runner.wasm` (Bunkier 2D `RUN2`) | **55 078 B (53.8 KiB raw)** / **22 347 B (21.8 KiB gzip)** |
 | `blood_engine.wasm` (Kampania / Deckbuilder) | **46 386 B (45.3 KiB raw)** / **18 042 B (17.6 KiB gzip)** |
 | Malowane assety WebP | **13 ilustracji (`488.3 KiB` łącznie)** |
-| Testy Blood (`blood test`) | **33/33** (`engine` + `horror_cards` + `sektor_hs` + `std.Tape` + `pkg/verify`) |
+| Testy Blood (`blood test`) | **43/43** (`engine` + 3 gry + `std.Tape` + `pkg/verify`) |
 | Lint (`blood lint`) | **0 findings** |
-| Smoke test WASM (Node.js) | `smoke.mjs`: **12 meczów (799 kroków)** · `smoke-hs.mjs`: **12 meczów (1 255 kroków)** |
+| Smoke testy WASM (Node.js) | `smoke.mjs`: **12 meczów (799 kr.)** · `smoke-hs.mjs`: **12 meczów (1 255 kr.)** · `smoke-runner.mjs`: **240 ticków + `ReplayTape`** |
 
 ## Struktura
 
 ```text
 blood-engine/
-  workspace.blood          # przypięty toolchain: "0.0.26", 3 pakiety
+  workspace.blood          # przypięty toolchain: "0.0.26", 4 pakiety
   engine/                  # pure, deterministyczny rdzeń 2D w stylu Godota (caps: [])
-    src/scene.blood        # płaski SceneTree, Transform2D, Node2D/Sprite2D/Camera2D
+    src/scene.blood        # SceneTree (z-sort, rotacja, reparent, subtree despawn) + Camera2D
+    src/physics.blood      # Rect2, Circle, slab raycast_rect, ColliderPool (layer/mask)
+    src/tween.blood        # TweenPool (6 krzywych easing bez libm, delay, Repeat/PingPong)
+    src/tilemap.blood      # TileMap2D (move_and_slide, Bresenham LOS, BFS pathfinding)
+    src/replay.blood       # generyczny ReplayTape (FNV-1a digest)
     src/assets.blood       # AssetRegistry (Texture/Audio/Scene/Shader/Font)
     src/input.blood        # InputMap z akcjami BSL-4 ([H]/[O]/[Q], COL_0..4) i detekcją zbocza
     src/backend.blood      # GameApp<Action> + RenderBackend (.Headless)
@@ -38,19 +44,22 @@ blood-engine/
     src/events.blood       # AudioEvent, FxEvent, DrawCmd, @derive(Copy, std.SoA) Particle
     src/fx.blood           # drgania, światło, mgła, konfigurowalny emiter iskier, cząsteczki SoA
     src/snapshot.blood     # płaski bufor u32 pod pamięć liniową WASM
-  games/sektor-hs/         # Gra 1: Protokół Kwarantanny BSL-4 (2×5 kolumn, ABI v2 "BSL4", caps: [])
-  games/horror-cards/      # Gra 2: Kampania roguelite deckbuilder (caps: [])
+    src/engine_prop_tests.blood # testy std.Tape samego silnika
+  games/sektor-hs/         # Gra 1: Protokół Kwarantanny BSL-4 (2×5 kolumn, ABI v2 "BSL4")
+  games/sector-runner/     # Gra 2: Bunkier 2D real-time top-down (RUN2)
+  games/horror-cards/      # Gra 3: Kampania roguelite deckbuilder
   web/                     # backend przeglądarkowy (zero bundlerów, zero node_modules)
-    index.html, bsl4.css, hs.js # Stół Dowodzenia BSL-4 (CRT + EKG, 2×5 LED AP, SKANER/LOG)
-    classic.html, main.js, style.css # SEKTOR ZERO: Kampania (deckbuilder)
-    audio.js               # proceduralny Web Audio (biohazard)
-    assets/                # 13 grafik WebP + manifest.json
-    smoke.mjs, smoke-hs.mjs
-  scripts/build-wasm*.sh   # build obu celów freestanding WASM + pomiar raw/gzip
+    index.html, bsl4.css, hs.js      # Stół Dowodzenia BSL-4
+    runner.html, runner.js           # Bunkier 2D (top-down arcade)
+    classic.html, main.js, style.css # Kampania (deckbuilder)
+    audio.js                         # proceduralny Web Audio (biohazard)
+    assets/                          # 13 grafik WebP + manifest.json
+    smoke.mjs, smoke-hs.mjs, smoke-runner.mjs
+  scripts/build-wasm*.sh   # build 3 celów freestanding WASM + pomiar raw/gzip
   docs/
     godot-architecture.md  # Blood (natywny vs WASM) i mapowanie na koncepty Godota
     blood-notes.md         # szczere notatki z pracy z Blood 0.0.26
-  .github/workflows/ci.yml # CI: check, lint, test, oba buildy .wasm i smoke testy
+  .github/workflows/ci.yml # CI: check, lint, test, 3 buildy .wasm i 3 smoke testy
 ```
 
 ## Szybki start
@@ -66,10 +75,12 @@ blood lint
 blood test --show-output
 ./scripts/build-wasm.sh
 ./scripts/build-wasm-hs.sh
+./scripts/build-wasm-runner.sh
 node web/smoke.mjs
 node web/smoke-hs.mjs
+node web/smoke-runner.mjs
 python3 -m http.server 8787 --directory web
-# otwórz http://localhost:8787 (BSL-4) lub http://localhost:8787/classic.html (Kampania)
+# otwórz http://localhost:8787 (BSL-4), /runner.html (Bunkier 2D) lub /classic.html (Kampania)
 ```
 
 ## Licencja
