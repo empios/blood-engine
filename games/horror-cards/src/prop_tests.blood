@@ -1,0 +1,124 @@
+namespace horror_cards.prop_tests
+
+priv fn decode_tape_action(tag: u64, arg: u64) -> horror_cards.types.Action {
+    match tag {
+        0 => .StartRun
+        1 => .PlayCard { hand_idx: (arg % 8).to_u8() }
+        2 => .EndTurn
+        3 => .ResolveEnemy
+        4 => .PickReward { choice: (arg % 4).to_u8() }
+        5 => .SkipReward
+        _ => .PlayCard { hand_idx: 0 }
+    }
+}
+
+/// Property 1: Card conservation + UID uniqueness across arbitrary legal & illegal action sequences.
+test "prop: card conservation and unique uids" (seed: u64, mut t: std.Tape) {
+    let g = horror_cards.rules.new_game(seed)
+    let eb = engine.events.EventBuffer.new(32, 32)
+    assert horror_cards.rules.step(mut g, .StartRun, mut eb) == .Applied
+    let steps = t.pick(40)
+    for _ in 0..steps {
+        let tag = t.pick(6)
+        let arg = t.pick(12)
+        let act = decode_tape_action(tag, arg)
+        let _ = horror_cards.rules.step(mut g, act, mut eb)
+        assert g.card_total() == g.total_cards_owned
+        assert horror_cards.rules.has_unique_card_uids(g)
+        assert g.invariants_hold()
+    }
+}
+
+/// Property 2: Bounds invariants and zero NaN/Inf in FX animation & particle SoA layer.
+test "prop: bounded state and finite fx layer" (seed: u64, mut t: std.Tape) {
+    let g = horror_cards.rules.new_game(seed)
+    let fx = engine.fx.FxState.new(seed, 96)
+    let eb = engine.events.EventBuffer.new(32, 32)
+    let snap = engine.snapshot.SnapshotBuf.new(640)
+    assert horror_cards.rules.step(mut g, .StartRun, mut eb) == .Applied
+    let steps = t.pick(30)
+    for _ in 0..steps {
+        let tag = t.pick(6)
+        let arg = t.pick(10)
+        let dt_ms = t.pick(250)
+        let act = decode_tape_action(tag, arg)
+        let _ = horror_cards.rules.step(mut g, act, mut eb)
+        horror_cards.render.consume_fx_events(eb, mut fx)
+        fx.advance(dt_ms.to_f32() * 0.001, g.player_sanity <= 8)
+        eb.clear()
+        horror_cards.render.encode_snapshot(g, fx, mut snap)
+        assert g.invariants_hold()
+        assert fx.all_finite()
+        assert g.player_hp <= horror_cards.types.MAX_PLAYER_HP
+        assert g.player_sanity <= horror_cards.types.MAX_SANITY
+        assert g.energy <= horror_cards.types.MAX_ENERGY
+        assert g.hand.len() <= horror_cards.types.MAX_HAND
+    }
+}
+
+/// Property 3: Deterministic replay produces bitwise-identical checksum every time.
+test "prop: replay determinism produces identical checksum" (seed: u64, mut t: std.Tape) {
+    let g1 = horror_cards.rules.new_game(seed)
+    let g2 = horror_cards.rules.new_game(seed)
+    let eb1 = engine.events.EventBuffer.new(32, 32)
+    let eb2 = engine.events.EventBuffer.new(32, 32)
+    let tags: Vec<u64> = []
+    let args: Vec<u64> = []
+    let n = t.pick(35)
+    for _ in 0..n {
+        tags.push(t.pick(6))
+        args.push(t.pick(12))
+    }
+    let _ = horror_cards.rules.step(mut g1, .StartRun, mut eb1)
+    let _ = horror_cards.rules.step(mut g2, .StartRun, mut eb2)
+    for i in 0..tags.len() {
+        let act = decode_tape_action(tags[i], args[i])
+        let o1 = horror_cards.rules.step(mut g1, act, mut eb1)
+        let o2 = horror_cards.rules.step(mut g2, act, mut eb2)
+        assert o1 == o2
+        assert horror_cards.rules.checksum(g1) == horror_cards.rules.checksum(g2)
+    }
+}
+
+/// Property 4: Rejected illegal actions never mutate game state checksum.
+test "prop: rejected actions never mutate state" (seed: u64, mut t: std.Tape) {
+    let g = horror_cards.rules.new_game(seed)
+    let eb = engine.events.EventBuffer.new(32, 32)
+    let steps = t.pick(35)
+    for _ in 0..steps {
+        let tag = t.pick(6)
+        let arg = t.pick(12)
+        let act = decode_tape_action(tag, arg)
+        let before = horror_cards.rules.checksum(g)
+        let out = horror_cards.rules.step(mut g, act, mut eb)
+        let after = horror_cards.rules.checksum(g)
+        if out == .Rejected {
+            assert before == after
+        }
+        assert g.invariants_hold()
+    }
+}
+
+/// verify.property wrapper running 200 trials with automatic Tape shrinking.
+test "prop: verify.property full card conservation campaign" {
+    verify.property(verify.TrialOptions { seed: 20261228, trials: 200, name: "card_conservation" }) { mut t =>
+        let seed = t.pick_any()
+        let g = horror_cards.rules.new_game(seed)
+        let eb = engine.events.EventBuffer.new(32, 32)
+        let _ = horror_cards.rules.step(mut g, .StartRun, mut eb)
+        let steps = t.pick(28)
+        let ok = true
+        for _ in 0..steps {
+            let act = decode_tape_action(t.pick(6), t.pick(10))
+            let before = horror_cards.rules.checksum(g)
+            let out = horror_cards.rules.step(mut g, act, mut eb)
+            if out == .Rejected && horror_cards.rules.checksum(g) != before {
+                ok = false
+            }
+            if !g.invariants_hold() || !horror_cards.rules.has_unique_card_uids(g) {
+                ok = false
+            }
+        }
+        ok
+    }
+}

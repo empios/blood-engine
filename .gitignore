@@ -1,0 +1,17 @@
+# Build & local caches
+*.wasm
+!web/*.wasm.keep
+*.wasm.map
+*.o
+*.so
+*.dylib
+*.a
+dist/
+build/
+.blood/
+.DS_Store
+node_modules/
+__pycache__/
+*.log
+.env
+.env.*

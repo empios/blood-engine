@@ -1,0 +1,64 @@
+namespace engine.snapshot
+
+/// Compact flat u32 frame snapshot buffer for zero-JSON, zero-alloc WASM linear memory handoff.
+/// Floats are bitcast with `std.f32.to_bits` so JavaScript reads them via Float32Array/DataView.
+pub struct SnapshotBuf {
+    words: Vec<u32>
+}
+
+pub fn SnapshotBuf.new(capacity: u64) -> SnapshotBuf {
+    SnapshotBuf { words: Vec.with_capacity<u32>(capacity) }
+}
+
+pub fn SnapshotBuf.clear(mut s: SnapshotBuf) {
+    s.words.clear()
+}
+
+pub fn SnapshotBuf.push_u32(mut s: SnapshotBuf, v: u32) {
+    s.words.push(v)
+}
+
+pub fn SnapshotBuf.push_i32(mut s: SnapshotBuf, v: i32) {
+    s.words.push(v.to_u32())
+}
+
+pub fn SnapshotBuf.push_f32(mut s: SnapshotBuf, v: f32) {
+    let safe = if std.f32.is_finite(v) { v } else { 0.0 }
+    s.words.push(std.f32.to_bits(safe))
+}
+
+pub fn SnapshotBuf.len(s: SnapshotBuf) -> u64 {
+    s.words.len()
+}
+
+pub fn SnapshotBuf.get(s: SnapshotBuf, idx: u64) -> u32 {
+    s.words[idx]
+}
+
+pub fn SnapshotBuf.view_of(s: SnapshotBuf) -> [u32] {
+    s.words.view_of()
+}
+
+pub fn SnapshotBuf.slice_mut(mut s: SnapshotBuf) -> [u32] {
+    s.words.slice_mut(0, s.words.len())
+}
+
+/// Serializes `EventBuffer` into a compact flat u32 stream:
+/// [audio_count, fx_count, audio triples (cue_id, intensity_bits, param_bits), fx 5-tuples (kind, x, y, value, duration)]
+pub fn encode_events(eb: engine.events.EventBuffer, mut out: SnapshotBuf) {
+    out.clear()
+    out.push_u32(eb.audio.len().to_u32())
+    out.push_u32(eb.fx.len().to_u32())
+    for a in eb.audio {
+        out.push_u32(a.cue_id)
+        out.push_f32(a.intensity)
+        out.push_f32(a.param)
+    }
+    for f in eb.fx {
+        out.push_u32(f.kind)
+        out.push_f32(f.x)
+        out.push_f32(f.y)
+        out.push_f32(f.value)
+        out.push_f32(f.duration)
+    }
+}

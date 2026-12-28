@@ -1,0 +1,245 @@
+namespace horror_cards.wasm
+
+/// Opaque session holding pure game state, fixed-timestep FX, replay log, and reusable flat buffers.
+pub struct Session {
+    game: horror_cards.types.GameState
+    fx: engine.fx.FxState
+    events: engine.events.EventBuffer
+    snap_buf: engine.snapshot.SnapshotBuf
+    event_buf: engine.snapshot.SnapshotBuf
+    replay_kinds: Vec<u32>
+    replay_args: Vec<u32>
+    replay_seed: u64
+    replay_mode: bool
+}
+
+fn decode_action(kind: u32, arg_lo: u32, arg_hi: u32) -> Option<horror_cards.types.Action> {
+    match kind {
+        0 => .Some(.StartRun)
+        1 => .Some(.PlayCard { hand_idx: (arg_lo & 0xFF).to_u8() })
+        2 => .Some(.EndTurn)
+        3 => .Some(.ResolveEnemy)
+        4 => .Some(.PickReward { choice: (arg_lo & 0xFF).to_u8() })
+        5 => .Some(.SkipReward)
+        6 => {
+            let s = arg_lo.to_u64() | (arg_hi.to_u64() << 32)
+            .Some(.Restart { seed: s })
+        }
+        _ => .None
+    }
+}
+
+fn session_rebuild_snapshot(mut s: Session) {
+    horror_cards.render.encode_snapshot(s.game, s.fx, mut s.snap_buf)
+    engine.snapshot.encode_events(s.events, mut s.event_buf)
+}
+
+@export("be_abi_version")
+pub fn be_abi_version() -> u32 {
+    horror_cards.render.ABI_VERSION
+}
+
+/// Initializes a new game session stored in `std.hot` and returns its opaque handle (0 on failure).
+@export("be_init")
+pub fn be_init(seed_lo: u32, seed_hi: u32) -> u64 {
+    let seed = seed_lo.to_u64() | (seed_hi.to_u64() << 32)
+    let session = Session {
+        game: horror_cards.rules.new_game(seed)
+        fx: engine.fx.FxState.new(seed, 96)
+        events: engine.events.EventBuffer.new(32, 32)
+        snap_buf: engine.snapshot.SnapshotBuf.new(640)
+        event_buf: engine.snapshot.SnapshotBuf.new(256)
+        replay_kinds: Vec.with_capacity<u32>(128)
+        replay_args: Vec.with_capacity<u32>(128)
+        replay_seed: seed
+        replay_mode: false
+    }
+    session_rebuild_snapshot(mut session)
+    match std.hot.try_box_new<Session>(move session) {
+        .Ok(h) => h
+        .Err(_) => 0
+    }
+}
+
+@export("be_destroy")
+pub fn be_destroy(handle: u64) -> u32 {
+    if std.hot.try_box_drop<Session>(handle) { 1 } else { 0 }
+}
+
+/// Steps game logic with an action (kind, arg_lo, arg_hi).
+/// Returns 1 if applied, 0 if rejected (state unchanged), 2 if invalid handle/action.
+@export("be_step")
+pub fn be_step(handle: u64, kind: u32, arg_lo: u32, arg_hi: u32) -> u32 {
+    let .Some(action) = decode_action(kind, arg_lo, arg_hi) else { return 2 }
+    let res = std.hot.try_with_box_mut<Session, u32>(handle) { mut s =>
+        let outcome = horror_cards.rules.step(mut s.game, action, mut s.events)
+        horror_cards.render.consume_fx_events(s.events, mut s.fx)
+        if outcome is .Applied {
+            if !s.replay_mode {
+                match action {
+                    .Restart { seed } => {
+                        s.replay_kinds.clear()
+                        s.replay_args.clear()
+                        s.replay_seed = seed
+                        s.fx.reset(seed)
+                    }
+                    _ => {
+                        if s.replay_kinds.len() < 4096 {
+                            s.replay_kinds.push(kind)
+                            s.replay_args.push(arg_lo)
+                        }
+                    }
+                }
+            }
+            session_rebuild_snapshot(mut s)
+            1
+        } else {
+            session_rebuild_snapshot(mut s)
+            0
+        }
+    }
+    res ?? 2
+}
+
+/// Advances fixed-timestep animations (candle flicker, fog, shake, SoA particles) independently of turns.
+@export("be_tick")
+pub fn be_tick(handle: u64, dt_ms: u32) -> u32 {
+    let dt_sec = dt_ms.to_f32() * 0.001
+    let res = std.hot.try_with_box_mut<Session, u32>(handle) { mut s =>
+        let low_san = s.game.player_sanity <= 8
+        s.fx.advance(dt_sec, low_san)
+        horror_cards.render.encode_snapshot(s.game, s.fx, mut s.snap_buf)
+        1
+    }
+    res ?? 0
+}
+
+@export("be_checksum")
+pub fn be_checksum(handle: u64) -> u64 {
+    let res = std.hot.try_with_box<Session, u64>(handle) { s =>
+        horror_cards.rules.checksum(s.game)
+    }
+    res ?? 0
+}
+
+@export("be_phase")
+pub fn be_phase(handle: u64) -> u32 {
+    let res = std.hot.try_with_box<Session, u32>(handle) { s =>
+        s.game.phase.to_u32()
+    }
+    res ?? 99
+}
+
+@export("be_card_count_total")
+pub fn be_card_count_total(handle: u64) -> u32 {
+    let res = std.hot.try_with_box<Session, u32>(handle) { s =>
+        s.game.card_total()
+    }
+    res ?? 0
+}
+
+@export("be_clear_events")
+pub fn be_clear_events(handle: u64) -> u32 {
+    let res = std.hot.try_with_box_mut<Session, u32>(handle) { mut s =>
+        s.events.clear()
+        engine.snapshot.encode_events(s.events, mut s.event_buf)
+        1
+    }
+    res ?? 0
+}
+
+@export("be_replay_len")
+pub fn be_replay_len(handle: u64) -> u32 {
+    let res = std.hot.try_with_box<Session, u32>(handle) { s =>
+        s.replay_kinds.len().to_u32()
+    }
+    res ?? 0
+}
+
+/// Resets the session to `replay_seed` while preserving the recorded action list for deterministic replay.
+@export("be_replay_begin")
+pub fn be_replay_begin(handle: u64) -> u32 {
+    let res = std.hot.try_with_box_mut<Session, u32>(handle) { mut s =>
+        s.game = horror_cards.rules.new_game(s.replay_seed)
+        s.fx.reset(s.replay_seed)
+        s.events.clear()
+        s.replay_mode = true
+        session_rebuild_snapshot(mut s)
+        s.replay_kinds.len().to_u32()
+    }
+    res ?? 0
+}
+
+/// Replays one recorded step by index. Returns 1 if applied, 0 if rejected, 2 if done/out-of-range.
+@export("be_replay_step")
+pub fn be_replay_step(handle: u64, idx: u32) -> u32 {
+    let res = std.hot.try_with_box_mut<Session, u32>(handle) { mut s =>
+        let i = idx.to_u64()
+        if i >= s.replay_kinds.len() {
+            s.replay_mode = false
+            return 2
+        }
+        let kind = s.replay_kinds[i]
+        let arg = s.replay_args[i]
+        let .Some(action) = decode_action(kind, arg, 0) else {
+            s.replay_mode = false
+            return 2
+        }
+        let outcome = horror_cards.rules.step(mut s.game, action, mut s.events)
+        horror_cards.render.consume_fx_events(s.events, mut s.fx)
+        session_rebuild_snapshot(mut s)
+        if i + 1 >= s.replay_kinds.len() {
+            s.replay_mode = false
+        }
+        if outcome is .Applied { 1 } else { 0 }
+    }
+    res ?? 2
+}
+
+/// Writes snapshot words into a caller-supplied mutable u32 slice.
+/// Returns number of words written. If dst is too small, returns the required word count without truncating.
+@export("be_snapshot_ptr")
+pub fn be_snapshot_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    let res = std.hot.try_with_box<Session, u32>(handle) { s =>
+        let need = s.snap_buf.len()
+        if dst.len < need {
+            return need.to_u32()
+        }
+        for i in 0..need {
+            dst[i] = s.snap_buf.get(i)
+        }
+        need.to_u32()
+    }
+    res ?? 0
+}
+
+@export("be_snapshot_len")
+pub fn be_snapshot_len(handle: u64) -> u32 {
+    let res = std.hot.try_with_box<Session, u32>(handle) { s =>
+        s.snap_buf.len().to_u32()
+    }
+    res ?? 0
+}
+
+@export("be_events_ptr")
+pub fn be_events_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    let res = std.hot.try_with_box<Session, u32>(handle) { s =>
+        let need = s.event_buf.len()
+        if dst.len < need {
+            return need.to_u32()
+        }
+        for i in 0..need {
+            dst[i] = s.event_buf.get(i)
+        }
+        need.to_u32()
+    }
+    res ?? 0
+}
+
+@export("be_events_len")
+pub fn be_events_len(handle: u64) -> u32 {
+    let res = std.hot.try_with_box<Session, u32>(handle) { s =>
+        s.event_buf.len().to_u32()
+    }
+    res ?? 0
+}

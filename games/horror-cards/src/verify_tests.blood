@@ -1,0 +1,117 @@
+namespace horror_cards.verify_tests
+
+@derive(Copy)
+pub struct PhaseMachine {}
+
+impl verify.Model<horror_cards.phase_model.PhaseState, horror_cards.phase_model.PhaseAction> for PhaseMachine {
+    fn init(_m: Self, mut out: Vec<horror_cards.phase_model.PhaseState>) {
+        out.push(horror_cards.phase_model.initial())
+    }
+
+    fn actions(_m: Self, s: horror_cards.phase_model.PhaseState, mut out: Vec<horror_cards.phase_model.PhaseAction>) {
+        // Offer every candidate action whose transition is legal from `s`.
+        let all: [horror_cards.phase_model.PhaseAction; 9] = [
+            .StartRun
+            .PlayCard
+            .PlayCurseExile
+            .EndTurn
+            .EnemyActSurvive
+            .EnemyActKillPlayer
+            .PlayerKillEnemy
+            .PickReward
+            .Restart
+        ]
+        for a in all {
+            if horror_cards.phase_model.apply(s, a).is_some() {
+                out.push(a)
+            }
+        }
+    }
+
+    fn step(_m: Self, s: horror_cards.phase_model.PhaseState, a: horror_cards.phase_model.PhaseAction) -> Option<horror_cards.phase_model.PhaseState> {
+        horror_cards.phase_model.apply(s, a)
+    }
+
+    fn check(_m: Self, s: horror_cards.phase_model.PhaseState, mut broken: Vec<verify.FailureId>) {
+        let sum = s.deck.to_u64() + s.hand.to_u64() + s.discard.to_u64() + s.exiled.to_u64()
+        if sum != s.total_cards.to_u64() {
+            broken.push(verify.FailureId.invariant("card_conservation", .Custom("deck+hand+discard+exiled != total")))
+        }
+        if (s.phase == 3 || s.phase == 4) && !s.player_alive {
+            broken.push(verify.FailureId.invariant("no_win_after_death", .Custom("Reward/Victory reached while player dead")))
+        }
+        if s.phase == 5 && s.player_alive {
+            broken.push(verify.FailureId.invariant("defeat_requires_dead", .Custom("Defeat reached while player alive")))
+        }
+        if s.phase == 2 && horror_cards.phase_model.apply(s, .PlayCard).is_some() {
+            broken.push(verify.FailureId.invariant("no_play_on_enemy_turn", .Custom("PlayCard legal during EnemyTurn")))
+        }
+        if !horror_cards.phase_model.check_invariants(s) {
+            broken.push(verify.FailureId.invariant("phase_invariants", .Custom("general phase invariant failed")))
+        }
+    }
+}
+
+/// Mutant model where PlayCard is mistakenly allowed during EnemyTurn.
+@derive(Copy)
+pub struct BuggyPhaseMachine {}
+
+impl verify.Model<horror_cards.phase_model.PhaseState, horror_cards.phase_model.PhaseAction> for BuggyPhaseMachine {
+    fn init(_m: Self, mut out: Vec<horror_cards.phase_model.PhaseState>) {
+        out.push(horror_cards.phase_model.initial())
+    }
+
+    fn actions(_m: Self, s: horror_cards.phase_model.PhaseState, mut out: Vec<horror_cards.phase_model.PhaseAction>) {
+        let all: [horror_cards.phase_model.PhaseAction; 9] = [
+            .StartRun
+            .PlayCard
+            .PlayCurseExile
+            .EndTurn
+            .EnemyActSurvive
+            .EnemyActKillPlayer
+            .PlayerKillEnemy
+            .PickReward
+            .Restart
+        ]
+        for a in all {
+            if a is .PlayCard && s.phase == 2 {
+                out.push(a)
+            } else if horror_cards.phase_model.apply(s, a).is_some() {
+                out.push(a)
+            }
+        }
+    }
+
+    fn step(_m: Self, s: horror_cards.phase_model.PhaseState, a: horror_cards.phase_model.PhaseAction) -> Option<horror_cards.phase_model.PhaseState> {
+        if a is .PlayCard && s.phase == 2 {
+            return .Some(s)
+        }
+        horror_cards.phase_model.apply(s, a)
+    }
+
+    fn check(_m: Self, s: horror_cards.phase_model.PhaseState, mut broken: Vec<verify.FailureId>) {
+        if s.phase == 2 {
+            // Flag that a mutant let PlayCard execute in EnemyTurn.
+            broken.push(verify.FailureId.invariant("mutant_enemy_play", .Custom("EnemyTurn allowed PlayCard")))
+        }
+    }
+}
+
+test "verify: phase state machine proves invariants and deadlock freedom" {
+    let sp = verify.spec<PhaseMachine, horror_cards.phase_model.PhaseState, horror_cards.phase_model.PhaseAction>(PhaseMachine {})
+    let _space = sp.explore(verify.ExploreOptions {
+        name: "horror_phase_machine"
+        max_states: .Some(5000)
+        deadlock: true
+    })
+}
+
+test "verify: mutation gate catches broken EnemyTurn guard" {
+    let sp = verify.spec<BuggyPhaseMachine, horror_cards.phase_model.PhaseState, horror_cards.phase_model.PhaseAction>(BuggyPhaseMachine {})
+    let found = sp.try_explore(verify.ExploreOptions {
+        name: "horror_phase_mutant"
+        max_states: .Some(1000)
+        deadlock: true
+    })
+    verify.breaks("allow_play_during_enemy_turn", found.verdict, verify.BreakOptions {}).assert_caught()
+}

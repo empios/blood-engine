@@ -1,0 +1,52 @@
+namespace horror_cards.enemies
+
+pub const ENEMY_LATARNIK: u32 = 0       // Latarnik
+pub const ENEMY_CIEN_Z_LUSTRA: u32 = 1  // Cień z Lustra
+pub const ENEMY_DZWONNIK: u32 = 2       // Dzwonnik
+pub const ENEMY_SZEPT_STUDNI: u32 = 3   // Szept ze Studni
+
+pub fn max_hp_of(enemy_id: u32) -> u32 {
+    let id = horror_cards.types.checked_enemy_id(enemy_id)
+    match id {
+        0 => 30
+        1 => 38
+        2 => 46
+        _ => 56
+    }
+}
+
+/// Deterministic cycling intent pattern with clear telegraphing.
+pub fn intent_for(enemy_id: u32, move_idx: u32) -> horror_cards.types.EnemyIntent {
+    let id = horror_cards.types.checked_enemy_id(enemy_id)
+    let step = move_idx % 4
+    match id {
+        // Latarnik: lantern strikes, wax shield, fear flicker, snuffed wick curse.
+        0 => match step {
+            0 => horror_cards.types.EnemyIntent { kind: .Strike, dmg: 6, sanity_dmg: 0, ward: 0, status_amt: 0, curse_kind: 0 }
+            1 => horror_cards.types.EnemyIntent { kind: .Fortify, dmg: 0, sanity_dmg: 0, ward: 7, status_amt: 0, curse_kind: 0 }
+            2 => horror_cards.types.EnemyIntent { kind: .InflictFear, dmg: 4, sanity_dmg: 2, ward: 0, status_amt: 2, curse_kind: 0 }
+            _ => horror_cards.types.EnemyIntent { kind: .HexCurse, dmg: 3, sanity_dmg: 1, ward: 0, status_amt: 0, curse_kind: horror_cards.cards.CARD_CURSE_SNUFF }
+        }
+        // Cień z Lustra: sanity drains, bleeding shards, reflection strike, whisper curse.
+        1 => match step {
+            0 => horror_cards.types.EnemyIntent { kind: .DrainSanity, dmg: 3, sanity_dmg: 3, ward: 0, status_amt: 0, curse_kind: 0 }
+            1 => horror_cards.types.EnemyIntent { kind: .InflictBleed, dmg: 6, sanity_dmg: 0, ward: 0, status_amt: 2, curse_kind: 0 }
+            2 => horror_cards.types.EnemyIntent { kind: .Strike, dmg: 8, sanity_dmg: 1, ward: 0, status_amt: 0, curse_kind: 0 }
+            _ => horror_cards.types.EnemyIntent { kind: .HexCurse, dmg: 4, sanity_dmg: 2, ward: 0, status_amt: 0, curse_kind: horror_cards.cards.CARD_CURSE_WHISPER }
+        }
+        // Dzwonnik: heavy bell toll, stone ward, fear chime, resonant strike.
+        2 => match step {
+            0 => horror_cards.types.EnemyIntent { kind: .Fortify, dmg: 0, sanity_dmg: 0, ward: 10, status_amt: 0, curse_kind: 0 }
+            1 => horror_cards.types.EnemyIntent { kind: .HeavyStrike, dmg: 12, sanity_dmg: 1, ward: 0, status_amt: 0, curse_kind: 0 }
+            2 => horror_cards.types.EnemyIntent { kind: .InflictFear, dmg: 5, sanity_dmg: 3, ward: 0, status_amt: 2, curse_kind: 0 }
+            _ => horror_cards.types.EnemyIntent { kind: .HexCurse, dmg: 6, sanity_dmg: 1, ward: 4, status_amt: 0, curse_kind: horror_cards.cards.CARD_CURSE_SNUFF }
+        }
+        // Szept ze Studni (final boss): escalating dread, bleed, heavy strike, curse.
+        _ => match step {
+            0 => horror_cards.types.EnemyIntent { kind: .DrainSanity, dmg: 5, sanity_dmg: 4, ward: 0, status_amt: 0, curse_kind: 0 }
+            1 => horror_cards.types.EnemyIntent { kind: .InflictBleed, dmg: 8, sanity_dmg: 1, ward: 0, status_amt: 3, curse_kind: 0 }
+            2 => horror_cards.types.EnemyIntent { kind: .HeavyStrike, dmg: 13, sanity_dmg: 2, ward: 0, status_amt: 0, curse_kind: 0 }
+            _ => horror_cards.types.EnemyIntent { kind: .HexCurse, dmg: 7, sanity_dmg: 2, ward: 6, status_amt: 0, curse_kind: horror_cards.cards.CARD_CURSE_WHISPER }
+        }
+    }
+}

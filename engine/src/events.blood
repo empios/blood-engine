@@ -1,0 +1,167 @@
+namespace engine.events
+
+/// Generic audio event emitted by game rules or animations.
+/// Game layers define their own numeric `cue_id` vocabulary.
+@derive(Copy, std.Eq, std.Show)
+pub struct AudioEvent {
+    cue_id: u32
+    intensity: f32
+    param: f32
+}
+
+/// Generic visual effect trigger emitted by game rules.
+@derive(Copy, std.Eq, std.Show)
+pub struct FxEvent {
+    kind: u32
+    x: f32
+    y: f32
+    value: f32
+    duration: f32
+}
+
+/// Generic flat draw command for host-agnostic 2D rendering.
+@derive(Copy, std.Eq, std.Show)
+pub struct DrawCmd {
+    kind: u32
+    x: f32
+    y: f32
+    w: f32
+    h: f32
+    p0: u32
+    p1: u32
+    p2: f32
+}
+
+/// Particle record using Struct-of-Arrays layout via `@derive(Copy, std.SoA)`.
+/// Keeps hot animation loops cache-friendly across flat column arrays.
+@derive(Copy, std.SoA)
+pub struct Particle {
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    life: f32
+    max_life: f32
+    size: f32
+    kind: u32
+    alpha: f32
+}
+
+/// Bounded reusable event buffer (cleared per tick/action without reallocating).
+pub struct EventBuffer {
+    audio: Vec<AudioEvent>
+    fx: Vec<FxEvent>
+    max_audio: u64
+    max_fx: u64
+}
+
+pub fn EventBuffer.new(max_audio: u64, max_fx: u64) -> EventBuffer {
+    EventBuffer {
+        audio: Vec.with_capacity<AudioEvent>(max_audio)
+        fx: Vec.with_capacity<FxEvent>(max_fx)
+        max_audio
+        max_fx
+    }
+}
+
+pub fn EventBuffer.clear(mut eb: EventBuffer) {
+    eb.audio.clear()
+    eb.fx.clear()
+}
+
+pub fn EventBuffer.push_audio(mut eb: EventBuffer, cue_id: u32, intensity: f32, param: f32) {
+    if eb.audio.len() >= eb.max_audio {
+        return
+    }
+    let safe_i = if std.f32.is_finite(intensity) { std.f32.clamp(intensity, 0.0, 2.0) } else { 1.0 }
+    let safe_p = if std.f32.is_finite(param) { std.f32.clamp(param, -1000.0, 1000.0) } else { 0.0 }
+    eb.audio.push(AudioEvent { cue_id, intensity: safe_i, param: safe_p })
+}
+
+pub fn EventBuffer.push_fx(mut eb: EventBuffer, kind: u32, x: f32, y: f32, value: f32, duration: f32) {
+    if eb.fx.len() >= eb.max_fx {
+        return
+    }
+    let sx = if std.f32.is_finite(x) { std.f32.clamp(x, -4000.0, 4000.0) } else { 0.0 }
+    let sy = if std.f32.is_finite(y) { std.f32.clamp(y, -4000.0, 4000.0) } else { 0.0 }
+    let sv = if std.f32.is_finite(value) { std.f32.clamp(value, -10000.0, 10000.0) } else { 0.0 }
+    let sd = if std.f32.is_finite(duration) && duration >= 0.0 { std.f32.clamp(duration, 0.0, 10.0) } else { 0.25 }
+    eb.fx.push(FxEvent { kind, x: sx, y: sy, value: sv, duration: sd })
+}
+
+/// Explicit effect boundary for headless/audio event observation.
+pub service EventSink {
+    fn on_audio(cue_id: u32, intensity: u32)
+    fn on_fx(kind: u32, value: u32)
+}
+
+/// Silent no-op sink for headless simulations and tests.
+pub layer EventSink.Silent: EventSink {
+    fn on_audio(_cue_id: u32, _intensity: u32) {}
+    fn on_fx(_kind: u32, _value: u32) {}
+}
+
+/// Advances all particles stored in `Particle.SoA` in place using swap-remove for expired entries.
+/// Lives in `engine.events` because `@derive(std.SoA)` seals column fields to the home namespace.
+pub fn step_particles(mut pool: Particle.SoA, dt: f32) {
+    if !std.f32.is_finite(dt) || dt <= 0.0 {
+        return
+    }
+    let idx: u64 = 0
+    while idx < pool.len() {
+        let life = pool.life[idx] - dt
+        if life <= 0.0 || !std.f32.is_finite(life) {
+            let ok = try { let _ = pool.swap_remove(idx)?; true } catch { std.NotFound { .. } => false }
+            if !ok { break }
+            continue
+        }
+        let vx = pool.vx[idx]
+        let vy = pool.vy[idx]
+        let kind = pool.kind[idx]
+        // Embers float upward slightly faster; dust drifts softly; burst sparks damp out.
+        let damp: f32 = if kind == 1 || kind == 2 { 0.99 } else { 0.94 }
+        let grav: f32 = if kind == 1 { -12.0 } else if kind == 2 { -2.0 } else { 95.0 }
+        let nvx = vx * damp
+        let nvy = vy * damp + grav * dt
+        let nx = pool.x[idx] + nvx * dt
+        let ny = pool.y[idx] + nvy * dt
+        let max_life = pool.max_life[idx]
+        let alpha = if max_life > 0.001 { std.f32.clamp(life / max_life, 0.0, 1.0) } else { 0.0 }
+        pool.x[idx] = if std.f32.is_finite(nx) { std.f32.clamp(nx, -200.0, 1480.0) } else { 640.0 }
+        pool.y[idx] = if std.f32.is_finite(ny) { std.f32.clamp(ny, -200.0, 920.0) } else { 360.0 }
+        pool.vx[idx] = if std.f32.is_finite(nvx) { std.f32.clamp(nvx, -600.0, 600.0) } else { 0.0 }
+        pool.vy[idx] = if std.f32.is_finite(nvy) { std.f32.clamp(nvy, -600.0, 600.0) } else { 0.0 }
+        pool.life[idx] = life
+        pool.alpha[idx] = if std.f32.is_finite(alpha) { alpha } else { 0.0 }
+        idx += 1
+    }
+}
+
+pub fn particles_all_finite(pool: Particle.SoA) -> bool {
+    let n = pool.len()
+    for i in 0..n {
+        if !std.f32.is_finite(pool.x[i]) { return false }
+        if !std.f32.is_finite(pool.y[i]) { return false }
+        if !std.f32.is_finite(pool.vx[i]) { return false }
+        if !std.f32.is_finite(pool.vy[i]) { return false }
+        if !std.f32.is_finite(pool.life[i]) { return false }
+        if !std.f32.is_finite(pool.max_life[i]) { return false }
+        if !std.f32.is_finite(pool.size[i]) { return false }
+        if !std.f32.is_finite(pool.alpha[i]) { return false }
+    }
+    true
+}
+
+/// Encodes up to `limit` particles as 5 u32 words each: (x, y, size, kind, alpha).
+pub fn write_particles_snapshot(pool: Particle.SoA, limit: u64, mut words: Vec<u32>) -> u32 {
+    let count = if pool.len() < limit { pool.len() } else { limit }
+    for i in 0..count {
+        words.push(std.f32.to_bits(pool.x[i]))
+        words.push(std.f32.to_bits(pool.y[i]))
+        words.push(std.f32.to_bits(pool.size[i]))
+        words.push(pool.kind[i])
+        words.push(std.f32.to_bits(pool.alpha[i]))
+    }
+    count.to_u32()
+}
+

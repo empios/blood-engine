@@ -1,0 +1,246 @@
+namespace horror_cards.tests
+
+priv fn start_seeded(seed: u64) -> (horror_cards.types.GameState, engine.events.EventBuffer) {
+    let g = horror_cards.rules.new_game(seed)
+    let eb = engine.events.EventBuffer.new(32, 32)
+    let out = horror_cards.rules.step(mut g, .StartRun, mut eb)
+    assert out == .Applied
+    assert g.phase == .PlayerTurn
+    (g, eb)
+}
+
+test "shuffle preserves multiset and is deterministic" {
+    let r1 = engine.rng.StreamRng.seeded(99)
+    let r2 = engine.rng.StreamRng.seeded(99)
+    let s1 = horror_cards.cards.starter_kinds()
+    let s2 = horror_cards.cards.starter_kinds()
+    let p1: Vec<horror_cards.types.CardInst> = []
+    let p2: Vec<horror_cards.types.CardInst> = []
+    let uid: u32 = 1
+    for k in s1 { p1.push(horror_cards.types.CardInst { uid, kind: k }); uid += 1 }
+    uid = 1
+    for k in s2 { p2.push(horror_cards.types.CardInst { uid, kind: k }); uid += 1 }
+    horror_cards.rules.shuffle_cards(mut r1, mut p1)
+    horror_cards.rules.shuffle_cards(mut r2, mut p2)
+    assert p1 == p2
+    assert p1.len() == 10
+    let uid_sum: u32 = 0
+    for c in p1 { uid_sum += c.uid }
+    assert uid_sum == 55
+}
+
+test "draw automatically reshuffles discard without losing cards" {
+    let (g, eb) = start_seeded(77)
+    let initial_total = g.card_total()
+    // Move everything except 1 card into discard, draw 4 cards -> triggers reshuffle.
+    while g.deck.len() > 1 {
+        let last = g.deck.len() - 1
+        let c = g.deck[last]
+        g.deck.truncate(last)
+        g.discard.push(c)
+    }
+    while g.hand.len() > 0 {
+        let last = g.hand.len() - 1
+        let c = g.hand[last]
+        g.hand.truncate(last)
+        g.discard.push(c)
+    }
+    horror_cards.rules.draw_n(mut g, 4, mut eb)
+    assert g.hand.len() == 4
+    assert g.card_total() == initial_total
+    assert horror_cards.rules.has_unique_card_uids(g)
+}
+
+test "effect ordering and statuses: lucidity, fear, bleed, ward" {
+    let (g, eb) = start_seeded(123)
+    // Put controlled cards in hand: Match Flame (idx 0), Dagger (idx 1), Whisper Blade (idx 2).
+    while g.hand.len() > 0 {
+        let last = g.hand.len() - 1
+        let c = g.hand[last]
+        g.hand.truncate(last)
+        g.deck.push(c)
+    }
+    g.hand.push(horror_cards.types.CardInst { uid: 901, kind: horror_cards.cards.CARD_MATCH_FLAME })
+    g.hand.push(horror_cards.types.CardInst { uid: 902, kind: horror_cards.cards.CARD_DAGGER })
+    g.hand.push(horror_cards.types.CardInst { uid: 903, kind: horror_cards.cards.CARD_WHISPER_BLADE })
+    g.total_cards_owned = g.card_total()
+    g.energy = 3
+    let start_enemy_hp = g.enemy_hp
+
+    // Match Flame deals 4 + gains 1 Lucidity (+1 sanity capped).
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Applied
+    assert g.enemy_hp == start_enemy_hp - 4
+    assert g.player_status.lucidity == 1
+
+    // Next Dagger deals 6 + 2 (Lucidity) = 8!
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Applied
+    assert g.enemy_hp == start_enemy_hp - 12
+
+    // Whisper Blade deals 4 + 2 (Lucidity) = 6 and inflicts 2 Bleed.
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Applied
+    assert g.enemy_hp == start_enemy_hp - 18
+    assert g.enemy_status.bleed == 2
+
+    // Player Fear reduces outgoing damage by 2.
+    g.player_status.lucidity = 0
+    g.player_status.fear = 1
+    g.energy = 1
+    g.hand.push(horror_cards.types.CardInst { uid: 904, kind: horror_cards.cards.CARD_DAGGER })
+    g.total_cards_owned = g.card_total()
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Applied
+    assert g.enemy_hp == start_enemy_hp - 22
+
+    // End turn -> EnemyTurn -> ResolveEnemy ticks enemy Bleed (2 dmg) and reduces bleed to 1.
+    assert horror_cards.rules.step(mut g, .EndTurn, mut eb) == .Applied
+    assert g.phase == .EnemyTurn
+    assert horror_cards.rules.step(mut g, .ResolveEnemy, mut eb) == .Applied
+    assert g.enemy_hp == start_enemy_hp - 24
+    assert g.enemy_status.bleed == 1
+}
+
+test "ward blocks incoming damage and resets next player turn" {
+    let (g, eb) = start_seeded(55)
+    let start_hp = g.player_hp
+    g.player_status.ward = 10
+    assert horror_cards.rules.step(mut g, .EndTurn, mut eb) == .Applied
+    // Latarnik move 0 strikes for 6 -> fully blocked by Ward 10.
+    assert horror_cards.rules.step(mut g, .ResolveEnemy, mut eb) == .Applied
+    assert g.player_hp == start_hp
+    assert g.player_status.ward == 0
+    assert g.phase == .PlayerTurn
+}
+
+test "curses sting unplayed and exile when purged" {
+    let (g, eb) = start_seeded(11)
+    let curse1 = horror_cards.types.CardInst { uid: 700, kind: horror_cards.cards.CARD_CURSE_SNUFF }
+    let curse2 = horror_cards.types.CardInst { uid: 701, kind: horror_cards.cards.CARD_CURSE_WHISPER }
+    while g.hand.len() > 0 {
+        let last = g.hand.len() - 1
+        let c = g.hand[last]
+        g.hand.truncate(last)
+        g.deck.push(c)
+    }
+    g.hand.push(curse1)
+    g.hand.push(curse2)
+    g.total_cards_owned = g.card_total()
+    let prev_hp = g.player_hp
+    let prev_san = g.player_sanity
+
+    // Hold curses through EndTurn -> Snuff (-2 sanity), Whisper (-2 hp, -1 sanity).
+    assert horror_cards.rules.step(mut g, .EndTurn, mut eb) == .Applied
+    assert g.player_hp == prev_hp - 2
+    assert g.player_sanity == prev_san - 3
+    assert g.card_total() == g.total_cards_owned
+
+    // ResolveEnemy and purge a curse directly -> moves to exiled, total conserved!
+    assert horror_cards.rules.step(mut g, .ResolveEnemy, mut eb) == .Applied
+    g.hand.push(horror_cards.types.CardInst { uid: 702, kind: horror_cards.cards.CARD_CURSE_SNUFF })
+    g.total_cards_owned = g.card_total()
+    g.energy = 2
+    let idx = (g.hand.len() - 1).to_u8()
+    let before_exiled = g.exiled.len()
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: idx }, mut eb) == .Applied
+    assert g.exiled.len() == before_exiled + 1
+    assert g.card_total() == g.total_cards_owned
+    assert horror_cards.rules.has_unique_card_uids(g)
+}
+
+test "victory, reward progression, and defeat via hp or sanity" {
+    let (g, eb) = start_seeded(42)
+    // Defeat encounter 0 -> Reward.
+    g.enemy_hp = 1
+    g.hand[0] = horror_cards.types.CardInst { uid: g.hand[0].uid, kind: horror_cards.cards.CARD_DAGGER }
+    g.energy = 3
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Applied
+    assert g.phase == .Reward
+    assert g.reward_options.len() == 3
+    let owned_before = g.total_cards_owned
+    assert horror_cards.rules.step(mut g, .PickReward { choice: 1 }, mut eb) == .Applied
+    assert g.phase == .PlayerTurn
+    assert g.encounter == 1
+    assert g.total_cards_owned == owned_before + 1
+    assert horror_cards.rules.has_unique_card_uids(g)
+
+    // Skip reward on encounter 1 -> advance to 2, then 3 -> Victory!
+    g.enemy_hp = 1
+    g.hand[0] = horror_cards.types.CardInst { uid: g.hand[0].uid, kind: horror_cards.cards.CARD_DAGGER }
+    g.energy = 3
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Applied
+    assert g.phase == .Reward
+    assert horror_cards.rules.step(mut g, .SkipReward, mut eb) == .Applied
+    assert g.encounter == 2
+
+    g.enemy_hp = 1
+    g.hand[0] = horror_cards.types.CardInst { uid: g.hand[0].uid, kind: horror_cards.cards.CARD_DAGGER }
+    g.energy = 3
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Applied
+    assert g.phase == .Reward
+    assert horror_cards.rules.step(mut g, .SkipReward, mut eb) == .Applied
+    assert g.encounter == 3
+
+    g.enemy_hp = 1
+    g.hand[0] = horror_cards.types.CardInst { uid: g.hand[0].uid, kind: horror_cards.cards.CARD_DAGGER }
+    g.energy = 3
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Applied
+    assert g.phase == .Victory
+
+    // Restart and test Sanity defeat via Blood Rite.
+    assert horror_cards.rules.step(mut g, .Restart { seed: 99 }, mut eb) == .Applied
+    assert g.phase == .PlayerTurn
+    g.player_sanity = 2
+    g.hand[0] = horror_cards.types.CardInst { uid: g.hand[0].uid, kind: horror_cards.cards.CARD_BLOOD_RITE }
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Applied
+    assert g.player_sanity == 0
+    assert g.phase == .Defeat
+}
+
+test "illegal actions are rejected without mutating state checksum" {
+    let g = horror_cards.rules.new_game(7)
+    let eb = engine.events.EventBuffer.new(32, 32)
+    let cs_title = horror_cards.rules.checksum(g)
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Rejected
+    assert horror_cards.rules.step(mut g, .EndTurn, mut eb) == .Rejected
+    assert horror_cards.rules.step(mut g, .ResolveEnemy, mut eb) == .Rejected
+    assert horror_cards.rules.step(mut g, .PickReward { choice: 0 }, mut eb) == .Rejected
+    assert horror_cards.rules.checksum(g) == cs_title
+
+    assert horror_cards.rules.step(mut g, .StartRun, mut eb) == .Applied
+    let cs_turn = horror_cards.rules.checksum(g)
+    assert horror_cards.rules.step(mut g, .StartRun, mut eb) == .Rejected
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 99 }, mut eb) == .Rejected
+    assert horror_cards.rules.step(mut g, .ResolveEnemy, mut eb) == .Rejected
+    assert horror_cards.rules.step(mut g, .PickReward { choice: 0 }, mut eb) == .Rejected
+    assert horror_cards.rules.step(mut g, .SkipReward, mut eb) == .Rejected
+    assert horror_cards.rules.checksum(g) == cs_turn
+
+    // Move to EnemyTurn and reject PlayCard.
+    assert horror_cards.rules.step(mut g, .EndTurn, mut eb) == .Applied
+    let cs_enemy = horror_cards.rules.checksum(g)
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Rejected
+    assert horror_cards.rules.step(mut g, .EndTurn, mut eb) == .Rejected
+    assert horror_cards.rules.checksum(g) == cs_enemy
+
+    // Insufficient energy rejects without mutating state.
+    assert horror_cards.rules.step(mut g, .ResolveEnemy, mut eb) == .Applied
+    g.energy = 0
+    g.hand[0] = horror_cards.types.CardInst { uid: g.hand[0].uid, kind: horror_cards.cards.CARD_ABYSS_EYE }
+    let cs_no_energy = horror_cards.rules.checksum(g)
+    assert horror_cards.rules.step(mut g, .PlayCard { hand_idx: 0 }, mut eb) == .Rejected
+    assert horror_cards.rules.checksum(g) == cs_no_energy
+}
+
+test "refinement type checks and enemy intent telegraphing" {
+    assert horror_cards.types.checked_hand_idx(0).is_some()
+    assert horror_cards.types.checked_hand_idx(6).is_some()
+    assert horror_cards.types.checked_hand_idx(7).is_none()
+    assert horror_cards.types.clamp_hp(999) == horror_cards.types.MAX_PLAYER_HP
+    assert horror_cards.types.clamp_sanity(999) == horror_cards.types.MAX_SANITY
+    assert horror_cards.types.clamp_energy(99) == horror_cards.types.MAX_ENERGY
+    for eid in 0u32..4u32 {
+        assert horror_cards.enemies.max_hp_of(eid) <= horror_cards.types.MAX_ENEMY_HP
+        for mv in 0u32..4u32 {
+            let intent = horror_cards.enemies.intent_for(eid, mv)
+            assert intent.dmg <= 20 && intent.sanity_dmg <= 10
+        }
+    }
+}

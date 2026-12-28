@@ -1,0 +1,31 @@
+Package {
+    name: "horror_cards"
+    version: "0.1.0"
+    caps: []
+    deps: [
+        Dep { name: "engine", source: .Path { path: "../../engine" }, caps: [] }
+    ]
+    test_deps: [
+        Dep { name: "verify", source: .Blood }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "be_init"
+            "be_destroy"
+            "be_step"
+            "be_tick"
+            "be_checksum"
+            "be_phase"
+            "be_card_count_total"
+            "be_snapshot_ptr"
+            "be_snapshot_len"
+            "be_events_ptr"
+            "be_events_len"
+            "be_clear_events"
+            "be_replay_begin"
+            "be_replay_step"
+            "be_replay_len"
+            "be_abi_version"
+        ]
+    }
+}

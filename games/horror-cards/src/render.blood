@@ -1,0 +1,151 @@
+namespace horror_cards.render
+
+pub const SNAP_MAGIC: u32 = 0x424C4F44 // "BLOD"
+pub const ABI_VERSION: u32 = 1
+
+/// Applies FX events queued by `rules.step` into `FxState`.
+pub fn consume_fx_events(eb: engine.events.EventBuffer, mut fx: engine.fx.FxState) {
+    for ev in eb.fx {
+        match ev.kind {
+            horror_cards.types.FX_SHAKE => fx.trigger_shake(ev.value)
+            horror_cards.types.FX_BURST_BLOOD => fx.spawn_burst(ev.x, ev.y, ev.value.to_u32(), 3, 180.0, 4.5)
+            horror_cards.types.FX_BURST_FIRE => fx.spawn_burst(ev.x, ev.y, ev.value.to_u32(), 4, 150.0, 5.0)
+            horror_cards.types.FX_BURST_WARD => fx.spawn_burst(ev.x, ev.y, ev.value.to_u32(), 5, 130.0, 4.0)
+            horror_cards.types.FX_BURST_SANITY => fx.spawn_burst(ev.x, ev.y, ev.value.to_u32(), 6, 140.0, 5.5)
+            horror_cards.types.FX_BURST_HEAL => fx.spawn_burst(ev.x, ev.y, ev.value.to_u32(), 7, 110.0, 4.2)
+            horror_cards.types.FX_FLASH_DAMAGE => fx.trigger_flash(1, ev.value)
+            horror_cards.types.FX_FLASH_SANITY => fx.trigger_flash(2, ev.value)
+            horror_cards.types.FX_FLASH_WARD => fx.trigger_flash(3, ev.value)
+            horror_cards.types.FX_FLASH_HEAL => fx.trigger_flash(4, ev.value)
+            horror_cards.types.FX_CARD_PLAY => fx.trigger_card_play(ev.value.to_u32())
+            horror_cards.types.FX_BANNER => fx.trigger_banner(ev.value.to_u32(), ev.duration)
+            _ => {}
+        }
+    }
+}
+
+/// Encodes complete render state into a flat u32 SnapshotBuf for zero-copy WASM handoff.
+/// Layout:
+/// [0] magic (0x424C4F44)
+/// [1] abi_version (1)
+/// [2] phase (0..5)
+/// [3] encounter (0..3)
+/// [4] turn
+/// [5] step_count_lo
+/// [6] player_hp
+/// [7] player_max_hp
+/// [8] player_sanity
+/// [9] player_max_sanity
+/// [10] energy
+/// [11] max_energy
+/// [12] player_ward
+/// [13] player_bleed
+/// [14] player_fear
+/// [15] player_lucidity
+/// [16] enemy_id
+/// [17] enemy_hp
+/// [18] enemy_max_hp
+/// [19] enemy_ward
+/// [20] enemy_bleed
+/// [21] enemy_fear
+/// [22] enemy_lucidity
+/// [23] intent_kind
+/// [24] intent_dmg
+/// [25] intent_sanity_dmg
+/// [26] intent_ward
+/// [27] intent_status_amt
+/// [28] intent_curse_kind
+/// [29] deck_len
+/// [30] discard_len
+/// [31] exiled_len
+/// [32] hand_len
+/// [33] reward_len
+/// [34] total_cards_owned
+/// [35] last_played_kind
+/// [36] last_damage_dealt
+/// [37] last_damage_taken
+/// [38] last_sanity_delta (i32 bits)
+/// [39] enemies_defeated
+/// [40] checksum_lo
+/// [41] checksum_hi
+/// [42] seed_lo
+/// [43] seed_hi
+/// [44..55] FX floats/u32: time, shake_x, shake_y, candle_flicker, fog_offset, flash_kind, flash_alpha, banner_kind, banner_timer, enemy_bob, card_play_anim, card_play_kind
+/// [56..] hand_len * 2 (uid, kind), then reward_len * 1 (kind), then particle_count (u32), then particle_count * 5 (x, y, size, kind, alpha)
+pub fn encode_snapshot(
+    g: horror_cards.types.GameState
+    fx: engine.fx.FxState
+    mut out: engine.snapshot.SnapshotBuf
+) {
+    out.clear()
+    let cs = horror_cards.rules.checksum(g)
+    out.push_u32(SNAP_MAGIC)
+    out.push_u32(ABI_VERSION)
+    out.push_u32(g.phase.to_u32())
+    out.push_u32(g.encounter)
+    out.push_u32(g.turn)
+    out.push_u32((g.step_count & 0xFFFF_FFFF).to_u32())
+    out.push_u32(g.player_hp)
+    out.push_u32(g.player_max_hp)
+    out.push_u32(g.player_sanity)
+    out.push_u32(g.player_max_sanity)
+    out.push_u32(g.energy)
+    out.push_u32(g.max_energy)
+    out.push_u32(g.player_status.ward)
+    out.push_u32(g.player_status.bleed)
+    out.push_u32(g.player_status.fear)
+    out.push_u32(g.player_status.lucidity)
+    out.push_u32(g.enemy_id)
+    out.push_u32(g.enemy_hp)
+    out.push_u32(g.enemy_max_hp)
+    out.push_u32(g.enemy_status.ward)
+    out.push_u32(g.enemy_status.bleed)
+    out.push_u32(g.enemy_status.fear)
+    out.push_u32(g.enemy_status.lucidity)
+    out.push_u32(g.enemy_intent.kind.to_u32())
+    out.push_u32(g.enemy_intent.dmg)
+    out.push_u32(g.enemy_intent.sanity_dmg)
+    out.push_u32(g.enemy_intent.ward)
+    out.push_u32(g.enemy_intent.status_amt)
+    out.push_u32(g.enemy_intent.curse_kind)
+    out.push_u32(g.deck.len().to_u32())
+    out.push_u32(g.discard.len().to_u32())
+    out.push_u32(g.exiled.len().to_u32())
+    out.push_u32(g.hand.len().to_u32())
+    out.push_u32(g.reward_options.len().to_u32())
+    out.push_u32(g.total_cards_owned)
+    out.push_u32(g.last_played_kind)
+    out.push_u32(g.last_damage_dealt)
+    out.push_u32(g.last_damage_taken)
+    out.push_i32(g.last_sanity_delta)
+    out.push_u32(g.enemies_defeated)
+    out.push_u32((cs & 0xFFFF_FFFF).to_u32())
+    out.push_u32(((cs >> 32) & 0xFFFF_FFFF).to_u32())
+    out.push_u32((g.seed & 0xFFFF_FFFF).to_u32())
+    out.push_u32(((g.seed >> 32) & 0xFFFF_FFFF).to_u32())
+
+    out.push_f32(fx.time)
+    out.push_f32(fx.shake_x)
+    out.push_f32(fx.shake_y)
+    out.push_f32(fx.candle_flicker)
+    out.push_f32(fx.fog_offset)
+    out.push_u32(fx.flash_kind)
+    out.push_f32(fx.flash_alpha)
+    out.push_u32(fx.banner_kind)
+    out.push_f32(fx.banner_timer)
+    out.push_f32(fx.enemy_bob)
+    out.push_f32(fx.card_play_anim)
+    out.push_u32(fx.card_play_kind)
+
+    for c in g.hand {
+        out.push_u32(c.uid)
+        out.push_u32(c.kind)
+    }
+    for r in g.reward_options {
+        out.push_u32(r)
+    }
+    let count_idx = out.len()
+    out.push_u32(0)
+    let p_count = engine.events.write_particles_snapshot(fx.particles, 96, mut out.words)
+    out.words[count_idx] = p_count
+}

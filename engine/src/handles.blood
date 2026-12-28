@@ -1,0 +1,98 @@
+namespace engine.handles
+
+/// Data-oriented generational handle referencing a flat slot array.
+/// Avoids nested references and satisfies strict ownership checking cleanly.
+@derive(Copy, std.Eq, std.Show)
+pub struct Handle {
+    idx: u32
+    gen: u32
+}
+
+pub fn Handle.invalid() -> Handle {
+    Handle { idx: 0, gen: 0 }
+}
+
+pub fn Handle.is_valid(h: Handle) -> bool {
+    h.gen != 0
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct SlotMeta {
+    gen: u32
+    alive: bool
+}
+
+/// Flat generational slot allocator for game entities, effects, or card instances.
+pub struct SlotPool {
+    slots: Vec<SlotMeta>
+    free_list: Vec<u32>
+    alive_count: u32
+}
+
+pub fn SlotPool.new(capacity: u64) -> SlotPool {
+    SlotPool {
+        slots: Vec.with_capacity<SlotMeta>(capacity)
+        free_list: Vec.with_capacity<u32>(capacity)
+        alive_count: 0
+    }
+}
+
+pub fn SlotPool.alloc(mut p: SlotPool) -> Handle {
+    if p.free_list.len() > 0 {
+        let last = p.free_list.len() - 1
+        let idx = p.free_list[last]
+        p.free_list.truncate(last)
+        let i = idx.to_u64()
+        let next_gen = p.slots[i].gen
+        let safe_gen = if next_gen == 0 { 1 } else { next_gen }
+        p.slots[i] = SlotMeta { gen: safe_gen, alive: true }
+        p.alive_count += 1
+        return Handle { idx, gen: safe_gen }
+    }
+    let idx = p.slots.len().to_u32()
+    p.slots.push(SlotMeta { gen: 1, alive: true })
+    p.alive_count += 1
+    Handle { idx, gen: 1 }
+}
+
+pub fn SlotPool.is_alive(p: SlotPool, h: Handle) -> bool {
+    if !h.is_valid() {
+        return false
+    }
+    let i = h.idx.to_u64()
+    if i >= p.slots.len() {
+        return false
+    }
+    let s = p.slots[i]
+    s.alive && s.gen == h.gen
+}
+
+pub fn SlotPool.resolve(p: SlotPool, h: Handle) -> Option<u64> {
+    if p.is_alive(h) {
+        .Some(h.idx.to_u64())
+    } else {
+        .None
+    }
+}
+
+@overflow(wrap)
+pub fn SlotPool.free(mut p: SlotPool, h: Handle) -> bool {
+    if !p.is_alive(h) {
+        return false
+    }
+    let i = h.idx.to_u64()
+    let next_gen = p.slots[i].gen + 1
+    let safe_gen = if next_gen == 0 { 1 } else { next_gen }
+    p.slots[i] = SlotMeta { gen: safe_gen, alive: false }
+    p.free_list.push(h.idx)
+    if p.alive_count > 0 {
+        p.alive_count -= 1
+    }
+    true
+}
+
+pub fn SlotPool.clear(mut p: SlotPool) {
+    p.slots.clear()
+    p.free_list.clear()
+    p.alive_count = 0
+}

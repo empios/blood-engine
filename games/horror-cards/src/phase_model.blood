@@ -1,0 +1,197 @@
+namespace horror_cards.phase_model
+
+/// Abstract finite state machine for formal model checking with `pkg/verify`.
+/// Models the complete turn/phase lifecycle: Title -> PlayerTurn -> EnemyTurn -> Reward -> Victory / Defeat -> Restart.
+@derive(Copy, std.Eq, std.Hash, std.Show)
+pub struct PhaseState {
+    phase: u8           // 0=Title, 1=PlayerTurn, 2=EnemyTurn, 3=Reward, 4=Victory, 5=Defeat
+    encounter: u8       // 0..2 (3 abstracted encounters keeps state space small & exhaustive)
+    player_alive: bool
+    enemy_alive: bool
+    deck: u8
+    hand: u8
+    discard: u8
+    exiled: u8
+    total_cards: u8
+    energy: u8
+}
+
+@derive(Copy, std.Eq, std.Hash, std.Show)
+pub enum PhaseAction {
+    StartRun
+    PlayCard
+    PlayCurseExile
+    EndTurn
+    EnemyActSurvive
+    EnemyActKillPlayer
+    PlayerKillEnemy
+    PickReward
+    Restart
+}
+
+pub fn initial() -> PhaseState {
+    PhaseState {
+        phase: 0
+        encounter: 0
+        player_alive: true
+        enemy_alive: true
+        deck: 2
+        hand: 0
+        discard: 0
+        exiled: 0
+        total_cards: 2
+        energy: 0
+    }
+}
+
+pub fn apply(s: PhaseState, a: PhaseAction) -> Option<PhaseState> {
+    match a {
+        .StartRun => {
+            if s.phase != 0 { return .None }
+            .Some(PhaseState {
+                phase: 1
+                encounter: 0
+                player_alive: true
+                enemy_alive: true
+                deck: 1
+                hand: 1
+                discard: 0
+                exiled: 0
+                total_cards: s.total_cards
+                energy: 2
+            })
+        }
+        .PlayCard => {
+            if s.phase != 1 || !s.player_alive || !s.enemy_alive || s.hand == 0 || s.energy == 0 {
+                return .None
+            }
+            .Some(PhaseState {
+                phase: 1
+                hand: s.hand - 1
+                discard: s.discard + 1
+                energy: s.energy - 1
+                ..s
+            })
+        }
+        .PlayCurseExile => {
+            if s.phase != 1 || !s.player_alive || !s.enemy_alive || s.hand == 0 || s.energy == 0 {
+                return .None
+            }
+            .Some(PhaseState {
+                phase: 1
+                hand: s.hand - 1
+                exiled: s.exiled + 1
+                energy: s.energy - 1
+                ..s
+            })
+        }
+        .PlayerKillEnemy => {
+            if s.phase != 1 || !s.player_alive || !s.enemy_alive || s.hand == 0 || s.energy == 0 {
+                return .None
+            }
+            let next_phase: u8 = if s.encounter >= 2 { 4 } else { 3 }
+            .Some(PhaseState {
+                phase: next_phase
+                enemy_alive: false
+                hand: s.hand - 1
+                discard: s.discard + 1
+                energy: s.energy - 1
+                ..s
+            })
+        }
+        .EndTurn => {
+            if s.phase != 1 || !s.player_alive || !s.enemy_alive {
+                return .None
+            }
+            .Some(PhaseState {
+                phase: 2
+                discard: s.discard + s.hand
+                hand: 0
+                energy: 0
+                ..s
+            })
+        }
+        .EnemyActSurvive => {
+            if s.phase != 2 || !s.player_alive || !s.enemy_alive {
+                return .None
+            }
+            // Refill hand from deck/discard conservatively.
+            let pool = s.deck + s.discard
+            if pool == 0 {
+                return .Some(PhaseState {
+                    phase: 1
+                    energy: 2
+                    ..s
+                })
+            }
+            .Some(PhaseState {
+                phase: 1
+                deck: pool - 1
+                hand: 1
+                discard: 0
+                energy: 2
+                ..s
+            })
+        }
+        .EnemyActKillPlayer => {
+            if s.phase != 2 || !s.player_alive {
+                return .None
+            }
+            .Some(PhaseState {
+                phase: 5
+                player_alive: false
+                energy: 0
+                ..s
+            })
+        }
+        .PickReward => {
+            if s.phase != 3 || !s.player_alive || s.enemy_alive {
+                return .None
+            }
+            // Reward optionally adds 1 card to total_cards; deck + hand + discard + exiled stays equal.
+            let next_enc = s.encounter + 1
+            let pool = s.deck + s.discard
+            .Some(PhaseState {
+                phase: 1
+                encounter: next_enc
+                enemy_alive: true
+                deck: pool
+                hand: 1
+                discard: 0
+                total_cards: s.total_cards + 1
+                energy: 2
+                ..s
+            })
+        }
+        .Restart => {
+            if s.phase != 4 && s.phase != 5 {
+                return .None
+            }
+            .Some(initial())
+        }
+    }
+}
+
+pub fn check_invariants(s: PhaseState) -> bool {
+    // 1. Card conservation: deck + hand + discard + exiled == total_cards.
+    let sum = s.deck.to_u64() + s.hand.to_u64() + s.discard.to_u64() + s.exiled.to_u64()
+    if sum != s.total_cards.to_u64() { return false }
+    // 2. Victory or Reward is unreachable when player is dead.
+    if (s.phase == 3 || s.phase == 4) && !s.player_alive { return false }
+    // 3. Defeat always implies player is dead.
+    if s.phase == 5 && s.player_alive { return false }
+    // 4. PlayerTurn & EnemyTurn require both combatants alive.
+    if (s.phase == 1 || s.phase == 2) && (!s.player_alive || !s.enemy_alive) { return false }
+    // 5. Hand/energy bounds.
+    if s.hand > 1 || s.energy > 2 { return false }
+    // 6. No deadlock: every state has at least one legal outgoing action.
+    let has_exit = apply(s, .StartRun).is_some()
+        || apply(s, .PlayCard).is_some()
+        || apply(s, .EndTurn).is_some()
+        || apply(s, .EnemyActSurvive).is_some()
+        || apply(s, .EnemyActKillPlayer).is_some()
+        || apply(s, .PickReward).is_some()
+        || apply(s, .Restart).is_some()
+    if !has_exit { return false }
+    true
+}

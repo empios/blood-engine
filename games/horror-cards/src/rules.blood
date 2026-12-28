@@ -1,0 +1,613 @@
+namespace horror_cards.rules
+
+pub fn shuffle_cards(mut r: engine.rng.StreamRng, mut pile: Vec<horror_cards.types.CardInst>) {
+    let n = pile.len()
+    if n <= 1 {
+        return
+    }
+    loop (i: u64 = n - 1) {
+        let j = r.below(i + 1)
+        if j != i {
+            let tmp = pile[i]
+            pile[i] = pile[j]
+            pile[j] = tmp
+        }
+        if i <= 1 {
+            break
+        }
+        continue(i - 1)
+    }
+}
+
+pub fn draw_one(mut g: horror_cards.types.GameState, mut eb: engine.events.EventBuffer) -> bool {
+    if g.hand.len() >= horror_cards.types.MAX_HAND {
+        return false
+    }
+    if g.deck.len() == 0 {
+        if g.discard.len() == 0 {
+            return false
+        }
+        // Move all discarded cards back into deck and reshuffle deterministically.
+        while g.discard.len() > 0 {
+            let last = g.discard.len() - 1
+            let c = g.discard[last]
+            g.discard.truncate(last)
+            g.deck.push(c)
+        }
+        shuffle_cards(mut g.rng, mut g.deck)
+        eb.push_audio(horror_cards.types.CUE_CARD_RUSTLE, 0.9, 1.0)
+    }
+    let top = g.deck.len() - 1
+    let card = g.deck[top]
+    g.deck.truncate(top)
+    g.hand.push(card)
+    eb.push_audio(horror_cards.types.CUE_CARD_RUSTLE, 0.55, 0.0)
+    true
+}
+
+pub fn draw_n(mut g: horror_cards.types.GameState, n: u32, mut eb: engine.events.EventBuffer) {
+    for _ in 0..n {
+        if !draw_one(mut g, mut eb) {
+            break
+        }
+    }
+}
+
+priv fn move_hand_to_discard(mut g: horror_cards.types.GameState) {
+    while g.hand.len() > 0 {
+        let last = g.hand.len() - 1
+        let c = g.hand[last]
+        g.hand.truncate(last)
+        g.discard.push(c)
+    }
+}
+
+priv fn return_discard_and_hand_to_deck(mut g: horror_cards.types.GameState) {
+    move_hand_to_discard(mut g)
+    while g.discard.len() > 0 {
+        let last = g.discard.len() - 1
+        let c = g.discard[last]
+        g.discard.truncate(last)
+        g.deck.push(c)
+    }
+}
+
+priv fn apply_damage_to_player(mut g: horror_cards.types.GameState, raw_dmg: u32, mut eb: engine.events.EventBuffer) {
+    if raw_dmg == 0 {
+        return
+    }
+    let ward = g.player_status.ward
+    let blocked = if ward >= raw_dmg { raw_dmg } else { ward }
+    let remaining = horror_cards.types.sub_sat(raw_dmg, blocked)
+    g.player_status.ward = horror_cards.types.clamp_status(horror_cards.types.sub_sat(ward, blocked))
+    if remaining > 0 {
+        g.player_hp = horror_cards.types.clamp_hp(horror_cards.types.sub_sat(g.player_hp, remaining))
+        g.last_damage_taken = g.last_damage_taken + remaining
+        eb.push_audio(horror_cards.types.CUE_HIT, 1.0, remaining.to_f32())
+        eb.push_fx(horror_cards.types.FX_SHAKE, 0.0, 0.0, 12.0, 0.25)
+        eb.push_fx(horror_cards.types.FX_FLASH_DAMAGE, 0.0, 0.0, 0.65, 0.2)
+        eb.push_fx(horror_cards.types.FX_BURST_BLOOD, 280.0, 420.0, 14.0, 0.5)
+    } else {
+        eb.push_audio(horror_cards.types.CUE_WARD, 0.85, blocked.to_f32())
+        eb.push_fx(horror_cards.types.FX_FLASH_WARD, 0.0, 0.0, 0.35, 0.15)
+        eb.push_fx(horror_cards.types.FX_BURST_WARD, 280.0, 420.0, 10.0, 0.4)
+    }
+}
+
+priv fn apply_sanity_loss(mut g: horror_cards.types.GameState, loss: u32, mut eb: engine.events.EventBuffer) {
+    if loss == 0 {
+        return
+    }
+    let prev = g.player_sanity
+    let next = horror_cards.types.clamp_sanity(horror_cards.types.sub_sat(prev, loss))
+    g.player_sanity = next
+    let delta = prev.to_i32() - next.to_i32()
+    g.last_sanity_delta = g.last_sanity_delta - delta
+    eb.push_audio(horror_cards.types.CUE_SANITY_DRAIN, 0.9, loss.to_f32())
+    eb.push_fx(horror_cards.types.FX_FLASH_SANITY, 0.0, 0.0, 0.6, 0.28)
+    eb.push_fx(horror_cards.types.FX_BURST_SANITY, 640.0, 320.0, 12.0, 0.5)
+    if next <= 8 && next > 0 {
+        eb.push_audio(horror_cards.types.CUE_HEARTBEAT, 1.0, next.to_f32())
+    }
+}
+
+priv fn apply_damage_to_enemy(mut g: horror_cards.types.GameState, raw_dmg: u32, mut eb: engine.events.EventBuffer) {
+    if raw_dmg == 0 {
+        return
+    }
+    let ward = g.enemy_status.ward
+    let blocked = if ward >= raw_dmg { raw_dmg } else { ward }
+    let remaining = horror_cards.types.sub_sat(raw_dmg, blocked)
+    g.enemy_status.ward = horror_cards.types.clamp_status(horror_cards.types.sub_sat(ward, blocked))
+    if remaining > 0 {
+        g.enemy_hp = horror_cards.types.clamp_enemy_hp(horror_cards.types.sub_sat(g.enemy_hp, remaining))
+        g.last_damage_dealt = g.last_damage_dealt + remaining
+        eb.push_audio(horror_cards.types.CUE_HIT, 0.95, remaining.to_f32())
+        eb.push_fx(horror_cards.types.FX_SHAKE, 0.0, 0.0, 8.5, 0.2)
+        eb.push_fx(horror_cards.types.FX_BURST_BLOOD, 640.0, 220.0, 16.0, 0.45)
+    } else {
+        eb.push_audio(horror_cards.types.CUE_WARD, 0.75, blocked.to_f32())
+        eb.push_fx(horror_cards.types.FX_BURST_WARD, 640.0, 220.0, 8.0, 0.35)
+    }
+}
+
+priv fn check_defeat_or_victory(mut g: horror_cards.types.GameState, mut eb: engine.events.EventBuffer) -> bool {
+    if g.player_hp == 0 || g.player_sanity == 0 {
+        g.phase = .Defeat
+        g.energy = 0
+        eb.push_audio(horror_cards.types.CUE_DEFEAT, 1.0, 0.0)
+        eb.push_fx(horror_cards.types.FX_BANNER, 0.0, 0.0, 5.0, 2.0)
+        return true
+    }
+    if g.enemy_hp == 0 {
+        g.enemies_defeated = g.enemies_defeated + 1
+        if g.encounter + 1 >= horror_cards.types.ENEMY_COUNT {
+            g.phase = .Victory
+            g.energy = 0
+            eb.push_audio(horror_cards.types.CUE_VICTORY, 1.0, 0.0)
+            eb.push_fx(horror_cards.types.FX_BANNER, 0.0, 0.0, 4.0, 2.0)
+        } else {
+            roll_rewards(mut g)
+            g.phase = .Reward
+            g.energy = 0
+            eb.push_audio(horror_cards.types.CUE_BELL, 0.9, 1.0)
+            eb.push_fx(horror_cards.types.FX_BANNER, 0.0, 0.0, 3.0, 1.4)
+        }
+        return true
+    }
+    false
+}
+
+priv fn roll_rewards(mut g: horror_cards.types.GameState) {
+    g.reward_options.clear()
+    let pool = horror_cards.cards.reward_pool()
+    let n = pool.len()
+    loop (i: u64 = n - 1) {
+        let j = g.rng.below(i + 1)
+        if j != i {
+            let tmp = pool[i]
+            pool[i] = pool[j]
+            pool[j] = tmp
+        }
+        if i <= 1 {
+            break
+        }
+        continue(i - 1)
+    }
+    for idx in 0..horror_cards.types.REWARD_CHOICES {
+        g.reward_options.push(pool[idx])
+    }
+}
+
+priv fn add_owned_card(mut g: horror_cards.types.GameState, kind: u32, to_discard: bool) {
+    let inst = horror_cards.types.CardInst { uid: g.next_card_uid, kind: horror_cards.types.checked_card_kind(kind) }
+    g.next_card_uid = g.next_card_uid + 1
+    g.total_cards_owned = g.total_cards_owned + 1
+    if to_discard {
+        g.discard.push(inst)
+    } else {
+        g.deck.push(inst)
+    }
+}
+
+priv fn begin_encounter(mut g: horror_cards.types.GameState, enc: u32, mut eb: engine.events.EventBuffer) {
+    let safe_enc = horror_cards.types.checked_enemy_id(enc)
+    g.encounter = safe_enc
+    g.turn = 1
+    g.enemy_id = safe_enc
+    let e_hp = horror_cards.enemies.max_hp_of(safe_enc)
+    g.enemy_max_hp = horror_cards.types.clamp_enemy_hp(e_hp)
+    g.enemy_hp = g.enemy_max_hp
+    g.enemy_status = horror_cards.types.Statuses.zero()
+    g.enemy_move_idx = 0
+    g.enemy_intent = horror_cards.enemies.intent_for(safe_enc, 0)
+    g.player_status = horror_cards.types.Statuses.zero()
+    g.energy = horror_cards.types.clamp_energy(horror_cards.types.BASE_ENERGY)
+    g.last_damage_dealt = 0
+    g.last_damage_taken = 0
+    g.last_sanity_delta = 0
+    return_discard_and_hand_to_deck(mut g)
+    shuffle_cards(mut g.rng, mut g.deck)
+    g.phase = .PlayerTurn
+    draw_n(mut g, horror_cards.types.DRAW_PER_TURN.to_u32(), mut eb)
+    eb.push_audio(horror_cards.types.CUE_BELL, 0.85, 0.0)
+    eb.push_fx(horror_cards.types.FX_BANNER, 0.0, 0.0, 1.0, 1.1)
+}
+
+pub fn new_game(seed: u64) -> horror_cards.types.GameState {
+    let starter = horror_cards.cards.starter_kinds()
+    let deck = Vec.with_capacity<horror_cards.types.CardInst>(24)
+    let uid: u32 = 1
+    for kind in starter {
+        deck.push(horror_cards.types.CardInst { uid, kind })
+        uid += 1
+    }
+    let total = deck.len().to_u32()
+    horror_cards.types.GameState {
+        seed
+        rng: engine.rng.StreamRng.seeded(seed)
+        phase: .Title
+        encounter: 0
+        turn: 0
+        step_count: 0
+        next_card_uid: uid
+        total_cards_owned: total
+        player_hp: horror_cards.types.START_PLAYER_HP
+        player_max_hp: horror_cards.types.MAX_PLAYER_HP
+        player_sanity: horror_cards.types.START_SANITY
+        player_max_sanity: horror_cards.types.MAX_SANITY
+        energy: 0
+        max_energy: horror_cards.types.BASE_ENERGY
+        player_status: horror_cards.types.Statuses.zero()
+        enemy_id: 0
+        enemy_hp: horror_cards.enemies.max_hp_of(0)
+        enemy_max_hp: horror_cards.enemies.max_hp_of(0)
+        enemy_status: horror_cards.types.Statuses.zero()
+        enemy_move_idx: 0
+        enemy_intent: horror_cards.enemies.intent_for(0, 0)
+        deck
+        hand: Vec.with_capacity<horror_cards.types.CardInst>(horror_cards.types.MAX_HAND)
+        discard: Vec.with_capacity<horror_cards.types.CardInst>(24)
+        exiled: Vec.with_capacity<horror_cards.types.CardInst>(16)
+        reward_options: Vec.with_capacity<u32>(3)
+        last_played_kind: 0
+        last_damage_dealt: 0
+        last_damage_taken: 0
+        last_sanity_delta: 0
+        enemies_defeated: 0
+    }
+}
+
+priv fn compute_attack_damage(base: u32, attacker: horror_cards.types.Statuses) -> u32 {
+    if base == 0 {
+        return 0
+    }
+    let boosted = horror_cards.types.add_clamp(base, attacker.lucidity * 2, 100)
+    if attacker.fear > 0 {
+        let reduced = horror_cards.types.sub_sat(boosted, 2)
+        if reduced == 0 { 1 } else { reduced }
+    } else {
+        boosted
+    }
+}
+
+priv fn tick_player_turn_start(mut g: horror_cards.types.GameState, mut eb: engine.events.EventBuffer) {
+    // Ward decays each turn so timing matters.
+    g.player_status.ward = 0
+    // Bleed ticks at turn start.
+    if g.player_status.bleed > 0 {
+        let bleed_dmg = g.player_status.bleed
+        apply_damage_to_player(mut g, bleed_dmg, mut eb)
+        g.player_status.bleed = horror_cards.types.sub_sat(g.player_status.bleed, 1)
+    }
+    if g.player_status.fear > 0 {
+        g.player_status.fear = horror_cards.types.sub_sat(g.player_status.fear, 1)
+    }
+    if g.player_status.lucidity > 0 {
+        g.player_status.lucidity = horror_cards.types.sub_sat(g.player_status.lucidity, 1)
+    }
+    if check_defeat_or_victory(mut g, mut eb) {
+        return
+    }
+    g.turn = g.turn + 1
+    g.energy = horror_cards.types.clamp_energy(g.max_energy)
+    g.phase = .PlayerTurn
+    draw_n(mut g, horror_cards.types.DRAW_PER_TURN.to_u32(), mut eb)
+    if g.player_sanity <= 8 {
+        eb.push_audio(horror_cards.types.CUE_HEARTBEAT, 0.9, g.player_sanity.to_f32())
+    }
+}
+
+/// Core state transition function. Returns `.Rejected` without mutating `g` on any illegal action.
+pub fn step(
+    mut g: horror_cards.types.GameState
+    action: horror_cards.types.Action
+    mut eb: engine.events.EventBuffer
+) -> horror_cards.types.StepOutcome {
+    match action {
+        .StartRun => {
+            if g.phase != .Title {
+                eb.push_audio(horror_cards.types.CUE_REJECT, 0.5, 0.0)
+                return .Rejected
+            }
+            g.step_count = g.step_count + 1
+            begin_encounter(mut g, 0, mut eb)
+            .Applied
+        }
+        .PlayCard { hand_idx } => {
+            if g.phase != .PlayerTurn {
+                eb.push_audio(horror_cards.types.CUE_REJECT, 0.5, 0.0)
+                return .Rejected
+            }
+            let idx = hand_idx.to_u64()
+            if idx >= g.hand.len() {
+                eb.push_audio(horror_cards.types.CUE_REJECT, 0.5, 0.0)
+                return .Rejected
+            }
+            let inst = g.hand[idx]
+            let def = horror_cards.cards.def_of(inst.kind)
+            if g.energy < def.cost {
+                eb.push_audio(horror_cards.types.CUE_REJECT, 0.5, 0.0)
+                return .Rejected
+            }
+
+            // Commit play: deduct energy and remove card from hand before effects (so draw can refill).
+            g.step_count = g.step_count + 1
+            g.energy = horror_cards.types.clamp_energy(horror_cards.types.sub_sat(g.energy, def.cost))
+            let removed = try { g.hand.remove(idx)? } catch {
+                std.NotFound { .. } => {
+                    eb.push_audio(horror_cards.types.CUE_REJECT, 0.5, 0.0)
+                    return .Rejected
+                }
+            }
+            g.last_played_kind = def.id
+            g.last_damage_dealt = 0
+            g.last_damage_taken = 0
+            g.last_sanity_delta = 0
+            if def.exile_on_play {
+                g.exiled.push(removed)
+                eb.push_audio(horror_cards.types.CUE_MATCH_FIRE, 0.85, 0.0)
+                eb.push_fx(horror_cards.types.FX_BURST_FIRE, 640.0, 500.0, 12.0, 0.4)
+            } else {
+                g.discard.push(removed)
+            }
+            eb.push_fx(horror_cards.types.FX_CARD_PLAY, 640.0, 480.0, def.id.to_f32(), 0.35)
+
+            // Resolve effects in deterministic order:
+            // 1) Snapshot attacker statuses for this card's hit
+            // 2) Sanity cost  3) Energy/Ward/Heal/Cleanse  4) Damage  5) Lucidity/Bleed/Fear  6) Draw
+            let hit_status = g.player_status
+            if def.sanity_cost > 0 {
+                apply_sanity_loss(mut g, def.sanity_cost, mut eb)
+            }
+            if def.energy_gain > 0 {
+                g.energy = horror_cards.types.clamp_energy(horror_cards.types.add_clamp(g.energy, def.energy_gain, horror_cards.types.MAX_ENERGY))
+                eb.push_audio(horror_cards.types.CUE_MATCH_FIRE, 0.9, 1.0)
+                eb.push_fx(horror_cards.types.FX_BURST_FIRE, 120.0, 210.0, 10.0, 0.4)
+            }
+            if def.ward > 0 {
+                g.player_status.ward = horror_cards.types.clamp_status(horror_cards.types.add_clamp(g.player_status.ward, def.ward, horror_cards.types.MAX_STATUS))
+                eb.push_audio(horror_cards.types.CUE_WARD, 0.85, def.ward.to_f32())
+                eb.push_fx(horror_cards.types.FX_FLASH_WARD, 0.0, 0.0, 0.32, 0.18)
+                eb.push_fx(horror_cards.types.FX_BURST_WARD, 280.0, 440.0, 10.0, 0.4)
+            }
+            if def.heal_hp > 0 {
+                g.player_hp = horror_cards.types.clamp_hp(horror_cards.types.add_clamp(g.player_hp, def.heal_hp, g.player_max_hp))
+                eb.push_audio(horror_cards.types.CUE_HEAL, 0.8, def.heal_hp.to_f32())
+                eb.push_fx(horror_cards.types.FX_FLASH_HEAL, 0.0, 0.0, 0.35, 0.2)
+                eb.push_fx(horror_cards.types.FX_BURST_HEAL, 280.0, 420.0, 10.0, 0.45)
+            }
+            if def.heal_sanity > 0 {
+                let prev = g.player_sanity
+                let next = horror_cards.types.clamp_sanity(horror_cards.types.add_clamp(prev, def.heal_sanity, g.player_max_sanity))
+                g.player_sanity = next
+                g.last_sanity_delta = g.last_sanity_delta + (next.to_i32() - prev.to_i32())
+                eb.push_audio(horror_cards.types.CUE_HEAL, 0.7, def.heal_sanity.to_f32())
+            }
+            if def.cleanse > 0 {
+                g.player_status.bleed = horror_cards.types.sub_sat(g.player_status.bleed, def.cleanse)
+                g.player_status.fear = horror_cards.types.sub_sat(g.player_status.fear, def.cleanse)
+            }
+            if def.damage > 0 {
+                let dmg = compute_attack_damage(def.damage, hit_status)
+                apply_damage_to_enemy(mut g, dmg, mut eb)
+                if def.id == horror_cards.cards.CARD_MATCH_FLAME {
+                    eb.push_audio(horror_cards.types.CUE_MATCH_FIRE, 1.0, 1.0)
+                    eb.push_fx(horror_cards.types.FX_BURST_FIRE, 640.0, 220.0, 16.0, 0.5)
+                }
+            }
+            if def.lucidity_gain > 0 {
+                g.player_status.lucidity = horror_cards.types.clamp_status(horror_cards.types.add_clamp(g.player_status.lucidity, def.lucidity_gain, horror_cards.types.MAX_STATUS))
+            }
+            if def.bleed_apply > 0 {
+                g.enemy_status.bleed = horror_cards.types.clamp_status(horror_cards.types.add_clamp(g.enemy_status.bleed, def.bleed_apply, horror_cards.types.MAX_STATUS))
+            }
+            if def.fear_apply > 0 {
+                g.enemy_status.fear = horror_cards.types.clamp_status(horror_cards.types.add_clamp(g.enemy_status.fear, def.fear_apply, horror_cards.types.MAX_STATUS))
+            }
+            if def.draw > 0 && g.player_hp > 0 && g.player_sanity > 0 && g.enemy_hp > 0 {
+                draw_n(mut g, def.draw, mut eb)
+            }
+            let _ = check_defeat_or_victory(mut g, mut eb)
+            .Applied
+        }
+        .EndTurn => {
+            if g.phase != .PlayerTurn {
+                eb.push_audio(horror_cards.types.CUE_REJECT, 0.5, 0.0)
+                return .Rejected
+            }
+            g.step_count = g.step_count + 1
+            g.energy = 0
+            g.last_damage_dealt = 0
+            g.last_damage_taken = 0
+            g.last_sanity_delta = 0
+
+            // Unplayed curses sting when held through end of turn.
+            let curse_hp_loss: u32 = 0
+            let curse_san_loss: u32 = 0
+            for c in g.hand {
+                if c.kind == horror_cards.cards.CARD_CURSE_SNUFF {
+                    curse_san_loss += 2
+                } else if c.kind == horror_cards.cards.CARD_CURSE_WHISPER {
+                    curse_hp_loss += 2
+                    curse_san_loss += 1
+                }
+            }
+            move_hand_to_discard(mut g)
+            if curse_hp_loss > 0 {
+                apply_damage_to_player(mut g, curse_hp_loss, mut eb)
+            }
+            if curse_san_loss > 0 {
+                apply_sanity_loss(mut g, curse_san_loss, mut eb)
+            }
+            if check_defeat_or_victory(mut g, mut eb) {
+                return .Applied
+            }
+            g.phase = .EnemyTurn
+            eb.push_audio(horror_cards.types.CUE_BELL, 0.75, 0.5)
+            eb.push_fx(horror_cards.types.FX_BANNER, 0.0, 0.0, 2.0, 0.6)
+            .Applied
+        }
+        .ResolveEnemy => {
+            if g.phase != .EnemyTurn {
+                eb.push_audio(horror_cards.types.CUE_REJECT, 0.5, 0.0)
+                return .Rejected
+            }
+            g.step_count = g.step_count + 1
+            g.last_damage_dealt = 0
+            g.last_damage_taken = 0
+            g.last_sanity_delta = 0
+
+            // Enemy ward decays, bleed ticks.
+            g.enemy_status.ward = 0
+            if g.enemy_status.bleed > 0 {
+                let b = g.enemy_status.bleed
+                apply_damage_to_enemy(mut g, b, mut eb)
+                g.enemy_status.bleed = horror_cards.types.sub_sat(g.enemy_status.bleed, 1)
+                if check_defeat_or_victory(mut g, mut eb) {
+                    return .Applied
+                }
+            }
+
+            // Execute telegraphed intent.
+            let intent = g.enemy_intent
+            if intent.ward > 0 {
+                g.enemy_status.ward = horror_cards.types.clamp_status(horror_cards.types.add_clamp(g.enemy_status.ward, intent.ward, horror_cards.types.MAX_STATUS))
+                eb.push_audio(horror_cards.types.CUE_WARD, 0.8, intent.ward.to_f32())
+                eb.push_fx(horror_cards.types.FX_BURST_WARD, 640.0, 220.0, 10.0, 0.4)
+            }
+            if intent.dmg > 0 {
+                let edmg = compute_attack_damage(intent.dmg, g.enemy_status)
+                apply_damage_to_player(mut g, edmg, mut eb)
+            }
+            if intent.sanity_dmg > 0 {
+                apply_sanity_loss(mut g, intent.sanity_dmg, mut eb)
+            }
+            match intent.kind {
+                .InflictBleed => {
+                    g.player_status.bleed = horror_cards.types.clamp_status(horror_cards.types.add_clamp(g.player_status.bleed, intent.status_amt, horror_cards.types.MAX_STATUS))
+                }
+                .InflictFear => {
+                    g.player_status.fear = horror_cards.types.clamp_status(horror_cards.types.add_clamp(g.player_status.fear, intent.status_amt, horror_cards.types.MAX_STATUS))
+                }
+                .HexCurse => {
+                    add_owned_card(mut g, intent.curse_kind, true)
+                    eb.push_audio(horror_cards.types.CUE_CURSE, 0.95, intent.curse_kind.to_f32())
+                }
+                _ => {}
+            }
+            if g.enemy_status.fear > 0 {
+                g.enemy_status.fear = horror_cards.types.sub_sat(g.enemy_status.fear, 1)
+            }
+            if check_defeat_or_victory(mut g, mut eb) {
+                return .Applied
+            }
+            g.enemy_move_idx = g.enemy_move_idx + 1
+            g.enemy_intent = horror_cards.enemies.intent_for(g.enemy_id, g.enemy_move_idx)
+            tick_player_turn_start(mut g, mut eb)
+            .Applied
+        }
+        .PickReward { choice } => {
+            if g.phase != .Reward {
+                eb.push_audio(horror_cards.types.CUE_REJECT, 0.5, 0.0)
+                return .Rejected
+            }
+            let idx = choice.to_u64()
+            if idx >= g.reward_options.len() {
+                eb.push_audio(horror_cards.types.CUE_REJECT, 0.5, 0.0)
+                return .Rejected
+            }
+            g.step_count = g.step_count + 1
+            let picked = g.reward_options[idx]
+            add_owned_card(mut g, picked, false)
+            g.reward_options.clear()
+            // Small respite between encounters to keep pacing fair.
+            g.player_hp = horror_cards.types.clamp_hp(horror_cards.types.add_clamp(g.player_hp, 6, g.player_max_hp))
+            g.player_sanity = horror_cards.types.clamp_sanity(horror_cards.types.add_clamp(g.player_sanity, 4, g.player_max_sanity))
+            eb.push_audio(horror_cards.types.CUE_HEAL, 0.75, 6.0)
+            begin_encounter(mut g, g.encounter + 1, mut eb)
+            .Applied
+        }
+        .SkipReward => {
+            if g.phase != .Reward {
+                eb.push_audio(horror_cards.types.CUE_REJECT, 0.5, 0.0)
+                return .Rejected
+            }
+            g.step_count = g.step_count + 1
+            g.reward_options.clear()
+            g.player_hp = horror_cards.types.clamp_hp(horror_cards.types.add_clamp(g.player_hp, 8, g.player_max_hp))
+            g.player_sanity = horror_cards.types.clamp_sanity(horror_cards.types.add_clamp(g.player_sanity, 5, g.player_max_sanity))
+            eb.push_audio(horror_cards.types.CUE_HEAL, 0.85, 8.0)
+            begin_encounter(mut g, g.encounter + 1, mut eb)
+            .Applied
+        }
+        .Restart { seed } => {
+            let fresh = new_game(seed)
+            fresh.step_count = 1
+            begin_encounter(mut fresh, 0, mut eb)
+            g = fresh
+            .Applied
+        }
+    }
+}
+
+/// Bit-exact deterministic FNV-1a state checksum used for replay verification and tests.
+pub fn checksum(g: horror_cards.types.GameState) -> u64 {
+    let h = engine.rng.Hasher.new()
+    h.u64(g.seed)
+    h.u64(g.rng.state)
+    h.u32(g.phase.to_u32())
+    h.u32(g.encounter)
+    h.u32(g.turn)
+    h.u64(g.step_count)
+    h.u32(g.next_card_uid)
+    h.u32(g.total_cards_owned)
+    h.u32(g.player_hp)
+    h.u32(g.player_sanity)
+    h.u32(g.energy)
+    h.u32(g.player_status.ward)
+    h.u32(g.player_status.bleed)
+    h.u32(g.player_status.fear)
+    h.u32(g.player_status.lucidity)
+    h.u32(g.enemy_id)
+    h.u32(g.enemy_hp)
+    h.u32(g.enemy_status.ward)
+    h.u32(g.enemy_status.bleed)
+    h.u32(g.enemy_status.fear)
+    h.u32(g.enemy_status.lucidity)
+    h.u32(g.enemy_move_idx)
+    h.u32(g.deck.len().to_u32())
+    for c in g.deck { h.u32(c.uid); h.u32(c.kind) }
+    h.u32(g.hand.len().to_u32())
+    for c in g.hand { h.u32(c.uid); h.u32(c.kind) }
+    h.u32(g.discard.len().to_u32())
+    for c in g.discard { h.u32(c.uid); h.u32(c.kind) }
+    h.u32(g.exiled.len().to_u32())
+    for c in g.exiled { h.u32(c.uid); h.u32(c.kind) }
+    h.u32(g.reward_options.len().to_u32())
+    for r in g.reward_options { h.u32(r) }
+    h.u32(g.last_played_kind)
+    h.u32(g.last_damage_dealt)
+    h.u32(g.last_damage_taken)
+    h.u32(g.last_sanity_delta.to_u32())
+    h.u32(g.enemies_defeated)
+    h.finish()
+}
+
+/// Checks card uniqueness and conservation across deck + hand + discard + exiled.
+pub fn has_unique_card_uids(g: horror_cards.types.GameState) -> bool {
+    let seen: Set<u32> = Set.new<u32>()
+    for c in g.deck {
+        if !seen.insert(c.uid) { return false }
+    }
+    for c in g.hand {
+        if !seen.insert(c.uid) { return false }
+    }
+    for c in g.discard {
+        if !seen.insert(c.uid) { return false }
+    }
+    for c in g.exiled {
+        if !seen.insert(c.uid) { return false }
+    }
+    seen.len().to_u32() == g.total_cards_owned
+}

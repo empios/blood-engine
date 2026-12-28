@@ -1,0 +1,117 @@
+namespace horror_cards.cards
+
+pub const CARD_DAGGER: u32 = 0       // Zardzewiały Sztylet
+pub const CARD_WAX_WARD: u32 = 1     // Woskowa Tarcza
+pub const CARD_MATCH_FLAME: u32 = 2  // Płomień Zapałki
+pub const CARD_WHISPER_BLADE: u32 = 3 // Szept Ostrza
+pub const CARD_CALM_BREATH: u32 = 4  // Spokojny Oddech
+pub const CARD_BLOOD_RITE: u32 = 5   // Rytuał Krwi
+pub const CARD_ABYSS_EYE: u32 = 6    // Oko Otchłani
+pub const CARD_SILVER_CHALICE: u32 = 7 // Srebrny Kielich
+pub const CARD_MIRROR_SEAL: u32 = 8  // Lustrzana Pieczęć
+pub const CARD_SILENT_BELL: u32 = 9  // Dzwon Ciszy
+pub const CARD_OLD_TOME: u32 = 10    // Stara Księga
+pub const CARD_CURSE_SNUFF: u32 = 11 // Klątwa: Zgaszony Knot
+pub const CARD_CURSE_WHISPER: u32 = 12 // Klątwa: Szept
+
+pub fn def_of(kind: u32) -> horror_cards.types.CardDef {
+    let k = horror_cards.types.checked_card_kind(kind)
+    match k {
+        0 => horror_cards.types.CardDef {
+            id: 0, cost: 1, tag: .Attack, damage: 6, ward: 0, heal_hp: 0, heal_sanity: 0
+            sanity_cost: 0, energy_gain: 0, draw: 0, bleed_apply: 0, fear_apply: 0
+            lucidity_gain: 0, cleanse: 0, exile_on_play: false, is_curse: false
+        }
+        1 => horror_cards.types.CardDef {
+            id: 1, cost: 1, tag: .Ward, damage: 0, ward: 6, heal_hp: 0, heal_sanity: 0
+            sanity_cost: 0, energy_gain: 0, draw: 0, bleed_apply: 0, fear_apply: 0
+            lucidity_gain: 0, cleanse: 0, exile_on_play: false, is_curse: false
+        }
+        2 => horror_cards.types.CardDef {
+            id: 2, cost: 1, tag: .Attack, damage: 4, ward: 0, heal_hp: 0, heal_sanity: 1
+            sanity_cost: 0, energy_gain: 0, draw: 0, bleed_apply: 0, fear_apply: 0
+            lucidity_gain: 1, cleanse: 0, exile_on_play: false, is_curse: false
+        }
+        3 => horror_cards.types.CardDef {
+            id: 3, cost: 1, tag: .Attack, damage: 4, ward: 0, heal_hp: 0, heal_sanity: 0
+            sanity_cost: 0, energy_gain: 0, draw: 0, bleed_apply: 2, fear_apply: 0
+            lucidity_gain: 0, cleanse: 0, exile_on_play: false, is_curse: false
+        }
+        4 => horror_cards.types.CardDef {
+            id: 4, cost: 1, tag: .Heal, damage: 0, ward: 0, heal_hp: 3, heal_sanity: 2
+            sanity_cost: 0, energy_gain: 0, draw: 1, bleed_apply: 0, fear_apply: 0
+            lucidity_gain: 0, cleanse: 0, exile_on_play: false, is_curse: false
+        }
+        5 => horror_cards.types.CardDef {
+            id: 5, cost: 0, tag: .Ritual, damage: 0, ward: 0, heal_hp: 0, heal_sanity: 0
+            sanity_cost: 3, energy_gain: 1, draw: 1, bleed_apply: 0, fear_apply: 0
+            lucidity_gain: 1, cleanse: 0, exile_on_play: false, is_curse: false
+        }
+        6 => horror_cards.types.CardDef {
+            id: 6, cost: 2, tag: .Ritual, damage: 15, ward: 0, heal_hp: 0, heal_sanity: 0
+            sanity_cost: 4, energy_gain: 0, draw: 0, bleed_apply: 2, fear_apply: 0
+            lucidity_gain: 0, cleanse: 0, exile_on_play: false, is_curse: false
+        }
+        7 => horror_cards.types.CardDef {
+            id: 7, cost: 2, tag: .Heal, damage: 0, ward: 0, heal_hp: 7, heal_sanity: 4
+            sanity_cost: 0, energy_gain: 0, draw: 0, bleed_apply: 0, fear_apply: 0
+            lucidity_gain: 0, cleanse: 2, exile_on_play: false, is_curse: false
+        }
+        8 => horror_cards.types.CardDef {
+            id: 8, cost: 2, tag: .Ward, damage: 0, ward: 11, heal_hp: 0, heal_sanity: 0
+            sanity_cost: 0, energy_gain: 0, draw: 0, bleed_apply: 0, fear_apply: 0
+            lucidity_gain: 2, cleanse: 0, exile_on_play: false, is_curse: false
+        }
+        9 => horror_cards.types.CardDef {
+            id: 9, cost: 1, tag: .Control, damage: 5, ward: 3, heal_hp: 0, heal_sanity: 0
+            sanity_cost: 0, energy_gain: 0, draw: 0, bleed_apply: 0, fear_apply: 2
+            lucidity_gain: 0, cleanse: 0, exile_on_play: false, is_curse: false
+        }
+        10 => horror_cards.types.CardDef {
+            id: 10, cost: 1, tag: .Control, damage: 0, ward: 0, heal_hp: 0, heal_sanity: 0
+            sanity_cost: 0, energy_gain: 0, draw: 2, bleed_apply: 0, fear_apply: 0
+            lucidity_gain: 1, cleanse: 0, exile_on_play: false, is_curse: false
+        }
+        11 => horror_cards.types.CardDef {
+            id: 11, cost: 1, tag: .Curse, damage: 0, ward: 0, heal_hp: 0, heal_sanity: 0
+            sanity_cost: 0, energy_gain: 0, draw: 0, bleed_apply: 0, fear_apply: 0
+            lucidity_gain: 0, cleanse: 0, exile_on_play: true, is_curse: true
+        }
+        _ => horror_cards.types.CardDef {
+            id: 12, cost: 1, tag: .Curse, damage: 0, ward: 0, heal_hp: 0, heal_sanity: 0
+            sanity_cost: 0, energy_gain: 0, draw: 0, bleed_apply: 0, fear_apply: 0
+            lucidity_gain: 0, cleanse: 0, exile_on_play: true, is_curse: true
+        }
+    }
+}
+
+/// Starter deck: 10 cards balanced for tension and tactical variety.
+pub fn starter_kinds() -> Vec<u32> {
+    [
+        CARD_DAGGER
+        CARD_DAGGER
+        CARD_DAGGER
+        CARD_WAX_WARD
+        CARD_WAX_WARD
+        CARD_WAX_WARD
+        CARD_MATCH_FLAME
+        CARD_WHISPER_BLADE
+        CARD_CALM_BREATH
+        CARD_BLOOD_RITE
+    ]
+}
+
+/// Pool of non-curse reward cards offered after defeating an encounter.
+pub fn reward_pool() -> Vec<u32> {
+    [
+        CARD_MATCH_FLAME
+        CARD_WHISPER_BLADE
+        CARD_CALM_BREATH
+        CARD_BLOOD_RITE
+        CARD_ABYSS_EYE
+        CARD_SILVER_CHALICE
+        CARD_MIRROR_SEAL
+        CARD_SILENT_BELL
+        CARD_OLD_TOME
+    ]
+}

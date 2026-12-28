@@ -1,0 +1,263 @@
+namespace engine.fx
+
+/// Safe finite approximation of sine on radians without relying on libm.
+/// Uses range reduction to [-pi, pi] and Bhaskara-inspired polynomial refinement.
+pub fn fast_sin(x: f32) -> f32 {
+    if !std.f32.is_finite(x) {
+        return 0.0
+    }
+    let tau = std.f32.TAU
+    let pi = std.f32.PI
+    // Wrap into [-pi, pi] via floor.
+    let k = std.f32.floor((x + pi) / tau)
+    let r = (x + pi) - k * tau - pi
+    let s = 1.273_239_5 * r - 0.405_284_73 * r * std.f32.abs(r)
+    let refined = 0.225 * (s * std.f32.abs(s) - s) + s
+    if std.f32.is_finite(refined) {
+        std.f32.clamp(refined, -1.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+pub fn fast_cos(x: f32) -> f32 {
+    fast_sin(x + std.f32.HALF_PI)
+}
+
+pub fn clamp_finite(x: f32, lo: f32, hi: f32, fallback: f32) -> f32 {
+    if !std.f32.is_finite(x) {
+        return fallback
+    }
+    std.f32.clamp(x, lo, hi)
+}
+
+/// Fixed-timestep visual animation state using `engine.events.Particle.SoA`.
+pub struct FxState {
+    acc: engine.clock.Accumulator
+    time: f32
+    shake_amp: f32
+    shake_x: f32
+    shake_y: f32
+    shake_phase: f32
+    candle_phase: f32
+    candle_flicker: f32
+    fog_offset: f32
+    flash_kind: u32
+    flash_alpha: f32
+    banner_kind: u32
+    banner_timer: f32
+    enemy_bob: f32
+    card_play_anim: f32
+    card_play_kind: u32
+    rng: engine.rng.StreamRng
+    particles: engine.events.Particle.SoA
+    max_particles: u64
+}
+
+pub fn FxState.new(seed: u64, max_particles: u64) -> FxState {
+    let cap = if max_particles == 0 { 1 } else { max_particles }
+    let visual_seed = seed ^ 0xA5A5_5A5A_1234_5678
+    FxState {
+        acc: engine.clock.Accumulator.default_60hz()
+        time: 0.0
+        shake_amp: 0.0
+        shake_x: 0.0
+        shake_y: 0.0
+        shake_phase: 0.0
+        candle_phase: 0.0
+        candle_flicker: 1.0
+        fog_offset: 0.0
+        flash_kind: 0
+        flash_alpha: 0.0
+        banner_kind: 0
+        banner_timer: 0.0
+        enemy_bob: 0.0
+        card_play_anim: 0.0
+        card_play_kind: 0
+        rng: engine.rng.StreamRng.seeded(visual_seed)
+        particles: engine.events.Particle.SoA.with_capacity(cap)
+        max_particles: cap
+    }
+}
+
+pub fn FxState.reset(mut fx: FxState, seed: u64) {
+    let visual_seed = seed ^ 0xA5A5_5A5A_1234_5678
+    fx.acc = engine.clock.Accumulator.default_60hz()
+    fx.time = 0.0
+    fx.shake_amp = 0.0
+    fx.shake_x = 0.0
+    fx.shake_y = 0.0
+    fx.shake_phase = 0.0
+    fx.candle_phase = 0.0
+    fx.candle_flicker = 1.0
+    fx.fog_offset = 0.0
+    fx.flash_kind = 0
+    fx.flash_alpha = 0.0
+    fx.banner_kind = 0
+    fx.banner_timer = 0.0
+    fx.enemy_bob = 0.0
+    fx.card_play_anim = 0.0
+    fx.card_play_kind = 0
+    fx.rng = engine.rng.StreamRng.seeded(visual_seed)
+    fx.particles.clear()
+}
+
+pub fn FxState.trigger_shake(mut fx: FxState, amp: f32) {
+    let safe = clamp_finite(amp, 0.0, 28.0, 0.0)
+    if safe > fx.shake_amp {
+        fx.shake_amp = safe
+    }
+}
+
+pub fn FxState.trigger_flash(mut fx: FxState, kind: u32, alpha: f32) {
+    let safe = clamp_finite(alpha, 0.0, 1.0, 0.0)
+    fx.flash_kind = kind
+    if safe > fx.flash_alpha {
+        fx.flash_alpha = safe
+    }
+}
+
+pub fn FxState.trigger_banner(mut fx: FxState, kind: u32, duration: f32) {
+    fx.banner_kind = kind
+    fx.banner_timer = clamp_finite(duration, 0.0, 5.0, 0.8)
+}
+
+pub fn FxState.trigger_card_play(mut fx: FxState, card_kind: u32) {
+    fx.card_play_kind = card_kind
+    fx.card_play_anim = 1.0
+}
+
+pub fn FxState.spawn_burst(mut fx: FxState, x: f32, y: f32, count: u32, kind: u32, speed: f32, size: f32) {
+    let sx = clamp_finite(x, 0.0, 1280.0, 640.0)
+    let sy = clamp_finite(y, 0.0, 720.0, 360.0)
+    let base_spd = clamp_finite(speed, 10.0, 400.0, 90.0)
+    let base_sz = clamp_finite(size, 1.0, 18.0, 4.0)
+    let lim: u32 = if count > 24 { 24 } else { count }
+    for _i in 0..lim {
+        if fx.particles.len() >= fx.max_particles {
+            break
+        }
+        let ang = fx.rng.range_f32(0.0, std.f32.TAU)
+        let spd = fx.rng.range_f32(base_spd * 0.35, base_spd)
+        let vx = fast_cos(ang) * spd
+        let vy = fast_sin(ang) * spd - 20.0
+        let life = fx.rng.range_f32(0.35, 1.1)
+        let sz = fx.rng.range_f32(base_sz * 0.6, base_sz * 1.4)
+        let p = engine.events.Particle {
+            x: sx
+            y: sy
+            vx
+            vy
+            life
+            max_life: life
+            size: sz
+            kind
+            alpha: 1.0
+        }
+        fx.particles.push(move p)
+    }
+}
+
+/// Runs fixed-timestep updates (60Hz) for flicker, fog, shake, flashes, banners, and SoA particles.
+pub fn FxState.advance(mut fx: FxState, frame_dt: f32, low_sanity: bool) {
+    let ticks = fx.acc.advance(frame_dt)
+    let dt = fx.acc.step_dt
+    for _ in 0..ticks {
+        fx.time = fx.time + dt
+        if fx.time > 36000.0 {
+            fx.time = fx.time - 36000.0
+        }
+        fx.candle_phase = fx.candle_phase + dt * (if low_sanity { 5.4 } else { 3.1 })
+        if fx.candle_phase > std.f32.TAU * 16.0 {
+            fx.candle_phase = fx.candle_phase - std.f32.TAU * 16.0
+        }
+        let w1 = fast_sin(fx.candle_phase * 2.13)
+        let w2 = fast_sin(fx.candle_phase * 5.71 + 1.1)
+        let w3 = fast_cos(fx.candle_phase * 11.3)
+        let wobble = w1 * 0.08 + w2 * 0.05 + w3 * 0.03
+        let base_flicker = if low_sanity { 0.80 } else { 0.96 }
+        fx.candle_flicker = clamp_finite(base_flicker + wobble, 0.55, 1.25, 0.95)
+
+        fx.fog_offset = fx.fog_offset + dt * (if low_sanity { 24.0 } else { 11.0 })
+        if fx.fog_offset >= 1000.0 {
+            fx.fog_offset = fx.fog_offset - 1000.0
+        }
+
+        fx.enemy_bob = fast_sin(fx.time * 1.9) * (if low_sanity { 9.0 } else { 5.5 })
+
+        if fx.shake_amp > 0.05 {
+            fx.shake_phase = fx.shake_phase + dt * 67.0
+            if fx.shake_phase > std.f32.TAU * 8.0 {
+                fx.shake_phase = fx.shake_phase - std.f32.TAU * 8.0
+            }
+            fx.shake_x = clamp_finite(fast_sin(fx.shake_phase * 1.37) * fx.shake_amp, -30.0, 30.0, 0.0)
+            fx.shake_y = clamp_finite(fast_cos(fx.shake_phase * 2.11) * fx.shake_amp * 0.75, -30.0, 30.0, 0.0)
+            fx.shake_amp = fx.shake_amp * 0.86
+        } else {
+            fx.shake_amp = 0.0
+            fx.shake_x = 0.0
+            fx.shake_y = 0.0
+        }
+
+        if fx.flash_alpha > 0.005 {
+            fx.flash_alpha = fx.flash_alpha * 0.88
+        } else {
+            fx.flash_alpha = 0.0
+        }
+
+        if fx.banner_timer > dt {
+            fx.banner_timer = fx.banner_timer - dt
+        } else {
+            fx.banner_timer = 0.0
+        }
+
+        if fx.card_play_anim > dt * 2.8 {
+            fx.card_play_anim = fx.card_play_anim - dt * 2.8
+        } else {
+            fx.card_play_anim = 0.0
+        }
+
+        // Ambient candle ember / dust mote spawn.
+        if fx.particles.len() < fx.max_particles && fx.rng.below(10) == 0 {
+            let is_ember = fx.rng.below(3) == 0
+            let px = if is_ember { 112.0 + fx.rng.range_f32(-14.0, 14.0) } else { fx.rng.range_f32(40.0, 1240.0) }
+            let py = if is_ember { 210.0 } else { fx.rng.range_f32(100.0, 680.0) }
+            let vx = fx.rng.range_f32(-10.0, 10.0)
+            let vy = if is_ember { fx.rng.range_f32(-48.0, -18.0) } else { fx.rng.range_f32(-12.0, -3.0) }
+            let life = if is_ember { fx.rng.range_f32(0.8, 1.8) } else { fx.rng.range_f32(2.0, 4.5) }
+            let kind: u32 = if is_ember { 1 } else { 2 }
+            let sz = if is_ember { fx.rng.range_f32(1.5, 3.2) } else { fx.rng.range_f32(1.0, 2.4) }
+            let p = engine.events.Particle {
+                x: px
+                y: py
+                vx
+                vy
+                life
+                max_life: life
+                size: sz
+                kind
+                alpha: 0.7
+            }
+            fx.particles.push(move p)
+        }
+
+        // Advance Particle.SoA in place without allocating.
+        engine.events.step_particles(mut fx.particles, dt)
+    }
+}
+
+/// Property-test invariant: no NaN/Inf anywhere in animation/FX state or particle pool.
+pub fn FxState.all_finite(fx: FxState) -> bool {
+    if !std.f32.is_finite(fx.time) { return false }
+    if !std.f32.is_finite(fx.shake_amp) { return false }
+    if !std.f32.is_finite(fx.shake_x) { return false }
+    if !std.f32.is_finite(fx.shake_y) { return false }
+    if !std.f32.is_finite(fx.candle_phase) { return false }
+    if !std.f32.is_finite(fx.candle_flicker) { return false }
+    if !std.f32.is_finite(fx.fog_offset) { return false }
+    if !std.f32.is_finite(fx.flash_alpha) { return false }
+    if !std.f32.is_finite(fx.banner_timer) { return false }
+    if !std.f32.is_finite(fx.enemy_bob) { return false }
+    if !std.f32.is_finite(fx.card_play_anim) { return false }
+    engine.events.particles_all_finite(fx.particles)
+}

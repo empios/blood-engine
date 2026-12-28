@@ -1,0 +1,309 @@
+namespace horror_cards.types
+
+pub const MAX_PLAYER_HP: u32 = 40
+pub const START_PLAYER_HP: u32 = 36
+pub const MAX_SANITY: u32 = 30
+pub const START_SANITY: u32 = 24
+pub const BASE_ENERGY: u32 = 3
+pub const MAX_ENERGY: u32 = 6
+pub const MAX_HAND: u64 = 7
+pub const DRAW_PER_TURN: u64 = 5
+pub const CARD_KIND_COUNT: u32 = 13
+pub const ENEMY_COUNT: u32 = 4
+pub const MAX_ENEMY_HP: u32 = 80
+pub const MAX_STATUS: u32 = 20
+pub const REWARD_CHOICES: u64 = 3
+
+// Domain refinement types (`where`) enforcing bounds invariants.
+pub type Hp = u32 where self <= 40
+pub type Sanity = u32 where self <= 30
+pub type Energy = u32 where self <= 6
+pub type HandIdx = u64 where self < 7
+pub type CardKindId = u32 where self < 13
+pub type EnemyId = u32 where self < 4
+pub type EnemyHp = u32 where self <= 80
+pub type StatusAmt = u32 where self <= 20
+
+// Audio cue vocabulary emitted into engine.events.EventBuffer.
+pub const CUE_CARD_RUSTLE: u32 = 1
+pub const CUE_MATCH_FIRE: u32 = 2
+pub const CUE_HIT: u32 = 3
+pub const CUE_WARD: u32 = 4
+pub const CUE_HEAL: u32 = 5
+pub const CUE_SANITY_DRAIN: u32 = 6
+pub const CUE_HEARTBEAT: u32 = 7
+pub const CUE_BELL: u32 = 8
+pub const CUE_CURSE: u32 = 9
+pub const CUE_VICTORY: u32 = 10
+pub const CUE_DEFEAT: u32 = 11
+pub const CUE_REJECT: u32 = 12
+
+// FX event vocabulary emitted into engine.events.EventBuffer.
+pub const FX_SHAKE: u32 = 1
+pub const FX_BURST_BLOOD: u32 = 2
+pub const FX_BURST_FIRE: u32 = 3
+pub const FX_BURST_WARD: u32 = 4
+pub const FX_BURST_SANITY: u32 = 5
+pub const FX_BURST_HEAL: u32 = 6
+pub const FX_FLASH_DAMAGE: u32 = 7
+pub const FX_FLASH_SANITY: u32 = 8
+pub const FX_FLASH_WARD: u32 = 9
+pub const FX_FLASH_HEAL: u32 = 10
+pub const FX_CARD_PLAY: u32 = 11
+pub const FX_BANNER: u32 = 12
+
+@derive(Copy, std.Eq, std.Show)
+pub enum Phase {
+    Title
+    PlayerTurn
+    EnemyTurn
+    Reward
+    Victory
+    Defeat
+}
+
+pub fn Phase.to_u32(p: Phase) -> u32 {
+    match p {
+        .Title => 0
+        .PlayerTurn => 1
+        .EnemyTurn => 2
+        .Reward => 3
+        .Victory => 4
+        .Defeat => 5
+    }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub enum CardTag {
+    Attack
+    Ward
+    Heal
+    Ritual
+    Control
+    Curse
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct CardDef {
+    id: u32
+    cost: u32
+    tag: CardTag
+    damage: u32
+    ward: u32
+    heal_hp: u32
+    heal_sanity: u32
+    sanity_cost: u32
+    energy_gain: u32
+    draw: u32
+    bleed_apply: u32
+    fear_apply: u32
+    lucidity_gain: u32
+    cleanse: u32
+    exile_on_play: bool
+    is_curse: bool
+}
+
+/// Unique card instance owned by the player's run (id + kind).
+@derive(Copy, std.Eq, std.Show)
+pub struct CardInst {
+    uid: u32
+    kind: u32
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub enum IntentKind {
+    Strike
+    HeavyStrike
+    DrainSanity
+    Fortify
+    InflictBleed
+    InflictFear
+    HexCurse
+}
+
+pub fn IntentKind.to_u32(k: IntentKind) -> u32 {
+    match k {
+        .Strike => 0
+        .HeavyStrike => 1
+        .DrainSanity => 2
+        .Fortify => 3
+        .InflictBleed => 4
+        .InflictFear => 5
+        .HexCurse => 6
+    }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct EnemyIntent {
+    kind: IntentKind
+    dmg: u32
+    sanity_dmg: u32
+    ward: u32
+    status_amt: u32
+    curse_kind: u32
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct Statuses {
+    ward: u32
+    bleed: u32
+    fear: u32
+    lucidity: u32
+}
+
+pub fn Statuses.zero() -> Statuses {
+    Statuses { ward: 0, bleed: 0, fear: 0, lucidity: 0 }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub enum Action {
+    StartRun
+    PlayCard { hand_idx: u8 }
+    EndTurn
+    ResolveEnemy
+    PickReward { choice: u8 }
+    SkipReward
+    Restart { seed: u64 }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub enum StepOutcome {
+    Applied
+    Rejected
+}
+
+/// Complete deterministic game state.
+/// Flat arrays only — no nested references or host handles.
+pub struct GameState {
+    seed: u64
+    rng: engine.rng.StreamRng
+    phase: Phase
+    encounter: u32
+    turn: u32
+    step_count: u64
+    next_card_uid: u32
+    total_cards_owned: u32
+
+    player_hp: u32
+    player_max_hp: u32
+    player_sanity: u32
+    player_max_sanity: u32
+    energy: u32
+    max_energy: u32
+    player_status: Statuses
+
+    enemy_id: u32
+    enemy_hp: u32
+    enemy_max_hp: u32
+    enemy_status: Statuses
+    enemy_move_idx: u32
+    enemy_intent: EnemyIntent
+
+    deck: Vec<CardInst>
+    hand: Vec<CardInst>
+    discard: Vec<CardInst>
+    exiled: Vec<CardInst>
+    reward_options: Vec<u32>
+
+    last_played_kind: u32
+    last_damage_dealt: u32
+    last_damage_taken: u32
+    last_sanity_delta: i32
+    enemies_defeated: u32
+}
+
+/// Clamping constructors backed by Blood refinement types (`where`).
+/// Assigning a guarded value into `Hp`/`Sanity`/`Energy` forces compile-time/runtime proof.
+pub fn as_hp(v: u32) -> Hp {
+    if v <= MAX_PLAYER_HP { v } else { MAX_PLAYER_HP }
+}
+
+pub fn as_sanity(v: u32) -> Sanity {
+    if v <= MAX_SANITY { v } else { MAX_SANITY }
+}
+
+pub fn as_energy(v: u32) -> Energy {
+    if v <= MAX_ENERGY { v } else { MAX_ENERGY }
+}
+
+pub fn as_enemy_hp(v: u32) -> EnemyHp {
+    if v <= MAX_ENEMY_HP { v } else { MAX_ENEMY_HP }
+}
+
+pub fn as_status(v: u32) -> StatusAmt {
+    if v <= MAX_STATUS { v } else { MAX_STATUS }
+}
+
+priv fn unwrap_u32(v: u32) -> u32 { v }
+
+pub fn clamp_hp(v: u32) -> u32 {
+    let checked: Hp = as_hp(v)
+    unwrap_u32(checked)
+}
+
+pub fn clamp_sanity(v: u32) -> u32 {
+    let checked: Sanity = as_sanity(v)
+    unwrap_u32(checked)
+}
+
+pub fn clamp_energy(v: u32) -> u32 {
+    let checked: Energy = as_energy(v)
+    unwrap_u32(checked)
+}
+
+pub fn clamp_enemy_hp(v: u32) -> u32 {
+    let checked: EnemyHp = as_enemy_hp(v)
+    unwrap_u32(checked)
+}
+
+pub fn clamp_status(v: u32) -> u32 {
+    let checked: StatusAmt = as_status(v)
+    unwrap_u32(checked)
+}
+
+pub fn checked_card_kind(v: u32) -> u32 {
+    let checked: CardKindId = if v < CARD_KIND_COUNT { v } else { 0 }
+    unwrap_u32(checked)
+}
+
+pub fn checked_enemy_id(v: u32) -> u32 {
+    let checked: EnemyId = if v < ENEMY_COUNT { v } else { 0 }
+    unwrap_u32(checked)
+}
+
+pub fn checked_hand_idx(v: u64) -> Option<HandIdx> {
+    HandIdx.check(v)
+}
+
+pub fn sub_sat(a: u32, b: u32) -> u32 {
+    if a >= b { a - b } else { 0 }
+}
+
+pub fn add_clamp(a: u32, b: u32, cap: u32) -> u32 {
+    let sum = a.to_u64() + b.to_u64()
+    if sum >= cap.to_u64() { cap } else { sum.to_u32() }
+}
+
+/// Total cards across all four piles (conservation invariant target).
+pub fn GameState.card_total(g: GameState) -> u32 {
+    (g.deck.len() + g.hand.len() + g.discard.len() + g.exiled.len()).to_u32()
+}
+
+pub fn GameState.invariants_hold(g: GameState) -> bool {
+    if g.player_hp > MAX_PLAYER_HP { return false }
+    if g.player_sanity > MAX_SANITY { return false }
+    if g.energy > MAX_ENERGY { return false }
+    if g.enemy_hp > MAX_ENEMY_HP { return false }
+    if g.enemy_id >= ENEMY_COUNT { return false }
+    if g.hand.len() > MAX_HAND { return false }
+    if g.player_status.ward > MAX_STATUS { return false }
+    if g.player_status.bleed > MAX_STATUS { return false }
+    if g.player_status.fear > MAX_STATUS { return false }
+    if g.player_status.lucidity > MAX_STATUS { return false }
+    if g.enemy_status.ward > MAX_STATUS { return false }
+    if g.enemy_status.bleed > MAX_STATUS { return false }
+    if g.enemy_status.fear > MAX_STATUS { return false }
+    if g.enemy_status.lucidity > MAX_STATUS { return false }
+    if g.card_total() != g.total_cards_owned { return false }
+    true
+}

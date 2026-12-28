@@ -1,0 +1,7 @@
+{
+  "bloodVersion": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+  "target": "wasm32-unknown-unknown",
+  "opt": "z",
+  "rawBytes": 46303,
+  "gzipBytes": 18009
+}

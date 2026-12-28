@@ -1,0 +1,80 @@
+namespace engine.clock
+
+/// Fixed-timestep accumulator independent of turn-based game logic.
+@derive(Copy, std.Eq, std.Show)
+pub struct Accumulator {
+    step_dt: f32
+    max_frame_dt: f32
+    pending: f32
+    total_time: f32
+    ticks: u64
+}
+
+pub fn Accumulator.new(step_dt: f32, max_frame_dt: f32) -> Accumulator {
+    let safe_step = if std.f32.is_finite(step_dt) && step_dt > 0.0001 { step_dt } else { 1.0 / 60.0 }
+    let safe_max = if std.f32.is_finite(max_frame_dt) && max_frame_dt >= safe_step { max_frame_dt } else { 0.1 }
+    Accumulator {
+        step_dt: safe_step
+        max_frame_dt: safe_max
+        pending: 0.0
+        total_time: 0.0
+        ticks: 0
+    }
+}
+
+pub fn Accumulator.default_60hz() -> Accumulator {
+    Accumulator.new(1.0 / 60.0, 0.1)
+}
+
+/// Sanitizes an untrusted frame delta from host (rejects NaN, Inf, negative values, huge spikes).
+pub fn sanitize_dt(raw: f32, max_dt: f32) -> f32 {
+    if !std.f32.is_finite(raw) {
+        return 0.0
+    }
+    if raw <= 0.0 {
+        return 0.0
+    }
+    if raw > max_dt {
+        return max_dt
+    }
+    raw
+}
+
+/// Feeds a frame delta into the accumulator and returns the number of fixed ticks to run.
+/// Bounded to prevent spiral-of-death loops even with aggressive callers.
+pub fn Accumulator.advance(mut a: Accumulator, frame_dt: f32) -> u32 {
+    let clamped = sanitize_dt(frame_dt, a.max_frame_dt)
+    a.pending = a.pending + clamped
+    if !std.f32.is_finite(a.pending) {
+        a.pending = 0.0
+        return 0
+    }
+    let max_steps: u32 = 8
+    loop (steps: u32 = 0) {
+        if steps >= max_steps || a.pending < a.step_dt {
+            break steps
+        }
+        a.pending = a.pending - a.step_dt
+        a.total_time = a.total_time + a.step_dt
+        a.ticks = a.ticks + 1
+        continue(steps + 1)
+    }
+}
+
+pub fn Accumulator.alpha(a: Accumulator) -> f32 {
+    if a.step_dt <= 0.0 || !std.f32.is_finite(a.pending) {
+        return 0.0
+    }
+    std.f32.clamp(a.pending / a.step_dt, 0.0, 1.0)
+}
+
+/// Explicit effect boundary for fixed-step time queries in headless/host code.
+pub service FrameClock {
+    fn fixed_dt() -> f32
+    fn elapsed() -> f32
+}
+
+pub layer FrameClock.Headless60Hz: FrameClock {
+    fn fixed_dt() -> f32 { 1.0 / 60.0 }
+    fn elapsed() -> f32 { 0.0 }
+}

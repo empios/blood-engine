@@ -1,0 +1,96 @@
+namespace engine.tests
+
+test "deterministic rng sequence and shuffle" {
+    let r1 = engine.rng.StreamRng.seeded(42)
+    let r2 = engine.rng.StreamRng.seeded(42)
+    let r3 = engine.rng.StreamRng.seeded(43)
+    let a = r1.next_u64()
+    let b = r2.next_u64()
+    let c = r3.next_u64()
+    assert a == b
+    assert a != c
+
+    let xs1: Vec<u64> = [0, 1, 2, 3, 4, 5, 6, 7]
+    let xs2: Vec<u64> = [0, 1, 2, 3, 4, 5, 6, 7]
+    engine.rng.shuffle_u64(mut r1, mut xs1.slice_mut(0, 8))
+    engine.rng.shuffle_u64(mut r2, mut xs2.slice_mut(0, 8))
+    assert xs1 == xs2
+    let seen_sum: u64 = 0
+    for v in xs1 { seen_sum += v }
+    assert seen_sum == 28
+}
+
+test "rng effect boundary via provide" {
+    provide { engine.rng.EntropyFeed.Zero, engine.rng.RngSource.FromFeed } {
+        let v = engine.rng.draw_below(10)
+        assert v < 10
+        assert v == engine.rng.draw_below(10)
+    }
+}
+
+test "fixed timestep clamps spikes and rejects nan" {
+    let acc = engine.clock.Accumulator.default_60hz()
+    let t_nan = acc.advance(std.f32.NAN)
+    assert t_nan == 0
+    let t_inf = acc.advance(std.f32.INFINITY)
+    assert t_inf == 0
+    let t_neg = acc.advance(-1.0)
+    assert t_neg == 0
+    let t_norm = acc.advance(0.05)
+    assert t_norm >= 2 && t_norm <= 4
+    let t_spike = acc.advance(50.0)
+    assert t_spike <= 8
+    assert acc.alpha() >= 0.0 && acc.alpha() <= 1.0
+}
+
+test "generational handles detect stale references" {
+    let pool = engine.handles.SlotPool.new(8)
+    let h1 = pool.alloc()
+    assert pool.is_alive(h1)
+    assert pool.free(h1)
+    assert !pool.is_alive(h1)
+    assert !pool.free(h1)
+    let h2 = pool.alloc()
+    assert h2.idx == h1.idx
+    assert h2.gen != h1.gen
+    assert !pool.is_alive(h1)
+    assert pool.is_alive(h2)
+    assert pool.resolve(h2) == .Some(h2.idx.to_u64())
+}
+
+test "SoA particle FX stays finite and bounded" {
+    let fx = engine.fx.FxState.new(1234, 64)
+    fx.trigger_shake(10.0)
+    fx.trigger_flash(1, 0.9)
+    fx.trigger_banner(2, 1.2)
+    fx.spawn_burst(640.0, 300.0, 20, 3, 180.0, 5.0)
+    fx.spawn_burst(std.f32.NAN, std.f32.INFINITY, 10, 4, std.f32.NAN, -5.0)
+    assert fx.particles.len() <= 64
+    for _ in 0..90 {
+        fx.advance(1.0 / 60.0, true)
+        assert fx.all_finite()
+    }
+    assert fx.candle_flicker >= 0.55 && fx.candle_flicker <= 1.25
+    assert fx.shake_amp < 0.1
+}
+
+test "snapshot encodes finite floats and events" {
+    let eb = engine.events.EventBuffer.new(8, 8)
+    eb.push_audio(3, std.f32.NAN, 0.5)
+    eb.push_fx(1, 100.0, 200.0, std.f32.INFINITY, 0.4)
+    let snap = engine.snapshot.SnapshotBuf.new(32)
+    engine.snapshot.encode_events(eb, mut snap)
+    assert snap.get(0) == 1
+    assert snap.get(1) == 1
+    assert snap.len() == 2 + 3 + 5
+}
+
+test "hasher distinguishes order and values" {
+    let h1 = engine.rng.Hasher.new()
+    h1.u32(1)
+    h1.u32(2)
+    let h2 = engine.rng.Hasher.new()
+    h2.u32(2)
+    h2.u32(1)
+    assert h1.finish() != h2.finish()
+}
