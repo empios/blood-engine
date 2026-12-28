@@ -26,34 +26,34 @@ const ACT = {
 };
 
 const CARDS = [
-  { name: "Zardzewiały Sztylet", cost: 1, tag: "ATAK", color: "#c94c42", art: "dagger", desc: "6 obrażeń." },
-  { name: "Woskowa Tarcza", cost: 1, tag: "OSŁONA", color: "#6d9dc5", art: "shield", desc: "+6 Osłony." },
-  { name: "Płomień Zapałki", cost: 1, tag: "ŚWIATŁO", color: "#f0a44b", art: "candle", desc: "4 obr. · +1 Oświecenia · +1 Sanity." },
-  { name: "Szept Ostrza", cost: 1, tag: "KRWAWIENIE", color: "#b63c48", art: "whisper_blade", desc: "4 obr. · 2 Krwawienia." },
-  { name: "Spokojny Oddech", cost: 1, tag: "ODNOWA", color: "#6ea87d", art: "breath", desc: "+3 HP · +2 Sanity · Dobierz 1." },
-  { name: "Rytuał Krwi", cost: 0, tag: "RYTUAŁ", color: "#a166d6", art: "ritual", desc: "−3 Sanity · +1 Zapałka · +1 Ośw. · Dobierz 1." },
-  { name: "Oko Otchłani", cost: 2, tag: "RYTUAŁ", color: "#9a5bc9", art: "eye", desc: "−4 Sanity · 15 obr. · 2 Krwawienia." },
-  { name: "Srebrny Kielich", cost: 2, tag: "ODNOWA", color: "#72b095", art: "chalice", desc: "+7 HP · +4 Sanity · Oczyść 2." },
-  { name: "Lustrzana Pieczęć", cost: 2, tag: "OSŁONA", color: "#79a8d1", art: "mirror", desc: "+11 Osłony · +2 Oświecenia." },
-  { name: "Dzwon Ciszy", cost: 1, tag: "KONTROLA", color: "#c49c59", art: "bell", desc: "5 obr. · +3 Osł. · 2 Strachu." },
-  { name: "Stara Księga", cost: 1, tag: "WIEDZA", color: "#b89b6e", art: "tome", desc: "Dobierz 2 karty · +1 Oświecenia." },
-  { name: "Klątwa: Zgaszony Knot", cost: 1, tag: "KLĄTWA", color: "#5c4a55", art: "snuff", desc: "Wygnaj za 1 zap. (W ręce: −2 Sanity)." },
-  { name: "Klątwa: Szept", cost: 1, tag: "KLĄTWA", color: "#553b4f", art: "curse_whisper", desc: "Wygnaj za 1 zap. (W ręce: −2 HP, −1 San)." },
+  { name: "Nóż Taktyczny", cost: 1, tag: "ATAK", color: "#d64545", art: "knife", desc: "6 obrażeń." },
+  { name: "Płyta Balistyczna", cost: 1, tag: "OBRONA", color: "#68a3ba", art: "kevlar", desc: "+6 Osłony." },
+  { name: "Koktajl Mołotowa", cost: 1, tag: "OGIEŃ", color: "#f08d32", art: "molotov", desc: "4 obr. · +1 Skup. · +1 Odp." },
+  { name: "Maczeta", cost: 1, tag: "KRWAWIENIE", color: "#c93038", art: "machete", desc: "4 obr. · 2 Krwawienia." },
+  { name: "Bandaż i Adrenalina", cost: 1, tag: "MEDYK", color: "#79cc6e", art: "medkit", desc: "+3 HP · +2 Odp. · Dobierz 1." },
+  { name: "Brudna Strzykawka", cost: 0, tag: "RYZYKO", color: "#b6e043", art: "dirty_syringe", desc: "−3 Odp. · +1 Akc. · +1 Sk. · Dob.1" },
+  { name: "Strzelba Kal. 12", cost: 2, tag: "CIĘŻKI", color: "#e04838", art: "shotgun", desc: "−4 Odp. · 15 obr. · 2 Krwaw." },
+  { name: "Surowica Antywirusowa", cost: 2, tag: "LEK", color: "#5cd69a", art: "serum", desc: "+7 HP · +4 Odp. · Oczyść 2." },
+  { name: "Barykada z Drutu", cost: 2, tag: "OBRONA", color: "#80b6c7", art: "wire", desc: "+11 Osłony · +2 Skupienia." },
+  { name: "Granat Błyskowy", cost: 1, tag: "KONTROLA", color: "#d8be37", art: "flashbang", desc: "5 obr. · +3 Osł. · 2 Strachu." },
+  { name: "Teczka CDC", cost: 1, tag: "TAKTYKA", color: "#bfa86b", art: "cdc", desc: "Dobierz 2 karty · +1 Skup." },
+  { name: "Wirus: Gorączka", cost: 1, tag: "ZAKAŻENIE", color: "#8ea832", art: "virus", desc: "Spal (w ręce: −2 Odp.)." },
+  { name: "Mutacja: Nekroza", cost: 1, tag: "ZAKAŻENIE", color: "#a8465d", art: "necrosis", desc: "Spal (w ręce: −2 HP, −1 Odp.)." },
 ];
 
 const ENEMIES = [
-  { name: "Latarnik", title: "Strażnik mgły i gasnących knotów", accent: "#f0a44b", art: "lantern" },
-  { name: "Cień z Lustra", title: "Rozbite odbicie własnego strachu", accent: "#8ea8cc", art: "mirror" },
-  { name: "Dzwonnik", title: "Zwiastun ciężkiej godziny", accent: "#c99a4b", art: "bell" },
-  { name: "Szept ze Studni", title: "Głos spod zimnej wody", accent: "#a474db", art: "well" },
+  { name: "Zainfekowany Sanitariusz", code: "OBJ-017", title: "Oddział ratunkowy · faza agresywna", accent: "#c93838", art: "medic" },
+  { name: "Nosiciel Zarodników", code: "OBJ-042", title: "Pęknięte pęcherze · aerozol bio", accent: "#9be03a", art: "spore" },
+  { name: "Rzeźnik z Izolatki", code: "OBJ-089", title: "Wyłom w skrzydle B · ciężki obiekt", accent: "#d49a35", art: "butcher" },
+  { name: "Pacjent Zero", code: "KOMORA-00", title: "Źródło epidemii · krytyczne zagrożenie", accent: "#8fe34c", art: "patient_zero" },
 ];
 
 const BANNERS = {
-  1: "NOWE SPOTKANIE",
-  2: "TURA WROGA",
-  3: "WRÓG POKONANY",
-  4: "ŚWIT NADCHODZI",
-  5: "ŚWIECA ZGASŁA",
+  1: "NOWY SEKTOR · ALARM BIOHAZARD",
+  2: "ATAK OBIEKTU",
+  3: "OBIEKT ZNEUTRALIZOWANY",
+  4: "KWARANTANNA ZABEZPIECZONA",
+  5: "ZAKAŻENIE KRYTYCZNE · KONIEC",
 };
 
 const floatBuf = new ArrayBuffer(4);
@@ -96,7 +96,8 @@ class BloodGameHost {
     this.toast = "";
     this.toastTimer = 0;
     this.heartbeatCool = 0;
-    this.grainLines = this._makeWoodGrain();
+    this.bloodStains = this._makeBloodStains();
+    this.grimeDrips = this._makeGrimeDrips();
 
     this.el = {
       seed: document.getElementById("seed-display"),
@@ -123,17 +124,42 @@ class BloodGameHost {
     };
   }
 
-  _makeWoodGrain() {
-    const lines = [];
-    let s = 0x51a7c311;
-    for (let i = 0; i < 42; i++) {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      const y = (i / 42) * LOGICAL_H;
-      const wave = ((s & 255) / 255) * 14 - 7;
-      const alpha = 0.04 + (((s >>> 8) & 255) / 255) * 0.05;
-      lines.push({ y, wave, alpha, w: 1 + (s % 2) });
+  _makeBloodStains() {
+    const stains = [];
+    let s = 0x91e10da5;
+    const rand = () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 0xffffffff;
+    };
+    for (let i = 0; i < 24; i++) {
+      const side = i % 2 === 0 ? rand() * 260 : LOGICAL_W - rand() * 260;
+      stains.push({
+        x: side,
+        y: rand() * LOGICAL_H,
+        r: 4 + rand() * 18,
+        drip: rand() * 48,
+        alpha: 0.08 + rand() * 0.16,
+      });
     }
-    return lines;
+    return stains;
+  }
+
+  _makeGrimeDrips() {
+    const drips = [];
+    let s = 0x33a1b79f;
+    const rand = () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 0xffffffff;
+    };
+    for (let i = 0; i < 34; i++) {
+      drips.push({
+        x: rand() * LOGICAL_W,
+        h: 35 + rand() * 145,
+        w: 2 + rand() * 5,
+        alpha: 0.06 + rand() * 0.1,
+      });
+    }
+    return drips;
   }
 
   async init() {
@@ -223,7 +249,7 @@ class BloodGameHost {
       const next = !this.audio.muted;
       this.audio.setMuted(next);
       this.el.btnMute.setAttribute("aria-pressed", String(next));
-      this.el.btnMute.textContent = next ? "♪ Dźwięk: Wył." : "♪ Dźwięk: Wł.";
+      this.el.btnMute.textContent = next ? "♪ Audio: Wył." : "♪ Audio: Wł.";
     });
 
     this.canvas.addEventListener("pointermove", (ev) => {
@@ -309,7 +335,7 @@ class BloodGameHost {
     this.enemyTimer = 0;
     const seed = randomSeed();
     this.dispatch(ACT.RESTART, seed.lo, seed.hi);
-    this._showToast("Nowa partia");
+    this._showToast("Nowy protokół");
   }
 
   startReplay() {
@@ -321,7 +347,7 @@ class BloodGameHost {
     this._refreshSnapshot();
     this._drainEvents();
     this._syncUI();
-    this._showToast(`Replay: 0 / ${total}`);
+    this._showToast(`Nagranie: 0 / ${total}`);
   }
 
   dispatch(kind, argLo, argHi) {
@@ -330,7 +356,7 @@ class BloodGameHost {
     this._drainEvents();
     this._refreshSnapshot();
     if (res === 0) {
-      this._showToast("Ruch niedozwolony (za mało zapałek lub zła faza)");
+      this._showToast("Brak akcji lub nieaktywna faza");
     } else if (this.snap && this.snap.phase === PHASE.ENEMY_TURN && !this.replay.active) {
       this.enemyTimer = 0.52;
     }
@@ -452,7 +478,7 @@ class BloodGameHost {
 
   _showToast(msg) {
     this.toast = msg;
-    this.toastTimer = 1.8;
+    this.toastTimer = 2.0;
   }
 
   _syncUI() {
@@ -465,7 +491,7 @@ class BloodGameHost {
     this.el.btnEndReplay.disabled = replayLen === 0 || this.replay.active;
 
     const sum = s.deckLen + s.hand.length + s.discardLen + s.exiledLen;
-    this.el.infoCards.textContent = `Karty: ${sum}/${s.totalCards}`;
+    this.el.infoCards.textContent = `Talia: ${sum}/${s.totalCards}`;
     this.el.infoChecksum.textContent = `CRC: ${s.checksum.slice(0, 12)}`;
 
     this.el.titlePanel.hidden = s.phase !== PHASE.TITLE;
@@ -478,20 +504,20 @@ class BloodGameHost {
       if (s.phase === PHASE.REWARD) {
         this._buildRewardButtons(s.rewards);
       } else if (s.phase === PHASE.VICTORY) {
-        this.el.endEyebrow.textContent = "ZWYCIĘSTWO";
-        this.el.endTitle.textContent = "Świt przegnał cienie";
-        this.el.endCopy.textContent = `Pokonałeś wszystkie 4 byty. HP: ${s.playerHp}/${s.playerMaxHp}, Poczytalność: ${s.playerSanity}/${s.playerMaxSanity}.`;
+        this.el.endEyebrow.textContent = "EWAKUACJA · SUKCES";
+        this.el.endTitle.textContent = "Sektor oczyszczony";
+        this.el.endCopy.textContent = `Pacjent Zero zneutralizowany. HP: ${s.playerHp}/${s.playerMaxHp}, Odporność: ${s.playerSanity}/${s.playerMaxSanity}.`;
       } else if (s.phase === PHASE.DEFEAT) {
-        const why = s.playerSanity === 0 ? "Umysł uległ szeptom z ciemności." : "Twoje ciało nie przetrwało nocy.";
-        this.el.endEyebrow.textContent = "PORAŻKA";
-        this.el.endTitle.textContent = "Świeca zgasła";
-        this.el.endCopy.textContent = `${why} Pokonane byty: ${s.enemiesDefeated}/4.`;
+        const why = s.playerSanity === 0 ? "Wirus przejął układ nerwowy — mutacja 100%." : "Utrata funkcji życiowych w strefie kwarantanny.";
+        this.el.endEyebrow.textContent = "ZGON · ZAKAŻENIE";
+        this.el.endTitle.textContent = "Brak sygnału";
+        this.el.endCopy.textContent = `${why} Zneutralizowane obiekty: ${s.enemiesDefeated}/4.`;
       }
     }
 
     if (s.phase === PHASE.PLAYER_TURN) {
       const names = s.hand.map((c, i) => `${i + 1}: ${CARDS[c.kind]?.name ?? "?"}`).join(", ");
-      this.el.handA11y.textContent = `Tura ${s.turn}. HP ${s.playerHp}, Sanity ${s.playerSanity}, Zapałki ${s.energy}. Karty: ${names}`;
+      this.el.handA11y.textContent = `Tura ${s.turn}. HP ${s.playerHp}, Odporność ${s.playerSanity}, Akcje ${s.energy}. Karty: ${names}`;
     }
   }
 
@@ -503,7 +529,7 @@ class BloodGameHost {
       btn.type = "button";
       btn.className = "reward-card";
       btn.innerHTML = `
-        <div class="reward-meta"><span>${c.tag}</span><span>[${idx + 1}] · ${c.cost} zap.</span></div>
+        <div class="reward-meta"><span>${c.tag}</span><span>[${idx + 1}] · ${c.cost} akc.</span></div>
         <div class="reward-title">${c.name}</div>
         <div class="reward-desc">${c.desc}</div>
       `;
@@ -532,7 +558,7 @@ class BloodGameHost {
             this.replay.active = false;
             this._showToast("Replay zakończony");
           } else {
-            this._showToast(`Replay: ${this.replay.index} / ${this.replay.total}`);
+            this._showToast(`Nagranie: ${this.replay.index} / ${this.replay.total}`);
           }
           this._refreshSnapshot();
           this._syncUI();
@@ -552,8 +578,8 @@ class BloodGameHost {
       if (this.snap && this.snap.playerSanity > 0 && this.snap.playerSanity <= 8 && this.snap.phase === PHASE.PLAYER_TURN) {
         this.heartbeatCool -= dt;
         if (this.heartbeatCool <= 0) {
-          this.audio.play(7, 0.75, this.snap.playerSanity);
-          this.heartbeatCool = 1.15 + this.snap.playerSanity * 0.08;
+          this.audio.play(7, 0.85, this.snap.playerSanity);
+          this.heartbeatCool = 1.05 + this.snap.playerSanity * 0.08;
         }
       }
     }
@@ -574,388 +600,730 @@ class BloodGameHost {
     ctx.scale(sx, sy);
     ctx.translate(s.shakeX, s.shakeY);
 
-    this._drawTable(ctx, s);
-    this._drawFog(ctx, s);
-    this._drawCandle(ctx, s);
+    this._drawBunker(ctx, s);
+    this._drawSporesAndMist(ctx, s);
+    this._drawBeaconAndLamp(ctx, s);
     this._drawEnemy(ctx, s);
     this._drawPiles(ctx, s);
     this._drawPlayerHud(ctx, s);
     this._drawParticles(ctx, s);
     this._drawHand(ctx, s);
     this._drawPlayedCardAnim(ctx, s);
+    this._drawCracksAndOverlay(ctx, s);
     this._drawFlashAndVignette(ctx, s);
     this._drawBanner(ctx, s);
 
     if (this.toastTimer > 0 && this.toast) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, this.toastTimer);
-      ctx.font = "600 13px system-ui, sans-serif";
-      const tw = Math.max(190, Math.min(360, ctx.measureText(this.toast).width + 32));
-      const tx = LOGICAL_W - tw - 28;
+      ctx.font = "700 12px ui-monospace, monospace";
+      const tw = Math.max(185, Math.min(340, ctx.measureText(this.toast).width + 30));
+      const tx = LOGICAL_W - tw - 26;
       const ty = 22;
-      ctx.fillStyle = "rgba(18, 12, 9, 0.92)";
-      this._roundRect(ctx, tx, ty, tw, 34, 8);
+      ctx.fillStyle = "rgba(10, 15, 12, 0.94)";
+      this._roundRect(ctx, tx, ty, tw, 32, 5);
       ctx.fill();
-      ctx.strokeStyle = "#9c7840";
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "#c2a82e";
+      ctx.lineWidth = 1.4;
       ctx.stroke();
-      ctx.fillStyle = "#efe3cc";
+      ctx.fillStyle = "#e8f0e4";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(this.toast, tx + tw / 2, ty + 17);
+      ctx.fillText(this.toast, tx + tw / 2, ty + 16);
       ctx.restore();
     }
 
     ctx.restore();
   }
 
-  _drawTable(ctx, s) {
+  _drawBunker(ctx, s) {
+    const lowImm = s.playerSanity <= 8;
     const flick = s.candleFlicker;
-    const lowSan = s.playerSanity <= 8;
-    const base = ctx.createRadialGradient(130, 210, 40, 620, 360, 980);
-    if (lowSan) {
-      base.addColorStop(0, `rgba(110, 68, 42, ${0.42 * flick})`);
-      base.addColorStop(0.35, "#231515");
-      base.addColorStop(1, "#090607");
-    } else {
-      base.addColorStop(0, `rgba(138, 86, 38, ${0.44 * flick})`);
-      base.addColorStop(0.4, "#241810");
-      base.addColorStop(1, "#090705");
-    }
-    ctx.fillStyle = base;
+
+    // Cold dirty hospital/bunker concrete backdrop.
+    const bg = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    bg.addColorStop(0, lowImm ? "#181010" : "#111915");
+    bg.addColorStop(0.55, "#0d1210");
+    bg.addColorStop(1, "#050706");
+    ctx.fillStyle = bg;
     ctx.fillRect(-40, -40, LOGICAL_W + 80, LOGICAL_H + 80);
 
-    // Procedural aged wood grain lines.
-    for (const g of this.grainLines) {
-      ctx.strokeStyle = `rgba(12, 7, 4, ${g.alpha})`;
-      ctx.lineWidth = g.w;
+    // Tiled concrete wall grid.
+    ctx.strokeStyle = "rgba(120, 145, 128, 0.08)";
+    ctx.lineWidth = 1.2;
+    for (let x = 0; x <= LOGICAL_W; x += 128) {
       ctx.beginPath();
-      ctx.moveTo(-20, g.y);
-      ctx.bezierCurveTo(380, g.y + g.wave, 880, g.y - g.wave, LOGICAL_W + 20, g.y + g.wave * 0.4);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 455);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= 455; y += 76) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(LOGICAL_W, y);
       ctx.stroke();
     }
 
-    // Subtle inlaid occult circle on the center of the table.
+    // Grime & water leaks dripping down tiles.
+    for (const d of this.grimeDrips) {
+      const dg = ctx.createLinearGradient(d.x, 0, d.x, d.h);
+      dg.addColorStop(0, `rgba(18, 22, 16, ${d.alpha * 2.1})`);
+      dg.addColorStop(1, "rgba(18, 22, 16, 0)");
+      ctx.fillStyle = dg;
+      ctx.fillRect(d.x, 0, d.w, d.h);
+    }
+
+    // Steel blast-door containment arch behind the infected target.
+    ctx.fillStyle = "#101613";
+    ctx.beginPath();
+    ctx.moveTo(420, 455);
+    ctx.lineTo(420, 108);
+    ctx.lineTo(475, 58);
+    ctx.lineTo(805, 58);
+    ctx.lineTo(860, 108);
+    ctx.lineTo(860, 455);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#334039";
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    // Inner bulkhead ribs.
+    ctx.strokeStyle = "rgba(65, 82, 72, 0.35)";
+    ctx.lineWidth = 2;
+    for (let rx = 470; rx <= 810; rx += 68) {
+      ctx.beginPath();
+      ctx.moveTo(rx, 80);
+      ctx.lineTo(rx, 455);
+      ctx.stroke();
+    }
+
+    // Gritty floor deck.
+    const floor = ctx.createLinearGradient(0, 455, 0, LOGICAL_H);
+    floor.addColorStop(0, "#141a16");
+    floor.addColorStop(1, "#060807");
+    ctx.fillStyle = floor;
+    ctx.fillRect(-40, 455, LOGICAL_W + 80, LOGICAL_H - 415);
+
+    // Caution biohazard hazard tape stripe across containment threshold.
     ctx.save();
-    ctx.strokeStyle = lowSan ? "rgba(154, 116, 212, 0.14)" : "rgba(218, 169, 98, 0.11)";
-    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(640, 290, 208, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(640, 290, 192, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.rect(0, 444, LOGICAL_W, 12);
+    ctx.clip();
+    ctx.fillStyle = "#222414";
+    ctx.fillRect(0, 444, LOGICAL_W, 12);
+    ctx.fillStyle = lowImm ? "#9c2828" : "#b89f28";
+    for (let hx = -20; hx < LOGICAL_W + 40; hx += 34) {
+      ctx.beginPath();
+      ctx.moveTo(hx, 456);
+      ctx.lineTo(hx + 16, 456);
+      ctx.lineTo(hx + 28, 444);
+      ctx.lineTo(hx + 12, 444);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
+
+    // Overhead volumetric fluorescent beam onto enemy.
+    const cone = ctx.createRadialGradient(640, 60, 10, 640, 260, 390);
+    cone.addColorStop(0, lowImm ? `rgba(210, 58, 48, ${0.26 * flick})` : `rgba(170, 224, 184, ${0.22 * flick})`);
+    cone.addColorStop(0.55, lowImm ? `rgba(130, 32, 32, ${0.08 * flick})` : `rgba(110, 165, 118, ${0.06 * flick})`);
+    cone.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(490, 0);
+    ctx.lineTo(790, 0);
+    ctx.lineTo(960, 455);
+    ctx.lineTo(320, 455);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dried blood splatters on side walls.
+    for (const st of this.bloodStains) {
+      ctx.fillStyle = `rgba(118, 16, 18, ${st.alpha})`;
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      ctx.fill();
+      if (st.drip > 8) {
+        ctx.fillRect(st.x - 1.5, st.y, 3, st.drip);
+      }
+    }
   }
 
-  _drawFog(ctx, s) {
+  _drawSporesAndMist(ctx, s) {
     ctx.save();
     for (let i = 0; i < 4; i++) {
-      const fx = ((s.fogOffset * (0.4 + i * 0.18) + i * 360) % (LOGICAL_W + 460)) - 230;
-      const fy = 110 + i * 115;
-      const grad = ctx.createRadialGradient(fx, fy, 10, fx, fy, 260);
-      grad.addColorStop(0, s.playerSanity <= 8 ? "rgba(98, 72, 128, 0.085)" : "rgba(182, 152, 118, 0.045)");
+      const fx = ((s.fogOffset * (0.45 + i * 0.2) + i * 360) % (LOGICAL_W + 460)) - 230;
+      const fy = 120 + i * 105;
+      const grad = ctx.createRadialGradient(fx, fy, 12, fx, fy, 260);
+      grad.addColorStop(0, s.playerSanity <= 8 ? "rgba(145, 195, 58, 0.085)" : "rgba(128, 168, 134, 0.05)");
       grad.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.ellipse(fx, fy, 280, 90, 0, 0, Math.PI * 2);
+      ctx.ellipse(fx, fy, 290, 96, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
   }
 
-  _drawCandle(ctx, s) {
-    const cx = 112;
-    const cy = 262;
+  _drawBeaconAndLamp(ctx, s) {
     const f = s.candleFlicker;
+    const alarmPulse = 0.5 + 0.5 * Math.sin(s.time * (s.playerSanity <= 8 ? 9.5 : 3.4));
 
-    // Warm halo.
-    const halo = ctx.createRadialGradient(cx, cy - 58, 6, cx, cy - 58, 220 * f);
-    halo.addColorStop(0, `rgba(255, 205, 115, ${0.34 * f})`);
-    halo.addColorStop(0.38, `rgba(225, 125, 42, ${0.14 * f})`);
-    halo.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = halo;
+    // Broken fluorescent tube fixture at top center.
+    ctx.fillStyle = "#222925";
+    ctx.fillRect(510, 0, 260, 12);
+    ctx.fillStyle = f > 0.72 ? `rgba(215, 245, 224, ${0.85 * f})` : "rgba(95, 118, 102, 0.28)";
+    ctx.fillRect(522, 8, 236, 7);
+
+    // Pulsing red biohazard strobe beacon on left concrete column.
+    const bx = 112;
+    const by = 188;
+    const glow = ctx.createRadialGradient(bx, by, 6, bx, by, 175 * (0.7 + 0.3 * alarmPulse));
+    glow.addColorStop(0, `rgba(255, 52, 42, ${0.38 * alarmPulse})`);
+    glow.addColorStop(0.4, `rgba(180, 22, 22, ${0.14 * alarmPulse})`);
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(cx, cy - 58, 220 * f, 0, Math.PI * 2);
+    ctx.arc(bx, by, 175, 0, Math.PI * 2);
     ctx.fill();
 
-    // Brass saucer.
-    ctx.fillStyle = "#5a4224";
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 16, 46, 13, 0, 0, Math.PI * 2);
+    // Wall mount + biohazard cage.
+    ctx.fillStyle = "#1b201e";
+    this._roundRect(ctx, bx - 22, by + 16, 44, 18, 4);
     ctx.fill();
-    ctx.strokeStyle = "#9c7840";
+    ctx.fillStyle = alarmPulse > 0.4 ? "#ff3b2e" : "#5a1515";
+    ctx.beginPath();
+    ctx.arc(bx, by, 16, Math.PI, 0);
+    ctx.lineTo(bx + 16, by + 18);
+    ctx.lineTo(bx - 16, by + 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#4c5750";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Beeswax pillar.
-    const wax = ctx.createLinearGradient(cx - 20, cy, cx + 20, cy);
-    wax.addColorStop(0, "#b89f74");
-    wax.addColorStop(0.45, "#ead9b4");
-    wax.addColorStop(1, "#7b6444");
-    ctx.fillStyle = wax;
-    this._roundRect(ctx, cx - 18, cy - 42, 36, 58, 6);
-    ctx.fill();
+    // Printed BIOHAZARD plate under beacon.
+    ctx.fillStyle = "#c2a82e";
+    ctx.fillRect(bx - 42, by + 44, 84, 24);
+    ctx.fillStyle = "#10100c";
+    ctx.font = "900 10px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("BIOHAZARD", bx, by + 60);
 
-    // Wax drip.
-    ctx.fillStyle = "#e2cfa6";
-    ctx.beginPath();
-    ctx.roundRect(cx - 12, cy - 34, 6, 22, 3);
-    ctx.roundRect(cx + 6, cy - 30, 5, 14, 3);
-    ctx.fill();
-
-    // Wick.
-    ctx.strokeStyle = "#1b1410";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - 42);
-    ctx.lineTo(cx, cy - 53);
-    ctx.stroke();
-
-    // Flame.
-    const sway = Math.sin(s.time * 9.5) * 2.2 * f;
+    // Subtle REC CAM-04 stamp top-left.
     ctx.save();
-    ctx.fillStyle = "#f28e2b";
+    ctx.textAlign = "left";
+    ctx.fillStyle = alarmPulse > 0.5 ? "#e03e3e" : "#612020";
     ctx.beginPath();
-    ctx.moveTo(cx, cy - 49);
-    ctx.quadraticCurveTo(cx - 13, cy - 64, cx + sway, cy - 86 * (0.93 + 0.08 * f));
-    ctx.quadraticCurveTo(cx + 13, cy - 64, cx, cy - 49);
+    ctx.arc(40, 28, 5.5, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.fillStyle = "#fff1b8";
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - 51);
-    ctx.quadraticCurveTo(cx - 6, cy - 61, cx + sway * 0.5, cy - 72);
-    ctx.quadraticCurveTo(cx + 6, cy - 61, cx, cy - 51);
-    ctx.fill();
+    ctx.fillStyle = "#cbd6ca";
+    ctx.font = "700 12px ui-monospace, monospace";
+    ctx.fillText("REC · CAM-04 · SEKTOR ZERO", 54, 32);
     ctx.restore();
   }
 
   _drawEnemy(ctx, s) {
     const e = ENEMIES[s.enemyId] || ENEMIES[0];
     const ex = 640;
-    const ey = 215 + s.enemyBob;
+    const ey = 232 + s.enemyBob * 0.9;
 
-    // Encounter header.
+    // Header.
     ctx.save();
     ctx.textAlign = "center";
-    ctx.fillStyle = "#b7a48a";
-    ctx.font = "600 12px system-ui, sans-serif";
-    ctx.fillText(`SPOTKANIE ${s.encounter + 1} / 4  ·  TURA ${Math.max(1, s.turn)}`, ex, 42);
-    ctx.fillStyle = "#efe3cc";
-    ctx.font = "700 28px Georgia, serif";
-    ctx.fillText(e.name, ex, 72);
-    ctx.fillStyle = "#b7a48a";
-    ctx.font = "italic 13px Georgia, serif";
+    ctx.fillStyle = e.accent;
+    ctx.font = "700 11px ui-monospace, monospace";
+    ctx.fillText(`${e.code}  ·  SEKTOR ${s.encounter + 1}/4  ·  TURA ${Math.max(1, s.turn)}`, ex, 42);
+    ctx.fillStyle = "#eef2eb";
+    ctx.font = "900 22px system-ui, sans-serif";
+    ctx.fillText(e.name.toUpperCase(), ex, 72);
+    ctx.fillStyle = "#9aab9c";
+    ctx.font = "500 12px ui-monospace, monospace";
     ctx.fillText(e.title, ex, 92);
     ctx.restore();
 
-    // Enemy aura.
-    const aura = ctx.createRadialGradient(ex, ey, 20, ex, ey, 132);
-    aura.addColorStop(0, `${e.accent}33`);
-    aura.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = aura;
+    // Floor contact shadow.
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
     ctx.beginPath();
-    ctx.arc(ex, ey, 132, 0, Math.PI * 2);
+    ctx.ellipse(ex, 324, 96, 18, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Procedural portrait per enemy.
     ctx.save();
     ctx.translate(ex, ey);
-    if (e.art === "lantern") {
-      // Hooded silhouette.
-      ctx.fillStyle = "#16110e";
-      ctx.beginPath();
-      ctx.moveTo(-64, 90);
-      ctx.quadraticCurveTo(-55, -35, 0, -78);
-      ctx.quadraticCurveTo(55, -35, 64, 90);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "#6c5234";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      // Glowing eyes in hood.
-      ctx.fillStyle = "#f0a44b";
-      ctx.beginPath();
-      ctx.ellipse(-14, -18, 6, 3, -0.15, 0, Math.PI * 2);
-      ctx.ellipse(14, -18, 6, 3, 0.15, 0, Math.PI * 2);
-      ctx.fill();
-      // Lantern.
-      const swing = Math.sin(s.time * 2.4) * 5;
-      ctx.strokeStyle = "#9d7a42";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(42, -8);
-      ctx.lineTo(54 + swing, 14);
-      ctx.stroke();
-      ctx.fillStyle = "#f0a44b";
-      this._roundRect(ctx, 39 + swing, 14, 30, 44, 6);
-      ctx.fill();
-      ctx.strokeStyle = "#3f2e1c";
-      ctx.stroke();
-      ctx.fillStyle = "#1e120a";
-      ctx.beginPath();
-      ctx.ellipse(54 + swing, 36, 9, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#fff1b8";
-      ctx.beginPath();
-      ctx.arc(54 + swing, 36, 3, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (e.art === "mirror") {
-      ctx.fillStyle = "#222933";
-      ctx.beginPath();
-      ctx.ellipse(0, 4, 68, 86, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#9d8968";
-      ctx.lineWidth = 8;
-      ctx.stroke();
-      // Cracked lines.
-      ctx.strokeStyle = "#cbd8e6";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-22, -60);
-      ctx.lineTo(4, -12);
-      ctx.lineTo(38, 12);
-      ctx.moveTo(4, -12);
-      ctx.lineTo(-32, 28);
-      ctx.stroke();
-      // Watching shadow silhouette inside mirror.
-      ctx.fillStyle = "#0e1118";
-      ctx.beginPath();
-      ctx.arc(0, -10, 26, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#d4e6ff";
-      ctx.beginPath();
-      ctx.arc(-9, -12, 3.5, 0, Math.PI * 2);
-      ctx.arc(9, -12, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (e.art === "bell") {
-      ctx.strokeStyle = "#6e5c42";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(0, -96);
-      ctx.lineTo(0, -64);
-      ctx.stroke();
-      ctx.fillStyle = "#4b3b24";
-      ctx.beginPath();
-      ctx.moveTo(-30, -56);
-      ctx.quadraticCurveTo(-48, 22, -74, 56);
-      ctx.lineTo(74, 56);
-      ctx.quadraticCurveTo(48, 22, 30, -56);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "#c99a4b";
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.fillStyle = "#f0c869";
-      ctx.beginPath();
-      ctx.arc(Math.sin(s.time * 2.8) * 10, 62, 12, 0, Math.PI * 2);
-      ctx.fill();
-      // Occult glyph.
-      ctx.strokeStyle = "#d9a955";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 18, 0, Math.PI * 2);
-      ctx.moveTo(0, -24);
-      ctx.lineTo(0, 24);
-      ctx.stroke();
+    if (e.art === "medic") {
+      this._drawZombieMedic(ctx, s.time);
+    } else if (e.art === "spore") {
+      this._drawSporeCarrier(ctx, s.time);
+    } else if (e.art === "butcher") {
+      this._drawButcher(ctx, s.time);
     } else {
-      // Szept ze Studni: dark well rim + glowing watching eyes.
-      ctx.fillStyle = "#17141f";
-      ctx.beginPath();
-      ctx.ellipse(0, 10, 82, 56, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#6d627d";
-      ctx.lineWidth = 8;
-      ctx.stroke();
-      ctx.fillStyle = "#08060c";
-      ctx.beginPath();
-      ctx.ellipse(0, 12, 68, 42, 0, 0, Math.PI * 2);
-      ctx.fill();
-      const eyes = [[-36, 4], [-14, -10], [10, 2], [32, -8], [22, 22], [-22, 24], [0, 14]];
-      eyes.forEach(([ox, oy], idx) => {
-        const blink = Math.sin(s.time * 2.1 + idx * 1.4) > -0.82;
-        ctx.fillStyle = idx === 6 ? "#e0c2ff" : "#a474db";
-        ctx.beginPath();
-        ctx.ellipse(ox, oy, 8, blink ? 4.5 : 0.8, 0, 0, Math.PI * 2);
-        ctx.fill();
-        if (blink) {
-          ctx.fillStyle = "#09060c";
-          ctx.beginPath();
-          ctx.arc(ox, oy, 2.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      });
+      this._drawPatientZero(ctx, s.time);
     }
     ctx.restore();
 
     // Enemy HP bar.
-    const bw = 270;
+    const bw = 290;
     const bx = ex - bw / 2;
-    const by = 324;
-    ctx.fillStyle = "rgba(12, 8, 7, 0.88)";
-    this._roundRect(ctx, bx, by, bw, 24, 6);
+    const by = 336;
+    ctx.fillStyle = "rgba(8, 12, 10, 0.92)";
+    this._roundRect(ctx, bx, by, bw, 25, 4);
     ctx.fill();
-    ctx.strokeStyle = "#7f6239";
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "#4c5c52";
+    ctx.lineWidth = 1.6;
     ctx.stroke();
     const ratio = s.enemyMaxHp > 0 ? s.enemyHp / s.enemyMaxHp : 0;
-    ctx.fillStyle = "#9d2f2e";
-    this._roundRect(ctx, bx + 2, by + 2, Math.max(0, (bw - 4) * ratio), 20, 4);
+    ctx.fillStyle = "#a82424";
+    this._roundRect(ctx, bx + 2, by + 2, Math.max(0, (bw - 4) * ratio), 21, 3);
     ctx.fill();
-    ctx.fillStyle = "#fff5e6";
-    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.fillStyle = "#fff4f2";
+    ctx.font = "800 12px ui-monospace, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(`HP ${s.enemyHp} / ${s.enemyMaxHp}`, ex, by + 12);
+    ctx.fillText(`HP OBIEKTU  ${s.enemyHp} / ${s.enemyMaxHp}`, ex, by + 13);
 
-    // Enemy status pills.
-    this._drawStatusRow(ctx, ex, by + 38, s.enemyWard, s.enemyBleed, s.enemyFear, s.enemyLucidity, true);
+    this._drawStatusRow(ctx, ex, by + 36, s.enemyWard, s.enemyBleed, s.enemyFear, s.enemyLucidity, true);
 
-    // Intent telegraph badge to the right of the enemy.
+    // Enemy intent telegraph panel.
     if (s.phase !== PHASE.TITLE && s.enemyHp > 0) {
-      const ix = 820;
+      const ix = 824;
       const iy = 186;
       ctx.save();
-      ctx.fillStyle = "rgba(18, 12, 10, 0.9)";
-      this._roundRect(ctx, ix, iy, 198, 74, 10);
+      ctx.fillStyle = "rgba(10, 14, 12, 0.92)";
+      this._roundRect(ctx, ix, iy, 224, 78, 6);
       ctx.fill();
       ctx.strokeStyle = e.accent;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
       ctx.fillStyle = e.accent;
-      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.font = "800 11px ui-monospace, monospace";
       ctx.textAlign = "left";
-      ctx.fillText("ZAMIAR WROGA", ix + 14, iy + 18);
-      ctx.fillStyle = "#efe3cc";
-      ctx.font = "700 15px system-ui, sans-serif";
+      ctx.fillText("ZAMIAR OBIEKTU", ix + 14, iy + 20);
+      ctx.fillStyle = "#edf2ea";
+      ctx.font = "800 15px system-ui, sans-serif";
       const parts = [];
       if (s.intentDmg > 0) parts.push(`Atak ${s.intentDmg}`);
-      if (s.intentSanity > 0) parts.push(`−${s.intentSanity} San`);
+      if (s.intentSanity > 0) parts.push(`−${s.intentSanity} Odp.`);
       if (s.intentWard > 0) parts.push(`Osłona +${s.intentWard}`);
-      ctx.fillText(parts.join(" · ") || "Rytuał", ix + 14, iy + 40);
-      ctx.fillStyle = "#b7a48a";
-      ctx.font = "500 12px system-ui, sans-serif";
+      ctx.fillText(parts.join(" · ") || "Mutacja", ix + 14, iy + 43);
+      ctx.fillStyle = "#a3b3a4";
+      ctx.font = "500 11.5px ui-monospace, monospace";
       let note = "";
       if (s.intentKind === 4) note = `+${s.intentStatus} Krwawienia`;
       else if (s.intentKind === 5) note = `+${s.intentStatus} Strachu`;
-      else if (s.intentKind === 6) note = "Wrzuca Klątwę do talii!";
-      else if (s.intentKind === 2) note = "Uderza w poczytalność";
-      else if (s.intentKind === 1) note = "Ciężkie uderzenie";
-      ctx.fillText(note, ix + 14, iy + 59);
+      else if (s.intentKind === 6) note = "Zakaża talię wirusem!";
+      else if (s.intentKind === 2) note = "Rozpyla patogen!";
+      else if (s.intentKind === 1) note = "Miażdżące uderzenie";
+      ctx.fillText(note, ix + 14, iy + 63);
       ctx.restore();
     }
   }
 
+  _drawZombieMedic(ctx, t) {
+    const twitch = Math.sin(t * 6.8) * 1.8;
+    const sway = Math.sin(t * 1.9) * 3;
+
+    // Back hunched shoulder shadow & torn scrubs coat.
+    const coat = ctx.createLinearGradient(-70, -25, 70, 95);
+    coat.addColorStop(0, "#1c2d29");
+    coat.addColorStop(0.45, "#263a35");
+    coat.addColorStop(1, "#0d1412");
+    ctx.fillStyle = coat;
+    ctx.beginPath();
+    ctx.moveTo(-58, 96);
+    ctx.lineTo(-68, 22);
+    ctx.quadraticCurveTo(-58, -16, -24, -28);
+    ctx.lineTo(18, -32);
+    ctx.quadraticCurveTo(56, -20, 68, 18);
+    ctx.lineTo(62, 96);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#0a0f0e";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Jagged blood-soaked surgical gown tear + exposed collarbone.
+    ctx.fillStyle = "#520d11";
+    ctx.beginPath();
+    ctx.moveTo(-18, -24);
+    ctx.lineTo(22, -22);
+    ctx.lineTo(34, 18);
+    ctx.quadraticCurveTo(18, 56, 8, 96);
+    ctx.lineTo(-22, 96);
+    ctx.quadraticCurveTo(-30, 38, -18, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#8a151b";
+    ctx.beginPath();
+    ctx.moveTo(-6, -12);
+    ctx.lineTo(12, -8);
+    ctx.lineTo(6, 48);
+    ctx.lineTo(-10, 32);
+    ctx.closePath();
+    ctx.fill();
+    // Stained ID badge.
+    ctx.fillStyle = "#b8b4a0";
+    ctx.fillRect(-38, 12, 16, 12);
+    ctx.fillStyle = "#7a1414";
+    ctx.fillRect(-36, 14, 12, 3);
+
+    // Skeletal angled left arm with gnarled reaching claws.
+    ctx.fillStyle = "#4b564a";
+    ctx.beginPath();
+    ctx.moveTo(-58, -6);
+    ctx.lineTo(-90, 26 + sway);
+    ctx.lineTo(-78, 76 + sway);
+    ctx.lineTo(-64, 72 + sway);
+    ctx.lineTo(-72, 30 + sway);
+    ctx.lineTo(-46, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#1b221b";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    // Clawed fingers.
+    ctx.strokeStyle = "#7c8778";
+    ctx.lineWidth = 3;
+    for (let f = -1; f <= 2; f++) {
+      ctx.beginPath();
+      ctx.moveTo(-74 + f * 5, 72 + sway);
+      ctx.lineTo(-80 + f * 7, 94 + sway);
+      ctx.stroke();
+    }
+
+    // Dangling IV tube.
+    ctx.strokeStyle = "#7da893";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-30, 8);
+    ctx.bezierCurveTo(-68, 22, -62, 70, -34, 88);
+    ctx.stroke();
+
+    // Right arm thrusting bloodied bone-scalpel upward.
+    ctx.fillStyle = "#525e50";
+    ctx.beginPath();
+    ctx.moveTo(54, -8);
+    ctx.lineTo(86, 16 - sway * 0.6);
+    ctx.lineTo(74, 58 - sway * 0.6);
+    ctx.lineTo(60, 52 - sway * 0.6);
+    ctx.lineTo(68, 22 - sway * 0.6);
+    ctx.lineTo(44, 14);
+    ctx.closePath();
+    ctx.fill();
+    // Gleaming serrated surgical blade.
+    ctx.fillStyle = "#c7d0cf";
+    ctx.beginPath();
+    ctx.moveTo(64, 48 - sway * 0.6);
+    ctx.lineTo(96, 2 - sway * 0.6);
+    ctx.lineTo(78, 52 - sway * 0.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#b3171d";
+    ctx.beginPath();
+    ctx.moveTo(76, 30 - sway * 0.6);
+    ctx.lineTo(95, 4 - sway * 0.6);
+    ctx.lineTo(82, 34 - sway * 0.6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Chiaroscuro necrotic skull/head tilted unnaturally.
+    ctx.save();
+    ctx.translate(twitch, -54);
+    ctx.rotate(-0.12 + Math.sin(t * 2.0) * 0.06);
+
+    const skull = ctx.createRadialGradient(-8, -16, 4, 2, 4, 44);
+    skull.addColorStop(0, "#97a38e");
+    skull.addColorStop(0.55, "#596354");
+    skull.addColorStop(1, "#1e241d");
+    ctx.fillStyle = skull;
+    ctx.beginPath();
+    ctx.moveTo(-26, -12);
+    ctx.quadraticCurveTo(-30, -40, 0, -40);
+    ctx.quadraticCurveTo(30, -40, 26, -10);
+    ctx.lineTo(22, 16);
+    ctx.lineTo(14, 34);
+    ctx.lineTo(-14, 34);
+    ctx.lineTo(-22, 14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bloodstained scrub cap & torn skin veins.
+    ctx.fillStyle = "#20332e";
+    ctx.beginPath();
+    ctx.moveTo(-28, -18);
+    ctx.quadraticCurveTo(0, -48, 28, -18);
+    ctx.lineTo(22, -14);
+    ctx.quadraticCurveTo(0, -24, -22, -14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Deep sunken orbits + bloodshot glowing pupils.
+    ctx.fillStyle = "#0a0707";
+    ctx.beginPath();
+    ctx.ellipse(-11, -7, 8.5, 6.5, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(11, -5, 7.5, 8.5, -0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ff4a36";
+    ctx.beginPath();
+    ctx.arc(-10, -7, 2.0, 0, Math.PI * 2);
+    ctx.arc(11, -4, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Skeletal nasal cavity.
+    ctx.fillStyle = "#171212";
+    ctx.beginPath();
+    ctx.moveTo(0, 1);
+    ctx.lineTo(-4, 10);
+    ctx.lineTo(4, 10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Torn gaping bloody jaw + uneven teeth.
+    ctx.fillStyle = "#210508";
+    ctx.beginPath();
+    ctx.moveTo(-15, 16);
+    ctx.quadraticCurveTo(0, 12, 15, 16);
+    ctx.lineTo(12, 32);
+    ctx.quadraticCurveTo(0, 36, -12, 32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#c9bfa0";
+    for (let tx = -11; tx <= 9; tx += 5) {
+      ctx.fillRect(tx, 15, 3.2, 5);
+      ctx.fillRect(tx + 1, 28, 3.2, 4);
+    }
+
+    // Dangling torn surgical mask hanging off one ear.
+    ctx.fillStyle = "#5f7d76";
+    ctx.beginPath();
+    ctx.moveTo(14, 12);
+    ctx.lineTo(28, 4);
+    ctx.lineTo(24, 28);
+    ctx.lineTo(10, 34);
+    ctx.closePath();
+    ctx.fill();
+
+    // Blood streaks pouring from jaw.
+    ctx.fillStyle = "#941117";
+    ctx.fillRect(-8, 30, 3.5, 28);
+    ctx.fillRect(3, 32, 3, 20);
+    ctx.fillRect(10, 29, 2.2, 14);
+    ctx.restore();
+  }
+
+  _drawSporeCarrier(ctx, t) {
+    const pulse = 1 + 0.08 * Math.sin(t * 4.5);
+    // Hunched rotting body mass.
+    ctx.fillStyle = "#353f2f";
+    ctx.beginPath();
+    ctx.moveTo(-78, 96);
+    ctx.quadraticCurveTo(-84, -30, -10, -56);
+    ctx.quadraticCurveTo(78, -42, 82, 96);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#1c2418";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Glowing ruptured viral pustules/sacs.
+    const sacs = [
+      [-34, -22, 22], [28, -32, 26], [42, 16, 18], [-44, 24, 16], [6, 18, 20], [-8, -50, 15],
+    ];
+    sacs.forEach(([sx, sy, sr], idx) => {
+      const p = sr * (0.94 + 0.08 * Math.sin(t * 3.8 + idx * 1.1));
+      ctx.fillStyle = idx % 2 === 0 ? "#8de034" : "#c7d92e";
+      ctx.beginPath();
+      ctx.arc(sx, sy, p, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(35, 58, 12, 0.55)";
+      ctx.beginPath();
+      ctx.arc(sx + 3, sy + 2, p * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Skeletal exposed ribs peeking through flesh.
+    ctx.strokeStyle = "#c8c2a6";
+    ctx.lineWidth = 3;
+    for (let ry = 10; ry <= 48; ry += 12) {
+      ctx.beginPath();
+      ctx.moveTo(-22, ry);
+      ctx.quadraticCurveTo(0, ry + 6, 20, ry - 2);
+      ctx.stroke();
+    }
+
+    // Mutated split jaw head.
+    ctx.fillStyle = "#5c6b4d";
+    ctx.beginPath();
+    ctx.ellipse(-8, -34, 26, 28, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#17200d";
+    ctx.beginPath();
+    ctx.moveTo(-24, -28);
+    ctx.lineTo(14, -18);
+    ctx.lineTo(-4, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#e8ff6e";
+    ctx.beginPath();
+    ctx.arc(-18, -42, 4 * pulse, 0, Math.PI * 2);
+    ctx.arc(2, -46, 3 * pulse, 0, Math.PI * 2);
+    ctx.arc(-4, -36, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _drawButcher(ctx, t) {
+    const heave = Math.sin(t * 2.4) * 4;
+    // Massive broad shoulders + bloodied butcher apron.
+    ctx.fillStyle = "#2b2321";
+    ctx.beginPath();
+    ctx.moveTo(-92, 98);
+    ctx.lineTo(-82, -26 + heave);
+    ctx.lineTo(-32, -52 + heave);
+    ctx.lineTo(36, -52 + heave);
+    ctx.lineTo(84, -22 + heave);
+    ctx.lineTo(94, 98);
+    ctx.closePath();
+    ctx.fill();
+
+    // Yellow-brown torn hazmat apron stained dark crimson.
+    ctx.fillStyle = "#7a662f";
+    ctx.fillRect(-46, -18 + heave, 92, 114);
+    ctx.fillStyle = "#5e0f14";
+    ctx.beginPath();
+    ctx.moveTo(-40, -4 + heave);
+    ctx.quadraticCurveTo(2, 46, -24, 96);
+    ctx.lineTo(38, 96);
+    ctx.quadraticCurveTo(32, 24, 24, -10 + heave);
+    ctx.closePath();
+    ctx.fill();
+
+    // Iron chains across chest.
+    ctx.strokeStyle = "#7d888c";
+    ctx.lineWidth = 4;
+    ctx.setLineDash([7, 4]);
+    ctx.beginPath();
+    ctx.moveTo(-70, -14 + heave);
+    ctx.lineTo(72, 48 + heave);
+    ctx.moveTo(72, -16 + heave);
+    ctx.lineTo(-70, 44 + heave);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Giant serrated cleaver.
+    ctx.save();
+    ctx.translate(74, 20 + heave);
+    ctx.rotate(-0.35 + Math.sin(t * 2.2) * 0.08);
+    ctx.fillStyle = "#9da4a8";
+    ctx.fillRect(-6, -90, 42, 74);
+    ctx.fillStyle = "#7a1115";
+    ctx.fillRect(14, -90, 22, 58);
+    ctx.fillStyle = "#2b1c14";
+    ctx.fillRect(-2, -16, 12, 34);
+    ctx.restore();
+
+    // Bolted iron mask head.
+    ctx.fillStyle = "#574a44";
+    ctx.beginPath();
+    ctx.ellipse(0, -64 + heave, 32, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#33393d";
+    this._roundRect(ctx, -28, -58 + heave, 56, 28, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#181a1c";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Slits leaking glow.
+    ctx.fillStyle = "#ff5c3b";
+    ctx.fillRect(-16, -72 + heave, 10, 4);
+    ctx.fillRect(6, -72 + heave, 10, 4);
+    // Blood leaking through cage grate.
+    ctx.fillStyle = "#9e1417";
+    for (let gx = -18; gx <= 18; gx += 9) {
+      ctx.fillRect(gx, -56 + heave, 3, 24);
+    }
+  }
+
+  _drawPatientZero(ctx, t) {
+    const pulse = 1 + 0.12 * Math.sin(t * 6.2);
+    // Shattered cylindrical containment tank behind boss.
+    ctx.fillStyle = "rgba(42, 118, 62, 0.25)";
+    ctx.fillRect(-86, -84, 172, 178);
+    ctx.strokeStyle = "#5c8c68";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(-86, -84, 172, 178);
+    // Tank jagged glass crack silhouette.
+    ctx.fillStyle = "rgba(180, 240, 200, 0.18)";
+    ctx.beginPath();
+    ctx.moveTo(-86, -84);
+    ctx.lineTo(-28, -84);
+    ctx.lineTo(-56, -24);
+    ctx.lineTo(-86, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(86, -84);
+    ctx.lineTo(36, -84);
+    ctx.lineTo(64, -18);
+    ctx.lineTo(86, 20);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tangled black bio-cables.
+    ctx.strokeStyle = "#161b18";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(-64, -84);
+    ctx.bezierCurveTo(-110, -20, -90, 40, -20, 4);
+    ctx.moveTo(64, -84);
+    ctx.bezierCurveTo(116, -24, 96, 46, 20, 8);
+    ctx.stroke();
+
+    // Mutated elongated torso & oozing ribs.
+    ctx.fillStyle = "#3b1b24";
+    ctx.beginPath();
+    ctx.moveTo(-58, 92);
+    ctx.quadraticCurveTo(-76, -12, -16, -42);
+    ctx.quadraticCurveTo(72, -16, 62, 92);
+    ctx.closePath();
+    ctx.fill();
+
+    // Exposed pulsing bio-heart core.
+    ctx.fillStyle = "#a6ff3d";
+    ctx.beginPath();
+    ctx.arc(0, 18, 22 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#d92128";
+    ctx.beginPath();
+    ctx.arc(0, 18, 13 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Multi-eyed apex bioweapon head.
+    ctx.fillStyle = "#5c4a52";
+    ctx.beginPath();
+    ctx.ellipse(0, -48, 38, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1d0408";
+    ctx.beginPath();
+    ctx.ellipse(0, -34, 24, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const eyes = [[-22, -58], [-10, -64], [2, -58], [16, -63], [24, -52], [-16, -48]];
+    eyes.forEach(([ox, oy], i) => {
+      ctx.fillStyle = i % 2 === 0 ? "#b8ff38" : "#ff4238";
+      ctx.beginPath();
+      ctx.arc(ox, oy, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
   _drawStatusRow(ctx, cx, cy, ward, bleed, fear, lucidity, center = true) {
     const items = [];
-    if (ward > 0) items.push({ txt: `Osłona ${ward}`, bg: "#20394d", border: "#6d9dc5" });
-    if (bleed > 0) items.push({ txt: `Krwawienie ${bleed}`, bg: "#4a191b", border: "#d15454" });
-    if (fear > 0) items.push({ txt: `Strach ${fear}`, bg: "#4a3316", border: "#e09f48" });
-    if (lucidity > 0) items.push({ txt: `✦ Ośw. ${lucidity}`, bg: "#3d2f18", border: "#f2ca6b" });
+    if (ward > 0) items.push({ txt: `Osłona ${ward}`, bg: "#1a333d", border: "#6ca3b8" });
+    if (bleed > 0) items.push({ txt: `Krwawienie ${bleed}`, bg: "#471416", border: "#d93d3d" });
+    if (fear > 0) items.push({ txt: `Strach ${fear}`, bg: "#423311", border: "#d8be37" });
+    if (lucidity > 0) items.push({ txt: `Skupienie ${lucidity}`, bg: "#1f381c", border: "#8fe34c" });
     if (!items.length) return;
     ctx.save();
-    ctx.font = "700 12px system-ui, sans-serif";
+    ctx.font = "700 11.5px ui-monospace, monospace";
     const gap = 8;
     const widths = items.map((it) => ctx.measureText(it.txt).width + 18);
     const totalW = widths.reduce((a, b) => a + b, 0) + gap * (items.length - 1);
@@ -963,12 +1331,12 @@ class BloodGameHost {
     items.forEach((it, idx) => {
       const w = widths[idx];
       ctx.fillStyle = it.bg;
-      this._roundRect(ctx, x, cy, w, 22, 11);
+      this._roundRect(ctx, x, cy, w, 22, 4);
       ctx.fill();
       ctx.strokeStyle = it.border;
       ctx.lineWidth = 1.2;
       ctx.stroke();
-      ctx.fillStyle = "#f4ebda";
+      ctx.fillStyle = "#eef4eb";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(it.txt, x + w / 2, cy + 11);
@@ -978,90 +1346,80 @@ class BloodGameHost {
   }
 
   _drawPiles(ctx, s) {
-    // Deck stack on bottom-left.
-    this._drawMiniPile(ctx, 56, 512, "TALIA", s.deckLen, "#5c4328");
-    // Discard + Exiled on right side.
-    this._drawMiniPile(ctx, 1132, 412, "ODRZUCONE", s.discardLen, "#4a332b");
+    this._drawMiniPile(ctx, 56, 514, "TALIA", s.deckLen, "#2a352e", "#6ca3b8");
+    this._drawMiniPile(ctx, 1132, 408, "ZUŻYTE", s.discardLen, "#2b211f", "#b87a52");
     if (s.exiledLen > 0) {
-      this._drawMiniPile(ctx, 1132, 512, "WYGNANE", s.exiledLen, "#3e2c4a");
+      this._drawMiniPile(ctx, 1132, 510, "SPALONE", s.exiledLen, "#2c2f1b", "#9be03a");
     }
   }
 
-  _drawMiniPile(ctx, x, y, label, count, color) {
+  _drawMiniPile(ctx, x, y, label, count, color, border) {
     ctx.save();
     ctx.fillStyle = color;
-    this._roundRect(ctx, x, y, 92, 74, 8);
+    this._roundRect(ctx, x, y, 96, 74, 6);
     ctx.fill();
-    ctx.strokeStyle = "#9c7a48";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
-    ctx.fillStyle = "#fff1d6";
-    ctx.font = "700 22px Georgia, serif";
+    ctx.fillStyle = "#eef4eb";
+    ctx.font = "900 24px ui-monospace, monospace";
     ctx.textAlign = "center";
-    ctx.fillText(String(count), x + 46, y + 36);
-    ctx.fillStyle = "#d5c2a6";
-    ctx.font = "700 10px system-ui, sans-serif";
-    ctx.fillText(label, x + 46, y + 58);
+    ctx.fillText(String(count), x + 48, y + 36);
+    ctx.fillStyle = "#b7c4b8";
+    ctx.font = "700 10px ui-monospace, monospace";
+    ctx.fillText(label, x + 48, y + 58);
     ctx.restore();
   }
 
   _drawPlayerHud(ctx, s) {
-    // Player panel left-mid.
     const x = 42;
-    const y = 340;
+    const y = 328;
     ctx.save();
-    ctx.fillStyle = "rgba(16, 11, 9, 0.88)";
-    this._roundRect(ctx, x, y, 220, 144, 10);
+    ctx.fillStyle = "rgba(10, 15, 12, 0.92)";
+    this._roundRect(ctx, x, y, 234, 150, 6);
     ctx.fill();
-    ctx.strokeStyle = s.playerSanity <= 8 ? "#9a74d4" : "#7f6239";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = s.playerSanity <= 8 ? "#9be03a" : "#3f4d45";
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    // HP bar.
-    this._drawBar(ctx, x + 14, y + 18, 192, 22, s.playerHp, s.playerMaxHp, "#a83232", `♥ HP  ${s.playerHp}/${s.playerMaxHp}`);
-    // Sanity bar.
-    this._drawBar(ctx, x + 14, y + 50, 192, 22, s.playerSanity, s.playerMaxSanity, "#7c52b8", `◈ Sanity  ${s.playerSanity}/${s.playerMaxSanity}`);
+    this._drawBar(ctx, x + 14, y + 16, 206, 22, s.playerHp, s.playerMaxHp, "#b32929", `HP  ${s.playerHp}/${s.playerMaxHp}`);
+    this._drawBar(ctx, x + 14, y + 48, 206, 22, s.playerSanity, s.playerMaxSanity, "#598c2b", `ODPORNOŚĆ  ${s.playerSanity}/${s.playerMaxSanity}`);
 
-    // Matchsticks (Energy).
-    ctx.fillStyle = "#b7a48a";
-    ctx.font = "700 11px system-ui, sans-serif";
+    // Brass 12-gauge shotgun shells representing Action/Energy points.
+    ctx.fillStyle = "#b7c4b8";
+    ctx.font = "700 11px ui-monospace, monospace";
     ctx.textAlign = "left";
-    ctx.fillText(`ZAPAŁKI  ${s.energy}/${s.maxEnergy}`, x + 14, y + 92);
+    ctx.fillText(`AKCJE / AMMO  ${s.energy}/${s.maxEnergy}`, x + 14, y + 90);
     for (let i = 0; i < Math.max(s.maxEnergy, s.energy); i++) {
-      const mx = x + 18 + i * 24;
+      const mx = x + 18 + i * 28;
       const my = y + 102;
       const lit = i < s.energy;
-      ctx.fillStyle = lit ? "#d2a266" : "#3a2d24";
-      ctx.fillRect(mx, my + 8, 5, 22);
-      ctx.fillStyle = lit ? "#f29b38" : "#2b211b";
-      ctx.beginPath();
-      ctx.arc(mx + 2.5, my + 6, 4.8, 0, Math.PI * 2);
-      ctx.fill();
-      if (lit) {
-        ctx.fillStyle = "#fff1b8";
-        ctx.beginPath();
-        ctx.arc(mx + 2.5, my + 5, 2, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.fillStyle = lit ? "#b82d2d" : "#222624";
+      ctx.fillRect(mx, my, 16, 24);
+      ctx.fillStyle = lit ? "#d8be37" : "#404540";
+      ctx.fillRect(mx, my + 24, 16, 9);
+      ctx.strokeStyle = lit ? "#f0d965" : "#333935";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(mx, my, 16, 33);
     }
 
     ctx.restore();
-    this._drawStatusRow(ctx, x + 4, y + 150, s.playerWard, s.playerBleed, s.playerFear, s.playerLucidity, false);
+    this._drawStatusRow(ctx, x + 2, y + 156, s.playerWard, s.playerBleed, s.playerFear, s.playerLucidity, false);
   }
 
   _drawBar(ctx, x, y, w, h, val, max, fill, label) {
-    ctx.fillStyle = "#160f0c";
-    this._roundRect(ctx, x, y, w, h, 5);
+    ctx.fillStyle = "#080b09";
+    this._roundRect(ctx, x, y, w, h, 3);
     ctx.fill();
-    ctx.strokeStyle = "#4c3926";
+    ctx.strokeStyle = "#334039";
     ctx.lineWidth = 1;
     ctx.stroke();
     const ratio = max > 0 ? Math.max(0, Math.min(1, val / max)) : 0;
     ctx.fillStyle = fill;
-    this._roundRect(ctx, x + 2, y + 2, (w - 4) * ratio, h - 4, 4);
+    this._roundRect(ctx, x + 2, y + 2, (w - 4) * ratio, h - 4, 2);
     ctx.fill();
-    ctx.fillStyle = "#fff6e8";
-    ctx.font = "700 12px system-ui, sans-serif";
+    ctx.fillStyle = "#f4f7f2";
+    ctx.font = "800 11.5px ui-monospace, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, x + w / 2, y + h / 2);
@@ -1088,66 +1446,69 @@ class BloodGameHost {
       this.cardRects.push({ x, y, w: cw, h: ch });
 
       ctx.save();
-      if (!canPlay && s.phase === PHASE.PLAYER_TURN) ctx.globalAlpha = 0.65;
-      // Card shadow.
-      ctx.fillStyle = "rgba(0,0,0,0.52)";
-      this._roundRect(ctx, x + 4, y + 8, cw, ch, 10);
+      if (!canPlay && s.phase === PHASE.PLAYER_TURN) ctx.globalAlpha = 0.6;
+      ctx.fillStyle = "rgba(0,0,0,0.62)";
+      this._roundRect(ctx, x + 4, y + 8, cw, ch, 6);
       ctx.fill();
 
-      // Aged parchment body.
+      // Tactical field-dossier cardstock.
       const body = ctx.createLinearGradient(x, y, x, y + ch);
-      body.addColorStop(0, "#2d2118");
-      body.addColorStop(1, "#18110c");
+      body.addColorStop(0, def.tag === "ZAKAŻENIE" ? "#262d18" : "#1c2420");
+      body.addColorStop(1, def.tag === "ZAKAŻENIE" ? "#161a0e" : "#101512");
       ctx.fillStyle = body;
-      this._roundRect(ctx, x, y, cw, ch, 10);
+      this._roundRect(ctx, x, y, cw, ch, 6);
       ctx.fill();
 
-      ctx.strokeStyle = isHover ? "#f5be67" : canPlay ? def.color : "#4c3b2c";
+      ctx.strokeStyle = isHover ? "#d8be37" : canPlay ? def.color : "#344038";
       ctx.lineWidth = isHover ? 2.6 : 1.8;
       ctx.stroke();
 
-      // Cost badge.
-      ctx.fillStyle = canPlay ? "#6b3e19" : "#2e241d";
+      // Top biohazard/class stripe.
+      ctx.fillStyle = def.color;
+      ctx.fillRect(x + 2, y + 2, cw - 4, 4);
+
+      // Cost badge (brass shell rim).
+      ctx.fillStyle = canPlay ? "#8a2222" : "#282e2b";
       ctx.beginPath();
-      ctx.arc(x + 20, y + 20, 13, 0, Math.PI * 2);
+      ctx.arc(x + 20, y + 22, 12.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#f0a44b";
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "#d8be37";
+      ctx.lineWidth = 1.6;
       ctx.stroke();
-      ctx.fillStyle = "#fff5dd";
-      ctx.font = "700 13px system-ui, sans-serif";
+      ctx.fillStyle = "#fff8df";
+      ctx.font = "900 13px ui-monospace, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(String(def.cost), x + 20, y + 20);
+      ctx.fillText(String(def.cost), x + 20, y + 22);
 
-      // Keybind badge.
-      ctx.fillStyle = "#a38d70";
-      ctx.font = "600 10px ui-monospace, monospace";
+      // Keybind stamp.
+      ctx.fillStyle = "#8fa192";
+      ctx.font = "700 10px ui-monospace, monospace";
       ctx.textAlign = "right";
-      ctx.fillText(`[${i + 1}]`, x + cw - 10, y + 18);
+      ctx.fillText(`[${i + 1}]`, x + cw - 9, y + 21);
 
-      // Procedural vector art medallion.
-      ctx.fillStyle = "rgba(10, 7, 5, 0.72)";
-      this._roundRect(ctx, x + 14, y + 38, cw - 28, 70, 6);
+      // Art box.
+      ctx.fillStyle = "rgba(6, 10, 8, 0.78)";
+      this._roundRect(ctx, x + 12, y + 40, cw - 24, 68, 4);
       ctx.fill();
       ctx.strokeStyle = `${def.color}66`;
       ctx.lineWidth = 1;
       ctx.stroke();
-      this._drawCardArt(ctx, def.art, x + cw / 2, y + 73, def.color);
+      this._drawCardArt(ctx, def.art, x + cw / 2, y + 74, def.color);
 
-      // Tag + Title.
+      // Tag + Name + Description.
       ctx.textAlign = "center";
       ctx.fillStyle = def.color;
-      ctx.font = "700 9.5px system-ui, sans-serif";
-      ctx.fillText(def.tag, x + cw / 2, y + 120);
+      ctx.font = "800 9.5px ui-monospace, monospace";
+      ctx.fillText(def.tag, x + cw / 2, y + 122);
 
-      ctx.fillStyle = "#f2e7d2";
-      ctx.font = "700 12px Georgia, serif";
-      this._wrapText(ctx, def.name, x + cw / 2, y + 136, cw - 16, 13);
+      ctx.fillStyle = "#eef4eb";
+      ctx.font = "800 11.5px system-ui, sans-serif";
+      this._wrapText(ctx, def.name, x + cw / 2, y + 137, cw - 14, 13);
 
-      ctx.fillStyle = "#c0ae95";
-      ctx.font = "400 10px system-ui, sans-serif";
-      this._wrapText(ctx, def.desc, x + cw / 2, y + 160, cw - 16, 12.5);
+      ctx.fillStyle = "#b0beb2";
+      ctx.font = "500 10px system-ui, sans-serif";
+      this._wrapText(ctx, def.desc, x + cw / 2, y + 166, cw - 14, 12.5);
 
       ctx.restore();
     }
@@ -1158,144 +1519,173 @@ class BloodGameHost {
     ctx.translate(cx, cy);
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     switch (art) {
-      case "dagger":
+      case "knife":
         ctx.beginPath();
-        ctx.moveTo(0, -24);
-        ctx.lineTo(7, 4);
-        ctx.lineTo(-7, 4);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillRect(-13, 4, 26, 4);
-        ctx.fillRect(-3, 8, 6, 14);
-        break;
-      case "shield":
-        ctx.beginPath();
-        ctx.moveTo(0, -22);
-        ctx.lineTo(20, -12);
-        ctx.lineTo(15, 10);
-        ctx.lineTo(0, 23);
-        ctx.lineTo(-15, 10);
-        ctx.lineTo(-20, -12);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, 0, 5, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      case "candle":
-        ctx.fillStyle = "#e8d5ae";
-        ctx.fillRect(-6, -4, 12, 24);
-        ctx.fillStyle = "#f0a44b";
-        ctx.beginPath();
-        ctx.moveTo(0, -6);
-        ctx.quadraticCurveTo(-9, -15, 0, -26);
-        ctx.quadraticCurveTo(9, -15, 0, -6);
-        ctx.fill();
-        break;
-      case "whisper_blade":
-        ctx.beginPath();
-        ctx.moveTo(-14, 18);
-        ctx.lineTo(16, -18);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(10, 4);
-        ctx.quadraticCurveTo(18, 16, 10, 22);
-        ctx.quadraticCurveTo(2, 16, 10, 4);
-        ctx.fill();
-        break;
-      case "breath":
-        ctx.beginPath();
-        ctx.arc(0, 0, 14, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(-22, 0);
-        ctx.quadraticCurveTo(0, -18, 22, 0);
-        ctx.quadraticCurveTo(0, 18, -22, 0);
-        ctx.stroke();
-        break;
-      case "ritual":
-        ctx.beginPath();
-        ctx.arc(0, 0, 18, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(0, -20);
-        ctx.lineTo(16, 12);
-        ctx.lineTo(-16, 12);
-        ctx.closePath();
-        ctx.stroke();
-        break;
-      case "eye":
-        ctx.beginPath();
-        ctx.moveTo(-26, 0);
-        ctx.quadraticCurveTo(0, -20, 26, 0);
-        ctx.quadraticCurveTo(0, 20, -26, 0);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, 0, 8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#120c14";
-        ctx.beginPath();
-        ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      case "chalice":
-        ctx.beginPath();
-        ctx.moveTo(-14, -18);
+        ctx.moveTo(-18, 16);
         ctx.lineTo(14, -18);
-        ctx.lineTo(8, 2);
-        ctx.lineTo(-8, 2);
+        ctx.lineTo(18, -10);
+        ctx.lineTo(-8, 18);
+        ctx.closePath();
+        ctx.fillStyle = "#cbd4d0";
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.fillRect(-19, 10, 12, 10);
+        ctx.fillStyle = "#a81818";
+        ctx.fillRect(6, -14, 5, 10);
+        break;
+      case "kevlar":
+        ctx.beginPath();
+        ctx.moveTo(-16, -18);
+        ctx.lineTo(-6, -18);
+        ctx.lineTo(-4, -12);
+        ctx.lineTo(4, -12);
+        ctx.lineTo(6, -18);
+        ctx.lineTo(16, -18);
+        ctx.lineTo(20, 4);
+        ctx.lineTo(14, 20);
+        ctx.lineTo(-14, 20);
+        ctx.lineTo(-20, 4);
         ctx.closePath();
         ctx.stroke();
-        ctx.fillRect(-2, 2, 4, 15);
-        ctx.fillRect(-10, 17, 20, 4);
+        ctx.fillRect(-10, -4, 20, 14);
         break;
-      case "mirror":
+      case "molotov":
+        ctx.fillStyle = "#4d6b47";
+        ctx.fillRect(-8, -2, 16, 22);
+        ctx.fillRect(-3, -14, 6, 12);
+        ctx.fillStyle = "#f08d32";
         ctx.beginPath();
-        ctx.ellipse(0, 0, 16, 22, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.moveTo(0, -10);
+        ctx.quadraticCurveTo(-12, -22, 2, -28);
+        ctx.quadraticCurveTo(14, -18, 0, -10);
+        ctx.fill();
+        ctx.fillStyle = "#fff1a6";
         ctx.beginPath();
-        ctx.moveTo(-8, -14);
-        ctx.lineTo(6, 0);
-        ctx.lineTo(-4, 14);
-        ctx.stroke();
-        break;
-      case "bell":
-        ctx.beginPath();
-        ctx.moveTo(-10, -16);
-        ctx.quadraticCurveTo(-18, 6, -20, 14);
-        ctx.lineTo(20, 14);
-        ctx.quadraticCurveTo(18, 6, 10, -16);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, 18, 4, 0, Math.PI * 2);
+        ctx.arc(0, -18, 4, 0, Math.PI * 2);
         ctx.fill();
         break;
-      case "tome":
-        ctx.strokeRect(-20, -14, 18, 28);
-        ctx.strokeRect(2, -14, 18, 28);
-        break;
-      case "snuff":
-        ctx.fillStyle = "#8a7b82";
-        ctx.fillRect(-5, -2, 10, 22);
-        ctx.strokeStyle = "#b89cb0";
+      case "machete":
+        ctx.fillStyle = "#c8cfd1";
         ctx.beginPath();
-        ctx.moveTo(0, -4);
-        ctx.quadraticCurveTo(10, -14, 2, -24);
+        ctx.moveTo(-22, 14);
+        ctx.lineTo(16, -20);
+        ctx.lineTo(24, -12);
+        ctx.lineTo(-8, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#a31418";
+        ctx.beginPath();
+        ctx.arc(12, 8, 4, 0, Math.PI * 2);
+        ctx.arc(4, 16, 3, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case "medkit":
+        ctx.fillStyle = "#dce6dc";
+        ctx.fillRect(-18, -14, 36, 28);
+        ctx.fillStyle = "#c42929";
+        ctx.fillRect(-4, -9, 8, 18);
+        ctx.fillRect(-9, -4, 18, 8);
+        break;
+      case "dirty_syringe":
+        ctx.rotate(-0.65);
+        ctx.strokeStyle = "#b6e043";
+        ctx.strokeRect(-14, -6, 26, 12);
+        ctx.fillStyle = "#8fe34c";
+        ctx.fillRect(-10, -4, 14, 8);
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(26, 0);
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(-24, 0);
         ctx.stroke();
+        break;
+      case "shotgun":
+        ctx.fillStyle = "#9da8a3";
+        ctx.fillRect(-26, -6, 46, 6);
+        ctx.fillStyle = "#5c3b24";
+        ctx.fillRect(-26, 0, 18, 9);
+        ctx.fillStyle = "#e04838";
+        ctx.beginPath();
+        ctx.moveTo(20, -3);
+        ctx.lineTo(30, -11);
+        ctx.lineTo(26, -3);
+        ctx.lineTo(32, 3);
+        ctx.lineTo(22, 2);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      case "serum":
+        ctx.strokeStyle = "#5cd69a";
+        ctx.strokeRect(-8, -10, 16, 28);
+        ctx.fillStyle = "#5cd69a";
+        ctx.fillRect(-6, 0, 12, 16);
+        ctx.fillStyle = "#d8e6df";
+        ctx.fillRect(-6, -16, 12, 6);
+        break;
+      case "wire":
+        ctx.beginPath();
+        ctx.moveTo(-26, -8);
+        ctx.lineTo(26, -8);
+        ctx.moveTo(-26, 8);
+        ctx.lineTo(26, 8);
+        ctx.stroke();
+        for (let wx = -18; wx <= 18; wx += 12) {
+          ctx.beginPath();
+          ctx.moveTo(wx - 4, -14);
+          ctx.lineTo(wx + 4, 14);
+          ctx.moveTo(wx + 4, -14);
+          ctx.lineTo(wx - 4, 14);
+          ctx.stroke();
+        }
+        break;
+      case "flashbang":
+        ctx.fillStyle = "#57615a";
+        ctx.fillRect(-9, -12, 18, 26);
+        ctx.fillStyle = "#d8be37";
+        ctx.fillRect(-9, -3, 18, 6);
+        ctx.strokeRect(-14, -18, 10, 6);
+        break;
+      case "cdc":
+        ctx.fillStyle = "#7a2c24";
+        ctx.fillRect(-18, -14, 36, 28);
+        ctx.fillStyle = "#d8be37";
+        ctx.fillRect(-18, -18, 14, 5);
+        ctx.fillStyle = "#eee6cc";
+        ctx.fillRect(-10, -4, 20, 3);
+        ctx.fillRect(-10, 3, 14, 3);
+        break;
+      case "virus":
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fill();
+        for (let a = 0; a < 8; a++) {
+          const ang = (a / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * 10, Math.sin(ang) * 10);
+          ctx.lineTo(Math.cos(ang) * 20, Math.sin(ang) * 20);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(Math.cos(ang) * 21, Math.sin(ang) * 21, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
         break;
       default:
+        // Biohazard necrosis emblem.
         ctx.beginPath();
-        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.arc(0, -6, 9, 0, Math.PI * 2);
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(-10, -6);
-        ctx.lineTo(10, 6);
-        ctx.moveTo(10, -6);
-        ctx.lineTo(-10, 6);
+        ctx.arc(-8, 8, 9, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(8, 8, 9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#0e120f";
+        ctx.beginPath();
+        ctx.arc(0, 3, 4, 0, Math.PI * 2);
+        ctx.fill();
         break;
     }
     ctx.restore();
@@ -1306,18 +1696,18 @@ class BloodGameHost {
     const def = CARDS[s.cardPlayKind] || CARDS[0];
     const t = s.cardPlayAnim;
     ctx.save();
-    ctx.globalAlpha = t * 0.9;
+    ctx.globalAlpha = t * 0.92;
     ctx.translate(640, 360 + t * 90);
-    ctx.scale(0.9 + (1 - t) * 0.25, 0.9 + (1 - t) * 0.25);
-    ctx.fillStyle = "#1d140e";
-    this._roundRect(ctx, -58, -80, 116, 160, 10);
+    ctx.scale(0.92 + (1 - t) * 0.25, 0.92 + (1 - t) * 0.25);
+    ctx.fillStyle = "#141b17";
+    this._roundRect(ctx, -60, -82, 120, 164, 6);
     ctx.fill();
     ctx.strokeStyle = def.color;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.6;
     ctx.stroke();
     this._drawCardArt(ctx, def.art, 0, -14, def.color);
-    ctx.fillStyle = "#f2e7d2";
-    ctx.font = "700 11px Georgia, serif";
+    ctx.fillStyle = "#eef4eb";
+    ctx.font = "800 11px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(def.name, 0, 48);
     ctx.restore();
@@ -1326,14 +1716,14 @@ class BloodGameHost {
   _drawParticles(ctx, s) {
     ctx.save();
     for (const p of s.particles) {
-      let col = `rgba(245, 195, 110, ${p.alpha})`;
-      if (p.kind === 1) col = `rgba(255, 182, 76, ${p.alpha})`;
-      else if (p.kind === 2) col = `rgba(218, 198, 168, ${p.alpha * 0.4})`;
-      else if (p.kind === 3) col = `rgba(196, 48, 48, ${p.alpha})`;
-      else if (p.kind === 4) col = `rgba(255, 148, 46, ${p.alpha})`;
-      else if (p.kind === 5) col = `rgba(122, 178, 224, ${p.alpha})`;
-      else if (p.kind === 6) col = `rgba(166, 120, 232, ${p.alpha})`;
-      else if (p.kind === 7) col = `rgba(116, 194, 142, ${p.alpha})`;
+      let col = `rgba(180, 224, 150, ${p.alpha})`;
+      if (p.kind === 1) col = `rgba(255, 198, 90, ${p.alpha})`; // lamp spark
+      else if (p.kind === 2) col = `rgba(148, 212, 108, ${p.alpha * 0.45})`; // viral spore
+      else if (p.kind === 3) col = `rgba(210, 28, 30, ${p.alpha})`; // arterial blood
+      else if (p.kind === 4) col = `rgba(255, 130, 36, ${p.alpha})`; // molotov fire
+      else if (p.kind === 5) col = `rgba(116, 184, 212, ${p.alpha})`; // armor spark
+      else if (p.kind === 6) col = `rgba(146, 228, 56, ${p.alpha})`; // bio-pathogen
+      else if (p.kind === 7) col = `rgba(92, 214, 154, ${p.alpha})`; // antivirus mist
       ctx.fillStyle = col;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
@@ -1342,21 +1732,41 @@ class BloodGameHost {
     ctx.restore();
   }
 
+  _drawCracksAndOverlay(ctx, s) {
+    // Cracked quarantine glass in top-right corner + subtle scanlines.
+    ctx.save();
+    ctx.strokeStyle = "rgba(210, 232, 220, 0.14)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(LOGICAL_W - 14, 120);
+    ctx.lineTo(LOGICAL_W - 68, 168);
+    ctx.lineTo(LOGICAL_W - 110, 152);
+    ctx.moveTo(LOGICAL_W - 68, 168);
+    ctx.lineTo(LOGICAL_W - 84, 214);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(0, 0, 0, 0.1)";
+    for (let y = 0; y < LOGICAL_H; y += 4) {
+      ctx.fillRect(0, y, LOGICAL_W, 1);
+    }
+    ctx.restore();
+  }
+
   _drawFlashAndVignette(ctx, s) {
     if (s.flashAlpha > 0.01) {
-      let color = "255, 80, 60";
-      if (s.flashKind === 2) color = "140, 88, 210";
-      else if (s.flashKind === 3) color = "108, 162, 218";
-      else if (s.flashKind === 4) color = "108, 186, 132";
-      ctx.fillStyle = `rgba(${color}, ${s.flashAlpha * 0.32})`;
+      let color = "220, 32, 32";
+      if (s.flashKind === 2) color = "132, 218, 52"; // toxic green viral flash
+      else if (s.flashKind === 3) color = "108, 168, 198";
+      else if (s.flashKind === 4) color = "86, 208, 148";
+      ctx.fillStyle = `rgba(${color}, ${s.flashAlpha * 0.34})`;
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     }
 
-    const lowSan = s.playerSanity <= 8;
-    const pulse = lowSan ? 0.06 * Math.sin(s.time * 5.2) : 0;
-    const vig = ctx.createRadialGradient(640, 340, lowSan ? 240 : 310, 640, 360, 760);
+    const lowImm = s.playerSanity <= 8;
+    const pulse = lowImm ? 0.08 * Math.sin(s.time * 6.5) : 0;
+    const vig = ctx.createRadialGradient(640, 340, lowImm ? 230 : 320, 640, 360, 760);
     vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, lowSan ? `rgba(18, 6, 26, ${0.84 + pulse})` : "rgba(0,0,0,0.74)");
+    vig.addColorStop(1, lowImm ? `rgba(52, 8, 8, ${0.84 + pulse})` : "rgba(0,0,0,0.72)");
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
   }
@@ -1366,21 +1776,21 @@ class BloodGameHost {
     const alpha = Math.min(1, s.bannerTimer * 1.4);
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = "rgba(10, 7, 6, 0.72)";
-    ctx.fillRect(0, 250, LOGICAL_W, 56);
-    ctx.strokeStyle = "#9c7840";
-    ctx.lineWidth = 1.4;
+    ctx.fillStyle = "rgba(8, 12, 10, 0.8)";
+    ctx.fillRect(0, 248, LOGICAL_W, 56);
+    ctx.strokeStyle = "#c2a82e";
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(260, 250);
-    ctx.lineTo(1020, 250);
-    ctx.moveTo(260, 306);
-    ctx.lineTo(1020, 306);
+    ctx.moveTo(220, 248);
+    ctx.lineTo(1060, 248);
+    ctx.moveTo(220, 304);
+    ctx.lineTo(1060, 304);
     ctx.stroke();
-    ctx.fillStyle = "#f2dfbc";
-    ctx.font = "700 24px Georgia, serif";
+    ctx.fillStyle = "#f2eed8";
+    ctx.font = "900 22px ui-monospace, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(BANNERS[s.bannerKind], LOGICAL_W / 2, 278);
+    ctx.fillText(BANNERS[s.bannerKind], LOGICAL_W / 2, 276);
     ctx.restore();
   }
 

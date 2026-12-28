@@ -1,19 +1,19 @@
-// Procedural Web Audio synthesizer driven strictly by engine AudioEvent records.
-// Zero external audio assets.
+// Procedural Web Audio synthesizer for SEKTOR ZERO (zombie / biohazard survival horror).
+// Triggered strictly by engine AudioEvent records; zero external audio assets.
 
 const CUE = {
-  CARD_RUSTLE: 1,
-  MATCH_FIRE: 2,
-  HIT: 3,
-  WARD: 4,
-  HEAL: 5,
-  SANITY_DRAIN: 6,
-  HEARTBEAT: 7,
-  BELL: 8,
-  CURSE: 9,
-  VICTORY: 10,
-  DEFEAT: 11,
-  REJECT: 12,
+  CARD_RUSTLE: 1,     // dossier / gear slide
+  MATCH_FIRE: 2,      // molotov / flare ignition
+  HIT: 3,             // shotgun / machete wet impact
+  WARD: 4,            // ballistic plate / steel door clank
+  HEAL: 5,            // medical injector hiss + clean pulse
+  SANITY_DRAIN: 6,    // viral cough / Geiger bio-static
+  HEARTBEAT: 7,       // panic heartbeat + respirator pulse
+  BELL: 8,            // quarantine klaxon / bulkhead slam
+  CURSE: 9,           // biohazard contamination alarm + zombie growl
+  VICTORY: 10,        // safe-room clearance chord
+  DEFEAT: 11,         // ECG flatline drop
+  REJECT: 12,         // empty magazine dry click
 };
 
 export class HorrorAudio {
@@ -42,10 +42,10 @@ export class HorrorAudio {
   }
 
   _buildNoise() {
-    const len = this.ctx.sampleRate * 1.2;
+    const len = this.ctx.sampleRate * 1.4;
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = buf.getChannelData(0);
-    let seed = 0x12345678;
+    let seed = 0x5f3759df;
     for (let i = 0; i < len; i++) {
       seed = (seed * 1664525 + 1013904223) >>> 0;
       data[i] = (seed / 0xffffffff) * 2 - 1;
@@ -60,55 +60,68 @@ export class HorrorAudio {
 
     switch (cueId) {
       case CUE.CARD_RUSTLE:
-        this._noiseBurst(now, 0.085, 1600, 2.2, 0.07 * vol);
+        // Tactical gear/folder shuffle + faint metallic click.
+        this._noiseBurst(now, 0.075, 2200, 1.8, 0.065 * vol);
         break;
       case CUE.MATCH_FIRE:
-        this._noiseBurst(now, 0.22, 950, 0.9, 0.14 * vol);
-        this._tone(now, "triangle", 190, 95, 0.2, 0.06 * vol);
+        // Molotov whoosh + roaring flare crackle.
+        this._noiseBurst(now, 0.34, 720, 0.7, 0.16 * vol);
+        this._tone(now, "sawtooth", 140, 58, 0.28, 0.075 * vol);
         break;
       case CUE.HIT:
-        this._tone(now, "sawtooth", 145, 42, 0.16, 0.15 * vol);
-        this._noiseBurst(now, 0.11, 420, 1.0, 0.13 * vol);
+        // Brutal gunshot / blade crunch impact.
+        this._noiseBurst(now, 0.14, 340, 0.7, 0.19 * vol);
+        this._tone(now, "sawtooth", 160, 34, 0.18, 0.18 * vol);
         break;
       case CUE.WARD:
-        this._tone(now, "sine", 520, 480, 0.24, 0.08 * vol);
-        this._tone(now, "triangle", 780, 740, 0.19, 0.05 * vol);
+        // Heavy steel barricade clank.
+        this._tone(now, "square", 320, 210, 0.1, 0.07 * vol);
+        this._tone(now + 0.02, "triangle", 640, 590, 0.24, 0.06 * vol);
         break;
       case CUE.HEAL:
-        this._tone(now, "sine", 330, 396, 0.35, 0.07 * vol);
-        this._tone(now + 0.06, "sine", 495, 528, 0.42, 0.05 * vol);
+        // Pneumatic med-injector hiss + crisp sterile tone.
+        this._noiseBurst(now, 0.16, 4200, 2.2, 0.06 * vol);
+        this._tone(now + 0.08, "sine", 520, 660, 0.25, 0.06 * vol);
         break;
       case CUE.SANITY_DRAIN:
-        this._tone(now, "sine", 415, 290, 0.55, 0.08 * vol);
-        this._tone(now, "sine", 431, 273, 0.55, 0.06 * vol);
-        this._noiseBurst(now, 0.42, 2400, 4.0, 0.045 * vol);
+        // Geiger clicks + sickly viral drone.
+        this._noiseBurst(now, 0.38, 1900, 3.6, 0.07 * vol);
+        this._tone(now, "sawtooth", 118, 86, 0.45, 0.07 * vol);
+        this._geiger(now, 0.35, 0.06 * vol);
         break;
       case CUE.HEARTBEAT: {
         const ms = performance.now();
-        if (ms - this.lastHeartbeatMs < 650) return;
+        if (ms - this.lastHeartbeatMs < 620) return;
         this.lastHeartbeatMs = ms;
-        this._tone(now, "sine", 78, 36, 0.14, 0.24 * vol);
-        this._tone(now + 0.18, "sine", 68, 34, 0.16, 0.18 * vol);
+        this._tone(now, "sine", 74, 32, 0.13, 0.26 * vol);
+        this._tone(now + 0.17, "sine", 62, 30, 0.15, 0.2 * vol);
         break;
       }
       case CUE.BELL:
-        this._bell(now, param > 0.25 ? 164.8 : 138.6, 1.6, 0.14 * vol);
+        // Heavy quarantine bulkhead slam + short low klaxon pulse.
+        this._noiseBurst(now, 0.22, 180, 0.6, 0.16 * vol);
+        this._klaxon(now, param > 0.25 ? 210 : 165, 0.48, 0.11 * vol);
         break;
       case CUE.CURSE:
-        this._tone(now, "sawtooth", 196, 138.6, 0.48, 0.09 * vol);
-        this._tone(now, "triangle", 277.2, 185, 0.48, 0.06 * vol);
+        // Biohazard double beep + low infected rasping growl.
+        this._tone(now, "square", 880, 880, 0.08, 0.06 * vol);
+        this._tone(now + 0.12, "square", 660, 620, 0.12, 0.06 * vol);
+        this._tone(now + 0.05, "sawtooth", 96, 52, 0.48, 0.1 * vol);
         break;
       case CUE.VICTORY:
-        this._bell(now, 220, 1.8, 0.12 * vol);
-        this._bell(now + 0.22, 277.2, 2.0, 0.1 * vol);
-        this._bell(now + 0.44, 329.6, 2.2, 0.11 * vol);
+        // Quarantine clearance triad.
+        this._tone(now, "triangle", 261.6, 261.6, 0.45, 0.1 * vol);
+        this._tone(now + 0.16, "triangle", 329.6, 329.6, 0.5, 0.1 * vol);
+        this._tone(now + 0.32, "triangle", 392.0, 392.0, 0.75, 0.12 * vol);
         break;
       case CUE.DEFEAT:
-        this._bell(now, 98, 2.6, 0.18 * vol);
-        this._bell(now + 0.45, 73.4, 3.0, 0.16 * vol);
+        // ECG flatline tone fading into static.
+        this._tone(now, "sine", 990, 985, 1.5, 0.08 * vol);
+        this._noiseBurst(now + 0.4, 1.1, 1400, 1.1, 0.06 * vol);
         break;
       case CUE.REJECT:
-        this._tone(now, "square", 120, 88, 0.07, 0.045 * vol);
+        // Dry empty-chamber click.
+        this._noiseBurst(now, 0.03, 3200, 3.0, 0.09 * vol);
         break;
       default:
         break;
@@ -122,12 +135,12 @@ export class HorrorAudio {
     osc.frequency.setValueAtTime(freq0, start);
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq1), start + dur);
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(gainPeak, start + 0.012);
+    gain.gain.linearRampToValueAtTime(gainPeak, start + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(start);
-    osc.stop(start + dur + 0.02);
+    osc.stop(start + dur + 0.03);
   }
 
   _noiseBurst(start, dur, centerFreq, q, gainPeak) {
@@ -140,7 +153,7 @@ export class HorrorAudio {
     filter.Q.setValueAtTime(q, start);
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(gainPeak, start + 0.01);
+    gain.gain.linearRampToValueAtTime(gainPeak, start + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
     src.connect(filter);
     filter.connect(gain);
@@ -148,22 +161,29 @@ export class HorrorAudio {
     src.start(start, Math.random() * 0.4, dur + 0.02);
   }
 
-  _bell(start, baseFreq, dur, gainPeak) {
-    const partials = [1.0, 2.0, 2.41, 3.01, 4.18];
-    const amps = [1.0, 0.48, 0.34, 0.22, 0.14];
-    for (let i = 0; i < partials.length; i++) {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(baseFreq * partials[i], start);
-      const decay = dur / (1 + i * 0.45);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(gainPeak * amps[i], start + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + decay);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(start);
-      osc.stop(start + decay + 0.03);
+  _klaxon(start, freq, dur, gainPeak) {
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq, start);
+    osc.frequency.linearRampToValueAtTime(freq * 1.18, start + dur * 0.5);
+    osc.frequency.linearRampToValueAtTime(freq * 0.85, start + dur);
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(900, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(gainPeak, start + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(start);
+    osc.stop(start + dur + 0.03);
+  }
+
+  _geiger(start, dur, gainPeak) {
+    for (let i = 0; i < 6; i++) {
+      this._noiseBurst(start + i * (dur / 6) + Math.random() * 0.02, 0.014, 4800, 4.0, gainPeak);
     }
   }
 }

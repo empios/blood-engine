@@ -1,6 +1,6 @@
 # Notatki z pracy z językiem Blood (`0.0.26`)
 
-Szczere obserwacje z budowy `blood-engine` i gry **Płomień i Cień** na pre-alpha toolchainie **`blood 0.0.26 (#9278c48e, store vintage #33f2e756)`** (źródło: `anomalyco/blood`, Linux x86-64, Clang 18.1.3, LLD/wasm-ld 18.1.3).
+Szczere obserwacje z budowy `blood-engine` i gry **SEKTOR ZERO** na pre-alpha toolchainie **`blood 0.0.26 (#9278c48e, store vintage #33f2e756)`** (źródło: `anomalyco/blood`, Linux x86-64, Clang 18.1.3, LLD/wasm-ld 18.1.3).
 
 ## Co zadziałało świetnie
 
