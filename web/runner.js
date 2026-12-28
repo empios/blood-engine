@@ -75,7 +75,7 @@ class SectorRunnerHost {
     this.toastText = "";
     this.toastTimer = 0;
     this.lastTs = 0;
-    this.cui = new BloodCanvasUI(null, "bsl4");
+    this.cui = new BloodCanvasUI(null, "obsidian");
   }
 
   async init() {
@@ -611,27 +611,26 @@ class SectorRunnerHost {
 
     ctx.restore();
 
-    // 8. Screen-space diegetic HUD powered by BloodCanvasUI (9-slice panel + segmented bars + minimap!)
+    // 8. Screen-space diegetic HUD powered by BloodCanvasUI v2.0 (quiet frosted obsidian + minimap)
     const cui = this.cui;
     const th = cui.theme;
-    cui.panel(ctx, 14, 14, 344, 114, { dstSlice: 14 });
-    cui.bar(ctx, 32, 30, 308, 28, s.hp / 100, s.hp <= 30 ? th.danger : th.accent, {
-      label: "HP OPERATYWY",
+    cui.panel(ctx, 16, 16, 336, 110, { radius: 10 });
+    cui.bar(ctx, 32, 30, 304, 28, s.hp / 100, s.hp <= 30 ? th.danger : th.ok, {
+      label: "Zdrowie operatywy",
       valueText: `${s.hp} / 100`,
       icon: "hp",
-      segments: 10,
     });
-    cui.ledStrip(ctx, 32, 68, 160, 14, s.reload > 0 ? 0 : s.ammo, 8, s.reload > 0 ? th.warn : th.ap);
-    ctx.font = `700 11px ${FONT_MONO}`;
+    cui.ledStrip(ctx, 32, 68, 152, 12, s.reload > 0 ? 0 : s.ammo, 8, s.reload > 0 ? th.warn : th.text);
+    ctx.font = `500 11px ${FONT_MONO}`;
     ctx.textAlign = "right";
-    ctx.fillStyle = s.reload > 0 ? th.warn : th.ap;
-    ctx.fillText(s.reload > 0 ? "PRZEŁADOWANIE…" : `AMMO ${s.ammo}/8`, 340, 79);
+    ctx.fillStyle = s.reload > 0 ? th.warn : th.muted;
+    ctx.fillText(s.reload > 0 ? "Przeładowanie…" : `Ammo ${s.ammo}/8`, 336, 78);
     ctx.textAlign = "left";
     ctx.fillStyle = th.text;
-    ctx.fillText(`RDZENIE ${s.cores}/3 · FALA ${s.wave}`, 32, 106);
+    ctx.fillText(`Rdzenie ${s.cores}/3 · Fala ${s.wave}`, 32, 106);
     ctx.textAlign = "right";
-    ctx.fillStyle = th.brass;
-    ctx.fillText(`WYNIK ${s.score}`, 340, 106);
+    ctx.fillStyle = th.muted;
+    ctx.fillText(`Wynik ${s.score}`, 336, 106);
 
     // Live procedural minimap (bottom-right corner) showing rooms, hazards, player, and airlock!
     let ex = s.mapW - 2;
@@ -643,17 +642,17 @@ class SectorRunnerHost {
         break;
       }
     }
-    cui.minimap(ctx, W - 186, H - 122, 172, 108, s.tiles, s.mapW, s.mapH, s.px / ts, s.py / ts, ex, ey, s.exitOpen);
-    cui.badge(ctx, W - 186, H - 146, s.exitOpen ? "ŚLUZA OTWARTA" : "SEKTOR MAPA", s.exitOpen ? th.accent : th.muted);
+    cui.minimap(ctx, W - 188, H - 124, 172, 108, s.tiles, s.mapW, s.mapH, s.px / ts, s.py / ts, ex, ey, s.exitOpen);
+    cui.badge(ctx, W - 188, H - 150, s.exitOpen ? "Śluza otwarta" : "Mapa sektora", s.exitOpen ? th.ok : th.muted);
 
     if (this.toastTimer > 0 && this.toastText) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, this.toastTimer);
-      cui.panel(ctx, W - 266, 14, 252, 42, { dstSlice: 10, accentBorder: th.warn });
-      ctx.font = `700 12px ${FONT_MONO}`;
+      cui.panel(ctx, W - 266, 16, 250, 38, { radius: 8, accentBorder: th.edge });
+      ctx.font = `500 12px ${FONT_MONO}`;
       ctx.textAlign = "center";
-      ctx.fillStyle = th.warn;
-      ctx.fillText(this.toastText, W - 140, 39);
+      ctx.fillStyle = th.text;
+      ctx.fillText(this.toastText, W - 141, 39);
       ctx.restore();
     }
 
