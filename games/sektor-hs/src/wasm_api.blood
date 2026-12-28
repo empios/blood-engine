@@ -1,0 +1,189 @@
+namespace sektor_hs.wasm
+
+pub struct HsSession {
+    game: sektor_hs.types.MatchState
+    fx: engine.fx.FxState
+    events: engine.events.EventBuffer
+    snap_buf: engine.snapshot.SnapshotBuf
+    event_buf: engine.snapshot.SnapshotBuf
+    replay_kinds: Vec<u32>
+    replay_a: Vec<u32>
+    replay_b: Vec<u32>
+    replay_seed: u64
+    replay_mode: bool
+}
+
+fn decode_action(kind: u32, a: u32, b: u32) -> Option<sektor_hs.types.Action> {
+    match kind {
+        0 => .Some(.StartMatch)
+        1 => .Some(.PlayCard { hand_idx: (a & 0xFF).to_u8(), target: (b & 0xFF).to_u8() })
+        2 => .Some(.Attack { attacker_idx: (a & 0xFF).to_u8(), target: (b & 0xFF).to_u8() })
+        3 => .Some(.UseHeroPower)
+        4 => .Some(.EndTurn)
+        5 => .Some(.AiStep)
+        6 => .Some(.Restart { seed: a.to_u64() | (b.to_u64() << 32) })
+        _ => .None
+    }
+}
+
+fn rebuild_snap(mut s: HsSession) {
+    sektor_hs.render.encode_snapshot(s.game, s.fx, mut s.snap_buf)
+    engine.snapshot.encode_events(s.events, mut s.event_buf)
+}
+
+@export("hs_abi_version")
+pub fn hs_abi_version() -> u32 { sektor_hs.render.ABI_VERSION }
+
+@export("hs_init")
+pub fn hs_init(seed_lo: u32, seed_hi: u32) -> u64 {
+    let seed = seed_lo.to_u64() | (seed_hi.to_u64() << 32)
+    let session = HsSession {
+        game: sektor_hs.rules.new_match(seed)
+        fx: engine.fx.FxState.new(seed, 80)
+        events: engine.events.EventBuffer.new(32, 32)
+        snap_buf: engine.snapshot.SnapshotBuf.new(640)
+        event_buf: engine.snapshot.SnapshotBuf.new(256)
+        replay_kinds: Vec.with_capacity<u32>(128)
+        replay_a: Vec.with_capacity<u32>(128)
+        replay_b: Vec.with_capacity<u32>(128)
+        replay_seed: seed
+        replay_mode: false
+    }
+    rebuild_snap(mut session)
+    match std.hot.try_box_new<HsSession>(move session) {
+        .Ok(h) => h
+        .Err(_) => 0
+    }
+}
+
+@export("hs_destroy")
+pub fn hs_destroy(handle: u64) -> u32 {
+    if std.hot.try_box_drop<HsSession>(handle) { 1 } else { 0 }
+}
+
+@export("hs_step")
+pub fn hs_step(handle: u64, kind: u32, a: u32, b: u32) -> u32 {
+    let .Some(action) = decode_action(kind, a, b) else { return 2 }
+    let res = std.hot.try_with_box_mut<HsSession, u32>(handle) { mut s =>
+        let outcome = sektor_hs.rules.step(mut s.game, action, mut s.events)
+        sektor_hs.render.consume_fx_events(s.events, mut s.fx)
+        if outcome is .Applied {
+            if !s.replay_mode {
+                match action {
+                    .Restart { seed } => {
+                        s.replay_kinds.clear()
+                        s.replay_a.clear()
+                        s.replay_b.clear()
+                        s.replay_seed = seed
+                        s.fx.reset(seed)
+                    }
+                    _ => {
+                        if s.replay_kinds.len() < 4096 {
+                            s.replay_kinds.push(kind)
+                            s.replay_a.push(a)
+                            s.replay_b.push(b)
+                        }
+                    }
+                }
+            }
+            rebuild_snap(mut s)
+            1
+        } else {
+            rebuild_snap(mut s)
+            0
+        }
+    }
+    res ?? 2
+}
+
+@export("hs_tick")
+pub fn hs_tick(handle: u64, dt_ms: u32) -> u32 {
+    let dt_sec = dt_ms.to_f32() * 0.001
+    let res = std.hot.try_with_box_mut<HsSession, u32>(handle) { mut s =>
+        let low = s.game.player.hero_hp <= 10
+        s.fx.advance(dt_sec, low)
+        sektor_hs.render.encode_snapshot(s.game, s.fx, mut s.snap_buf)
+        1
+    }
+    res ?? 0
+}
+
+@export("hs_checksum")
+pub fn hs_checksum(handle: u64) -> u64 {
+    std.hot.try_with_box<HsSession, u64>(handle) { s => sektor_hs.rules.checksum(s.game) } ?? 0
+}
+
+@export("hs_phase")
+pub fn hs_phase(handle: u64) -> u32 {
+    std.hot.try_with_box<HsSession, u32>(handle) { s => s.game.phase.to_u32() } ?? 99
+}
+
+@export("hs_clear_events")
+pub fn hs_clear_events(handle: u64) -> u32 {
+    std.hot.try_with_box_mut<HsSession, u32>(handle) { mut s =>
+        s.events.clear()
+        engine.snapshot.encode_events(s.events, mut s.event_buf)
+        1
+    } ?? 0
+}
+
+@export("hs_replay_len")
+pub fn hs_replay_len(handle: u64) -> u32 {
+    std.hot.try_with_box<HsSession, u32>(handle) { s => s.replay_kinds.len().to_u32() } ?? 0
+}
+
+@export("hs_replay_begin")
+pub fn hs_replay_begin(handle: u64) -> u32 {
+    std.hot.try_with_box_mut<HsSession, u32>(handle) { mut s =>
+        s.game = sektor_hs.rules.new_match(s.replay_seed)
+        s.fx.reset(s.replay_seed)
+        s.events.clear()
+        s.replay_mode = true
+        rebuild_snap(mut s)
+        s.replay_kinds.len().to_u32()
+    } ?? 0
+}
+
+@export("hs_replay_step")
+pub fn hs_replay_step(handle: u64, idx: u32) -> u32 {
+    std.hot.try_with_box_mut<HsSession, u32>(handle) { mut s =>
+        let i = idx.to_u64()
+        if i >= s.replay_kinds.len() { s.replay_mode = false; return 2 }
+        let .Some(action) = decode_action(s.replay_kinds[i], s.replay_a[i], s.replay_b[i]) else { s.replay_mode = false; return 2 }
+        let outcome = sektor_hs.rules.step(mut s.game, action, mut s.events)
+        sektor_hs.render.consume_fx_events(s.events, mut s.fx)
+        rebuild_snap(mut s)
+        if i + 1 >= s.replay_kinds.len() { s.replay_mode = false }
+        if outcome is .Applied { 1 } else { 0 }
+    } ?? 2
+}
+
+@export("hs_snapshot_ptr")
+pub fn hs_snapshot_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<HsSession, u32>(handle) { s =>
+        let need = s.snap_buf.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.snap_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("hs_snapshot_len")
+pub fn hs_snapshot_len(handle: u64) -> u32 {
+    std.hot.try_with_box<HsSession, u32>(handle) { s => s.snap_buf.len().to_u32() } ?? 0
+}
+
+@export("hs_events_ptr")
+pub fn hs_events_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<HsSession, u32>(handle) { s =>
+        let need = s.event_buf.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.event_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("hs_events_len")
+pub fn hs_events_len(handle: u64) -> u32 {
+    std.hot.try_with_box<HsSession, u32>(handle) { s => s.event_buf.len().to_u32() } ?? 0
+}

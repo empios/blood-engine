@@ -1,0 +1,51 @@
+namespace sektor_hs.verify_tests
+
+@derive(Copy)
+pub struct HsMachine {}
+
+impl verify.Model<sektor_hs.verify_model.HsModelState, sektor_hs.verify_model.HsModelAction> for HsMachine {
+    fn init(_m: Self, mut out: Vec<sektor_hs.verify_model.HsModelState>) {
+        out.push(sektor_hs.verify_model.initial())
+    }
+
+    fn actions(_m: Self, s: sektor_hs.verify_model.HsModelState, mut out: Vec<sektor_hs.verify_model.HsModelAction>) {
+        let all: [sektor_hs.verify_model.HsModelAction; 9] = [
+            .Start, .PlayMinion, .AttackFace, .AttackTaunt, .EndTurn,
+            .EnemyResolveSurvive, .EnemyResolveKillPlayer, .KillEnemy, .Restart
+        ]
+        for a in all {
+            if sektor_hs.verify_model.apply(s, a).is_some() {
+                out.push(a)
+            }
+        }
+    }
+
+    fn step(_m: Self, s: sektor_hs.verify_model.HsModelState, a: sektor_hs.verify_model.HsModelAction) -> Option<sektor_hs.verify_model.HsModelState> {
+        sektor_hs.verify_model.apply(s, a)
+    }
+
+    fn check(_m: Self, s: sektor_hs.verify_model.HsModelState, mut broken: Vec<verify.FailureId>) {
+        let total = s.deck.to_u64() + s.hand.to_u64() + s.board.to_u64() + s.grave.to_u64()
+        if total != s.total.to_u64() {
+            broken.push(verify.FailureId.invariant("hs_card_conservation", .Custom("pile sum != total")))
+        }
+        if s.enemy_has_taunt && sektor_hs.verify_model.apply(s, .AttackFace).is_some() {
+            broken.push(verify.FailureId.invariant("hs_taunt_bypassed", .Custom("AttackFace allowed while Taunt active")))
+        }
+        if s.phase == 2 && sektor_hs.verify_model.apply(s, .AttackTaunt).is_some() {
+            broken.push(verify.FailureId.invariant("hs_enemy_turn_attack", .Custom("Player attacked during EnemyTurn")))
+        }
+        if s.phase == 3 && !s.player_alive {
+            broken.push(verify.FailureId.invariant("hs_no_win_after_death", .Custom("Victory while dead")))
+        }
+    }
+}
+
+test "verify: sektor_hs proves Taunt rule, turn safety, card conservation, and deadlock freedom" {
+    let sp = verify.spec<HsMachine, sektor_hs.verify_model.HsModelState, sektor_hs.verify_model.HsModelAction>(HsMachine {})
+    let _space = sp.explore(verify.ExploreOptions {
+        name: "sektor_hs_model"
+        max_states: .Some(5000)
+        deadlock: true
+    })
+}

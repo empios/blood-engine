@@ -1,0 +1,100 @@
+namespace sektor_hs.verify_model
+
+/// Abstract finite Hearthstone state model verifying:
+/// - No attacking during EnemyTurn
+/// - No bypassing Taunt minions to hit enemy hero
+/// - Card conservation (deck + hand + board + grave == total)
+/// - Victory/Defeat reachability & Restart deadlock freedom
+@derive(Copy, std.Eq, std.Hash, std.Show)
+pub struct HsModelState {
+    phase: u8           // 0=Title, 1=PlayerTurn, 2=EnemyTurn, 3=Victory, 4=Defeat
+    player_alive: bool
+    enemy_alive: bool
+    enemy_has_taunt: bool
+    friendly_ready: bool
+    deck: u8
+    hand: u8
+    board: u8
+    grave: u8
+    total: u8
+    mana: u8
+}
+
+@derive(Copy, std.Eq, std.Hash, std.Show)
+pub enum HsModelAction {
+    Start
+    PlayMinion
+    AttackFace
+    AttackTaunt
+    EndTurn
+    EnemyResolveSurvive
+    EnemyResolveKillPlayer
+    KillEnemy
+    Restart
+}
+
+pub fn initial() -> HsModelState {
+    HsModelState {
+        phase: 0
+        player_alive: true
+        enemy_alive: true
+        enemy_has_taunt: true
+        friendly_ready: false
+        deck: 2
+        hand: 0
+        board: 0
+        grave: 0
+        total: 2
+        mana: 0
+    }
+}
+
+pub fn apply(s: HsModelState, a: HsModelAction) -> Option<HsModelState> {
+    match a {
+        .Start => {
+            if s.phase != 0 { return .None }
+            .Some(HsModelState { phase: 1, deck: 1, hand: 1, mana: 2, ..s })
+        }
+        .PlayMinion => {
+            if s.phase != 1 || s.hand == 0 || s.mana == 0 || s.board >= 2 { return .None }
+            .Some(HsModelState { hand: s.hand - 1, board: s.board + 1, mana: s.mana - 1, friendly_ready: true, ..s })
+        }
+        .AttackFace => {
+            // Strict Taunt invariant: CANNOT hit face while enemy has Taunt!
+            if s.phase != 1 || !s.friendly_ready || s.enemy_has_taunt { return .None }
+            .Some(HsModelState { friendly_ready: false, ..s })
+        }
+        .AttackTaunt => {
+            if s.phase != 1 || !s.friendly_ready || !s.enemy_has_taunt { return .None }
+            .Some(HsModelState { friendly_ready: false, enemy_has_taunt: false, ..s })
+        }
+        .KillEnemy => {
+            if s.phase != 1 || !s.friendly_ready || s.enemy_has_taunt { return .None }
+            .Some(HsModelState { phase: 3, enemy_alive: false, friendly_ready: false, mana: 0, ..s })
+        }
+        .EndTurn => {
+            if s.phase != 1 { return .None }
+            .Some(HsModelState { phase: 2, friendly_ready: false, mana: 0, ..s })
+        }
+        .EnemyResolveSurvive => {
+            if s.phase != 2 { return .None }
+            let draw = s.deck > 0 && s.hand < 2
+            .Some(HsModelState {
+                phase: 1
+                mana: 2
+                friendly_ready: s.board > 0
+                deck: if draw { s.deck - 1 } else { s.deck }
+                hand: if draw { s.hand + 1 } else { s.hand }
+                ..s
+            })
+        }
+        .EnemyResolveKillPlayer => {
+            if s.phase != 2 { return .None }
+            .Some(HsModelState { phase: 4, player_alive: false, mana: 0, ..s })
+        }
+        .Restart => {
+            if s.phase != 3 && s.phase != 4 { return .None }
+            .Some(initial())
+        }
+    }
+}

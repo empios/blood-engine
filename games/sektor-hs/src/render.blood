@@ -1,0 +1,127 @@
+namespace sektor_hs.render
+
+pub const SNAP_MAGIC: u32 = 0x48535A30 // "HSZ0"
+pub const ABI_VERSION: u32 = 1
+
+pub fn consume_fx_events(eb: engine.events.EventBuffer, mut fx: engine.fx.FxState) {
+    for ev in eb.fx {
+        match ev.kind {
+            sektor_hs.types.FX_SHAKE => fx.trigger_shake(ev.value)
+            sektor_hs.types.FX_BLOOD => fx.spawn_burst(ev.x, ev.y, ev.value.to_u32(), 3, 190.0, 4.5)
+            sektor_hs.types.FX_FIRE => fx.spawn_burst(ev.x, ev.y, ev.value.to_u32(), 4, 175.0, 5.2)
+            sektor_hs.types.FX_ARMOR => fx.spawn_burst(ev.x, ev.y, ev.value.to_u32(), 5, 130.0, 4.0)
+            sektor_hs.types.FX_VIRUS => fx.spawn_burst(ev.x, ev.y, ev.value.to_u32(), 6, 140.0, 5.0)
+            sektor_hs.types.FX_HEAL => fx.spawn_burst(ev.x, ev.y, ev.value.to_u32(), 7, 120.0, 4.2)
+            sektor_hs.types.FX_FLASH_DMG => fx.trigger_flash(1, ev.value)
+            sektor_hs.types.FX_FLASH_VIRUS => fx.trigger_flash(2, ev.value)
+            sektor_hs.types.FX_FLASH_ARMOR => fx.trigger_flash(3, ev.value)
+            sektor_hs.types.FX_FLASH_HEAL => fx.trigger_flash(4, ev.value)
+            sektor_hs.types.FX_BANNER => fx.trigger_banner(ev.value.to_u32(), ev.duration)
+            _ => {}
+        }
+    }
+}
+
+priv fn push_minion(mut out: engine.snapshot.SnapshotBuf, m: sektor_hs.types.Minion) {
+    // 7 words per minion: uid, kind, atk, hp, max_hp, flags (bit0=taunt, bit1=charge, bit2=can_attack, bit3=dr_dmg, bit4=dr_draw), attacks_left
+    out.push_u32(m.uid)
+    out.push_u32(m.kind)
+    out.push_u32(m.atk)
+    out.push_u32(m.hp)
+    out.push_u32(m.max_hp)
+    let flags: u32 = 0
+    if m.taunt { flags = flags | 1 }
+    if m.charge { flags = flags | 2 }
+    if m.can_attack && m.attacks_left > 0 { flags = flags | 4 }
+    if m.deathrattle_dmg > 0 { flags = flags | 8 }
+    if m.deathrattle_draw > 0 { flags = flags | 16 }
+    out.push_u32(flags)
+    out.push_u32(m.attacks_left)
+}
+
+/// Snapshot layout:
+/// [0] magic (0x48535A30)
+/// [1] abi_version (1)
+/// [2] phase (0..4)
+/// [3] turn
+/// [4] step_count_lo
+/// [5..13] player: hero_hp, armor, mana, max_mana, hero_power_used, deck_len, hand_len, board_len, grave_len
+/// [14] player_total_cards
+/// [15..23] enemy: hero_hp, armor, mana, max_mana, hero_power_used, deck_len, hand_len, board_len, grave_len
+/// [24] enemy_total_cards
+/// [25..29] anim: kind, src_slot, dst_slot, amount(i32), seq
+/// [30..31] checksum_lo, checksum_hi
+/// [32..33] seed_lo, seed_hi
+/// [34..43] fx: time, shake_x, shake_y, candle_flicker, fog_offset, flash_kind, flash_alpha, banner_kind, banner_timer, enemy_bob
+/// [44..] player_hand (hand_len * 2: uid, kind)
+///        player_board (board_len * 7)
+///        enemy_board (board_len * 7)
+///        particle_count + particle_count * 5 (x, y, size, kind, alpha)
+pub fn encode_snapshot(g: sektor_hs.types.MatchState, fx: engine.fx.FxState, mut out: engine.snapshot.SnapshotBuf) {
+    out.clear()
+    let cs = sektor_hs.rules.checksum(g)
+    out.push_u32(SNAP_MAGIC)
+    out.push_u32(ABI_VERSION)
+    out.push_u32(g.phase.to_u32())
+    out.push_u32(g.turn)
+    out.push_u32((g.step_count & 0xFFFF_FFFF).to_u32())
+
+    out.push_u32(g.player.hero_hp)
+    out.push_u32(g.player.armor)
+    out.push_u32(g.player.mana)
+    out.push_u32(g.player.max_mana)
+    out.push_u32(if g.player.hero_power_used { 1 } else { 0 })
+    out.push_u32(g.player.deck.len().to_u32())
+    out.push_u32(g.player.hand.len().to_u32())
+    out.push_u32(g.player.board.len().to_u32())
+    out.push_u32(g.player.grave.len().to_u32())
+    out.push_u32(g.player.total_cards_owned)
+
+    out.push_u32(g.enemy.hero_hp)
+    out.push_u32(g.enemy.armor)
+    out.push_u32(g.enemy.mana)
+    out.push_u32(g.enemy.max_mana)
+    out.push_u32(if g.enemy.hero_power_used { 1 } else { 0 })
+    out.push_u32(g.enemy.deck.len().to_u32())
+    out.push_u32(g.enemy.hand.len().to_u32())
+    out.push_u32(g.enemy.board.len().to_u32())
+    out.push_u32(g.enemy.grave.len().to_u32())
+    out.push_u32(g.enemy.total_cards_owned)
+
+    out.push_u32(g.anim.kind)
+    out.push_u32(g.anim.src_slot)
+    out.push_u32(g.anim.dst_slot)
+    out.push_i32(g.anim.amount)
+    out.push_u32(g.anim.seq)
+
+    out.push_u32((cs & 0xFFFF_FFFF).to_u32())
+    out.push_u32(((cs >> 32) & 0xFFFF_FFFF).to_u32())
+    out.push_u32((g.seed & 0xFFFF_FFFF).to_u32())
+    out.push_u32(((g.seed >> 32) & 0xFFFF_FFFF).to_u32())
+
+    out.push_f32(fx.time)
+    out.push_f32(fx.shake_x)
+    out.push_f32(fx.shake_y)
+    out.push_f32(fx.candle_flicker)
+    out.push_f32(fx.fog_offset)
+    out.push_u32(fx.flash_kind)
+    out.push_f32(fx.flash_alpha)
+    out.push_u32(fx.banner_kind)
+    out.push_f32(fx.banner_timer)
+    out.push_f32(fx.enemy_bob)
+
+    for c in g.player.hand {
+        out.push_u32(c.uid)
+        out.push_u32(c.kind)
+    }
+    for m in g.player.board {
+        push_minion(mut out, m)
+    }
+    for m in g.enemy.board {
+        push_minion(mut out, m)
+    }
+    let count_idx = out.len()
+    out.push_u32(0)
+    let p_count = engine.events.write_particles_snapshot(fx.particles, 80, mut out.words)
+    out.words[count_idx] = p_count
+}

@@ -1,0 +1,46 @@
+namespace sektor_hs.prop_tests
+
+priv fn decode_tape(tag: u64, a: u64, b: u64) -> sektor_hs.types.Action {
+    match tag {
+        0 => .StartMatch
+        1 => .PlayCard { hand_idx: (a % 9).to_u8(), target: if b == 0 { 255 } else if b == 1 { 254 } else { (b % 6).to_u8() } }
+        2 => .Attack { attacker_idx: (a % 6).to_u8(), target: if b == 0 { 255 } else { (b % 6).to_u8() } }
+        3 => .UseHeroPower
+        4 => .EndTurn
+        _ => .AiStep
+    }
+}
+
+test "prop: card conservation, bounds, and rejected immutability" (seed: u64, mut t: std.Tape) {
+    let g = sektor_hs.rules.new_match(seed)
+    let eb = engine.events.EventBuffer.new(32, 32)
+    assert sektor_hs.rules.step(mut g, .StartMatch, mut eb) == .Applied
+    let steps = t.pick(45)
+    for _ in 0..steps {
+        let act = decode_tape(t.pick(6), t.pick(10), t.pick(6))
+        let before = sektor_hs.rules.checksum(g)
+        let out = sektor_hs.rules.step(mut g, act, mut eb)
+        if out == .Rejected {
+            assert sektor_hs.rules.checksum(g) == before
+        }
+        assert g.invariants_hold()
+    }
+}
+
+test "prop: replay determinism produces identical checksum" (seed: u64, mut t: std.Tape) {
+    let g1 = sektor_hs.rules.new_match(seed)
+    let g2 = sektor_hs.rules.new_match(seed)
+    let eb1 = engine.events.EventBuffer.new(32, 32)
+    let eb2 = engine.events.EventBuffer.new(32, 32)
+    let _ = sektor_hs.rules.step(mut g1, .StartMatch, mut eb1)
+    let _ = sektor_hs.rules.step(mut g2, .StartMatch, mut eb2)
+    let n = t.pick(36)
+    for _ in 0..n {
+        let tag = t.pick(6)
+        let a = t.pick(10)
+        let b = t.pick(6)
+        let act = decode_tape(tag, a, b)
+        assert sektor_hs.rules.step(mut g1, act, mut eb1) == sektor_hs.rules.step(mut g2, act, mut eb2)
+        assert sektor_hs.rules.checksum(g1) == sektor_hs.rules.checksum(g2)
+    }
+}

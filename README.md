@@ -1,8 +1,11 @@
 # blood-engine
 
-Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Transform2D`, `AssetRegistry`, `InputMap`, `GameApp`, `RenderBackend`), napisany od zera w języku **[Blood](https://github.com/anomalyco/blood)** (`anomalyco/blood`).
+Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Transform2D`, `AssetRegistry`, `InputMap`, `GameApp`, `RenderBackend`), napisany od zera w języku **[Blood](https://github.com/anomalyco/blood)** (`anomalyco/blood`) — z **dwoma** grami demonstracyjnymi działającymi na tym samym rdzeniu:
 
-> **Blood to NIE jest język webowy.** To kompilowany język systemowy (LLVM) z własnym stosem natywnym (`pkg/ui`, `pkg/gpu`, `pkg/shader`, `pkg/audio`). Przeglądarkowe demo (**SEKTOR ZERO** — karcianka survival-horror w klimacie zombie/wirusów i stylu *Hearthstone*) kompiluje ten sam rdzeń do freestanding WebAssembly jako jeden z backendów. Zobacz [`docs/godot-architecture.md`](docs/godot-architecture.md).
+1. **SEKTOR ZERO: Arena (`games/sektor-hs/`, domyślna strona `web/index.html`)** — turowa karcianka **w stylu *Hearthstone*** (Dowódca vs Pacjent Zero, po 30 HP, rosnąca mana 1→10 kryształów, dwie linie po 5 stronników, **Prowokacja / Taunt**, **Szarża / Charge**, **Okrzyk bojowy**, **Agonia**, zmęczenie talii, celowane zaklęcia ze strzałką, Moc Bohatera i krokowe AI).
+2. **SEKTOR ZERO: Kampania (`games/horror-cards/`, `web/classic.html`)** — survival-horrorowy roguelite deckbuilder (4 bossów, HP / Odporność na wirusa / Zapałki-Ammo, infekcje wrzucane do talii).
+
+> **Blood to NIE jest język webowy.** To kompilowany język systemowy (LLVM) z własnym stosem natywnym (`pkg/ui`, `pkg/gpu`, `pkg/shader`, `pkg/audio`). Freestanding WebAssembly to tu jeden z backendów pod wygodny podgląd w przeglądarce — zobacz [`docs/godot-architecture.md`](docs/godot-architecture.md).
 
 > **Uwaga (pre-alpha):** Toolchain **Blood `0.0.26 (#9278c48e, store vintage #33f2e756)`** jest w fazie **pre-alpha** (brak gwarancji wstecznej kompatybilności przed `1.0`). Projekt nie używa `std.crypto`, `pkg/tls` ani nieaudytowanych zależności.
 
@@ -11,58 +14,44 @@ Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Tr
 | Metryka | Wartość |
 |---|---|
 | Kompilator Blood | `blood 0.0.26 (#9278c48e, store vintage #33f2e756)` |
-| Target WASM | `wasm32-unknown-unknown --emit cdylib --opt z` |
-| Importy hosta WASM | **0** (`IMPORTS: []`) |
-| Rozmiar `.wasm` (raw / `gzip -9`) | **46 303 B (45.2 KiB)** / **18 009 B (17.6 KiB)** |
-| Malowane assety (WebP) | **13 grafik w stylu Hearthstone (`488.3 KiB` łącznie)** |
-| Testy Blood (`blood test`) | **26/26** (silnik + gra + `std.Tape` + `verify.property` + `pkg/verify`) |
+| Importy hosta WASM | **0** (`IMPORTS: []`) w obu grach |
+| `sektor_hs.wasm` (Arena / Hearthstone) | **51 801 B (50.6 KiB raw)** / **19 571 B (19.1 KiB gzip)** |
+| `blood_engine.wasm` (Kampania / Deckbuilder) | **46 303 B (45.2 KiB raw)** / **18 009 B (17.6 KiB gzip)** |
+| Malowane assety WebP (styl *Hearthstone*) | **13 ilustracji (`488.3 KiB` łącznie)** |
+| Testy Blood (`blood test`) | **32/32** (`engine` + `horror_cards` + `sektor_hs` + `std.Tape` + `pkg/verify`) |
 | Lint (`blood lint`) | **0 findings** |
-| Smoke test WASM (Node.js) | **12 partii + pełne replaye (799 kroków), 0 trapów** |
+| Smoke test WASM (Node.js) | `smoke.mjs`: **12 meczów (799 kroków)** · `smoke-hs.mjs`: **10 meczów (685 kroków)** |
 
-## Architektura
+## Struktura
 
 ```text
 blood-engine/
-  workspace.blood          # przypięty toolchain: "0.0.26"
+  workspace.blood          # przypięty toolchain: "0.0.26", 3 pakiety
   engine/                  # pure, deterministyczny rdzeń 2D w stylu Godota (caps: [])
-    src/scene.blood        # płaski SceneTree, Transform2D, Node2D/Sprite2D/Camera2D, DrawCmd
-    src/assets.blood       # platform-agnostic AssetRegistry (Texture/Audio/Scene/Shader/Font)
-    src/input.blood        # InputMap z nazwanymi akcjami i pressed/just_pressed
-    src/backend.blood      # trait GameApp<Action> + granica efektu RenderBackend (.Headless)
-    src/rng.blood          # SplitMix64, Fisher-Yates, RngSource, hasher FNV-1a
-    src/clock.blood        # fixed-timestep Accumulator (60 Hz), FrameClock
+    src/scene.blood        # płaski SceneTree, Transform2D, Node2D/Sprite2D/Camera2D
+    src/assets.blood       # AssetRegistry (Texture/Audio/Scene/Shader/Font)
+    src/input.blood        # InputMap z akcjami i detekcją zbocza
+    src/backend.blood      # GameApp<Action> + RenderBackend (.Headless)
+    src/rng.blood          # SplitMix64, Fisher-Yates, RngSource, FNV-1a Hasher
+    src/clock.blood        # fixed-timestep Accumulator (60 Hz)
     src/handles.blood      # generational handles (SlotPool)
     src/events.blood       # AudioEvent, FxEvent, DrawCmd, @derive(Copy, std.SoA) Particle
-    src/fx.blood           # animacje niezależne od tur (światło, stroboskop, mgła, cząsteczki SoA)
-    src/snapshot.blood     # kompaktowy bufor u32 pod pamięć liniową WASM
-    src/engine_tests.blood # testy jednostkowe wszystkich modułów silnika
-  games/horror-cards/      # „SEKTOR ZERO” — survival-horrorowa karcianka zombie/wirus (caps: [])
-    src/types.blood        # refinement types (where), GameState, Phase, Action
-    src/cards.blood        # 13 kart (broń, pancerz, leki, ryzykowne zastrzyki, infekcje)
-    src/enemies.blood      # 4 obiekty: Sanitariusz, Nosiciel Zarodników, Rzeźnik, Pacjent Zero
-    src/rules.blood        # deterministyczne reguły step(), tasowanie, reshuffle, checksum FNV-1a
-    src/phase_model.blood  # abstrakcyjna maszyna faz dla pkg/verify
-    src/render.blood       # mostek FxState + płaski snapshot pod host
-    src/wasm_api.blood     # eksporty @export oparte o std.hot (bez std.Unsafe)
-    src/game_tests.blood   # testy jednostkowe mechanik, statusów, infekcji i odrzuceń
-    src/prop_tests.blood   # testy własnościowe std.Tape + verify.property
-    src/verify_tests.blood # dowody pkg/verify + bramka mutacyjna verify.breaks
-  web/                     # backend przeglądarkowy Canvas 2D + Web Audio (zero bundlerów, zero node_modules)
-    assets/                # 13 malowanych grafik WebP + manifest.json (plansza, 4 bossów, 8 kart)
-    index.html, style.css, main.js, audio.js, smoke.mjs
+    src/fx.blood           # drgania, światło, mgła, cząsteczki SoA (bez NaN/Inf)
+    src/snapshot.blood     # płaski bufor u32 pod pamięć liniową WASM
+  games/sektor-hs/         # Gra 1: Arena 1v1 w stylu Hearthstone (caps: [])
+  games/horror-cards/      # Gra 2: Kampania roguelite deckbuilder (caps: [])
+  web/                     # backend przeglądarkowy (zero bundlerów, zero node_modules)
+    index.html, hs.js      # SEKTOR ZERO: Arena (Hearthstone)
+    classic.html, main.js  # SEKTOR ZERO: Kampania (deckbuilder)
+    audio.js, style.css    # proceduralny Web Audio (biohazard) + wspólne style
+    assets/                # 13 grafik WebP w stylu Hearthstone + manifest.json
+    smoke.mjs, smoke-hs.mjs
+  scripts/build-wasm*.sh   # build obu celów freestanding WASM + pomiar raw/gzip
   docs/
-    godot-architecture.md  # wyjaśnienie Blood (natywny vs WASM) i mapowanie na koncepty Godota
+    godot-architecture.md  # Blood (natywny vs WASM) i mapowanie na koncepty Godota
     blood-notes.md         # szczere notatki z pracy z Blood 0.0.26
-  scripts/build-wasm.sh    # build freestanding WASM + pomiar raw/gzip
-  .github/workflows/ci.yml # CI: check, lint, test, build .wasm, Node smoke test
+  .github/workflows/ci.yml # CI: check, lint, test, oba buildy .wasm i smoke testy
 ```
-
-## Malowane assety (`web/assets/`)
-
-Wygenerowane przy użyciu modelu obrazowego (Nano Banana) w spójnym, malarskim stylu *Hearthstone* i zoptymalizowane do WebP (`488.3 KiB` łącznie):
-- **Plansza:** `bg_bunker.webp` (`1280×720`)
-- **4 bossów (`512×512`):** `enemy_medic`, `enemy_spore`, `enemy_butcher`, `enemy_patient_zero`
-- **8 kart (`384×384`):** `card_knife`, `card_kevlar`, `card_molotov`, `card_machete`, `card_medkit`, `card_dirty_syringe`, `card_shotgun`, `card_serum` *(wszystkie 7 unikalnych kart talii startowej + 2 ikoniczne nagrody; pozostałe 5 kart nagród/infekcji używa stylizowanych ramek fallback z automatycznym ładowaniem plików `.webp` po ich dodaniu — generowanie pozostałych 5 grafik zatrzymał chwilowy limit kwoty generatora obrazów)*.
 
 ## Szybki start
 
@@ -76,8 +65,11 @@ blood check
 blood lint
 blood test --show-output
 ./scripts/build-wasm.sh
+./scripts/build-wasm-hs.sh
 node web/smoke.mjs
+node web/smoke-hs.mjs
 python3 -m http.server 8787 --directory web
+# otwórz http://localhost:8787 (Arena) lub http://localhost:8787/classic.html (Kampania)
 ```
 
 ## Licencja

@@ -1,0 +1,233 @@
+namespace sektor_hs.types
+
+pub const MAX_HERO_HP: u32 = 30
+pub const MAX_ARMOR: u32 = 30
+pub const MAX_MANA: u32 = 10
+pub const MAX_BOARD: u64 = 5
+pub const MAX_HAND: u64 = 8
+pub const HERO_POWER_COST: u32 = 2
+pub const CARD_COUNT: u32 = 14
+pub const TARGET_HERO: u8 = 255
+
+// Refinement types (`where`) enforcing Hearthstone domain bounds.
+pub type HeroHp = u32 where self <= 30
+pub type ArmorAmt = u32 where self <= 30
+pub type ManaAmt = u32 where self <= 10
+pub type BoardIdx = u64 where self < 5
+pub type HandIdx = u64 where self < 8
+pub type CardKindId = u32 where self < 14
+
+// Audio cue IDs (reusing web/audio.js biohazard synth).
+pub const CUE_DRAW: u32 = 1
+pub const CUE_FIRE: u32 = 2
+pub const CUE_HIT: u32 = 3
+pub const CUE_ARMOR: u32 = 4
+pub const CUE_HEAL: u32 = 5
+pub const CUE_VIRUS: u32 = 6
+pub const CUE_HEARTBEAT: u32 = 7
+pub const CUE_TURN: u32 = 8
+pub const CUE_SUMMON: u32 = 9
+pub const CUE_VICTORY: u32 = 10
+pub const CUE_DEFEAT: u32 = 11
+pub const CUE_REJECT: u32 = 12
+
+// FX event IDs.
+pub const FX_SHAKE: u32 = 1
+pub const FX_BLOOD: u32 = 2
+pub const FX_FIRE: u32 = 3
+pub const FX_ARMOR: u32 = 4
+pub const FX_VIRUS: u32 = 5
+pub const FX_HEAL: u32 = 6
+pub const FX_FLASH_DMG: u32 = 7
+pub const FX_FLASH_VIRUS: u32 = 8
+pub const FX_FLASH_ARMOR: u32 = 9
+pub const FX_FLASH_HEAL: u32 = 10
+pub const FX_BANNER: u32 = 12
+
+@derive(Copy, std.Eq, std.Show)
+pub enum Phase {
+    Title
+    PlayerTurn
+    EnemyTurn
+    Victory
+    Defeat
+}
+
+pub fn Phase.to_u32(p: Phase) -> u32 {
+    match p {
+        .Title => 0
+        .PlayerTurn => 1
+        .EnemyTurn => 2
+        .Victory => 3
+        .Defeat => 4
+    }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub enum CardType {
+    Minion
+    Spell
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub enum SpellTarget {
+    None
+    AnyEnemy
+    AnyFriendly
+    AnyTarget
+}
+
+@derive(std.Eq, std.Show)
+pub struct CardDef {
+    id: u32
+    cost: u32
+    card_type: CardType
+    target: SpellTarget
+    atk: u32
+    hp: u32
+    taunt: bool
+    charge: bool
+    battlecry_dmg: u32
+    battlecry_heal: u32
+    battlecry_armor: u32
+    deathrattle_dmg: u32
+    deathrattle_draw: u32
+    spell_dmg: u32
+    spell_aoe_enemy: u32
+    spell_heal: u32
+    spell_armor: u32
+    spell_draw: u32
+    buff_atk: u32
+    buff_hp: u32
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct CardInst {
+    uid: u32
+    kind: u32
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct Minion {
+    uid: u32
+    kind: u32
+    atk: u32
+    hp: u32
+    max_hp: u32
+    taunt: bool
+    charge: bool
+    can_attack: bool
+    attacks_left: u32
+    deathrattle_dmg: u32
+    deathrattle_draw: u32
+}
+
+pub struct Side {
+    hero_hp: u32
+    armor: u32
+    mana: u32
+    max_mana: u32
+    hero_power_used: bool
+    fatigue: u32
+    deck: Vec<CardInst>
+    hand: Vec<CardInst>
+    board: Vec<Minion>
+    grave: Vec<CardInst>
+    total_cards_owned: u32
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub enum Action {
+    StartMatch
+    PlayCard { hand_idx: u8, target: u8 } // target: 0..4 minion slot, 255 = enemy/friendly hero, 254 = none
+    Attack { attacker_idx: u8, target: u8 } // target: 0..4 enemy minion slot, 255 = enemy hero
+    UseHeroPower
+    EndTurn
+    AiStep
+    Restart { seed: u64 }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub enum StepOutcome {
+    Applied
+    Rejected
+}
+
+/// Last animated attack/spell lunge reported to renderer for crisp Hearthstone combat feel.
+@derive(Copy, std.Eq, std.Show)
+pub struct CombatAnim {
+    kind: u32        // 0=none, 1=player_atk, 2=enemy_atk, 3=spell, 4=hero_power
+    src_slot: u32    // 0..4 or 255=hero
+    dst_slot: u32    // 0..4 or 255=hero
+    amount: i32      // negative damage, positive heal
+    seq: u32         // increments on each event so JS triggers fresh tween
+}
+
+pub struct MatchState {
+    seed: u64
+    rng: engine.rng.StreamRng
+    phase: Phase
+    turn: u32
+    step_count: u64
+    next_uid: u32
+    player: Side
+    enemy: Side
+    anim: CombatAnim
+    last_msg: u32
+}
+
+priv fn unwrap_u32(v: u32) -> u32 { v }
+
+pub fn clamp_hero_hp(v: u32) -> u32 {
+    let h: HeroHp = if v <= MAX_HERO_HP { v } else { MAX_HERO_HP }
+    unwrap_u32(h)
+}
+
+pub fn clamp_armor(v: u32) -> u32 {
+    let a: ArmorAmt = if v <= MAX_ARMOR { v } else { MAX_ARMOR }
+    unwrap_u32(a)
+}
+
+pub fn clamp_mana(v: u32) -> u32 {
+    let m: ManaAmt = if v <= MAX_MANA { v } else { MAX_MANA }
+    unwrap_u32(m)
+}
+
+pub fn checked_card_id(v: u32) -> u32 {
+    let c: CardKindId = if v < CARD_COUNT { v } else { 0 }
+    unwrap_u32(c)
+}
+
+pub fn sub_sat(a: u32, b: u32) -> u32 {
+    if a >= b { a - b } else { 0 }
+}
+
+pub fn add_clamp(a: u32, b: u32, cap: u32) -> u32 {
+    let s = a.to_u64() + b.to_u64()
+    if s >= cap.to_u64() { cap } else { s.to_u32() }
+}
+
+pub fn side_has_taunt(s: Side) -> bool {
+    for m in s.board {
+        if m.taunt && m.hp > 0 {
+            return true
+        }
+    }
+    false
+}
+
+pub fn side_card_count(s: Side) -> u32 {
+    (s.deck.len() + s.hand.len() + s.board.len() + s.grave.len()).to_u32()
+}
+
+pub fn MatchState.invariants_hold(g: MatchState) -> bool {
+    if g.player.hero_hp > MAX_HERO_HP || g.enemy.hero_hp > MAX_HERO_HP { return false }
+    if g.player.armor > MAX_ARMOR || g.enemy.armor > MAX_ARMOR { return false }
+    if g.player.mana > MAX_MANA || g.enemy.mana > MAX_MANA { return false }
+    if g.player.max_mana > MAX_MANA || g.enemy.max_mana > MAX_MANA { return false }
+    if g.player.board.len() > MAX_BOARD || g.enemy.board.len() > MAX_BOARD { return false }
+    if g.player.hand.len() > MAX_HAND || g.enemy.hand.len() > MAX_HAND { return false }
+    if side_card_count(g.player) != g.player.total_cards_owned { return false }
+    if side_card_count(g.enemy) != g.enemy.total_cards_owned { return false }
+    true
+}

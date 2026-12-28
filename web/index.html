@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>SEKTOR ZERO — Kwarantanna Biologiczna · blood-engine</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d100e'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23d8c437' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='12' r='4.5' fill='none' stroke='%23d8c437' stroke-width='2.2'/%3E%3Ccircle cx='12.5' cy='19' r='4.5' fill='none' stroke='%23d8c437' stroke-width='2.2'/%3E%3Ccircle cx='19.5' cy='19' r='4.5' fill='none' stroke='%23d8c437' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16.5' r='2.5' fill='%230d100e' stroke='%23c42f2f' stroke-width='1.5'/%3E%3C/svg%3E">
+  <title>SEKTOR ZERO: Arena — Karcianka w stylu Hearthstone · blood-engine</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d100e'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23d8c437' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='12' r='4.5' fill='none' stroke='%23d8c437' stroke-width='2.2'/%3E%3Ccircle cx='12.5' cy='19' r='4.5' fill='none' stroke='%23d8c437' stroke-width='2.2'/%3E%3Ccircle cx='19.5' cy='19' r='4.5' fill='none' stroke='%23d8c437' stroke-width='2.2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -14,48 +14,37 @@
       <div class="brand">
         <span class="brand-sigil" aria-hidden="true">☣</span>
         <div>
-          <h1>SEKTOR ZERO</h1>
-          <p class="subtitle">Kwarantanna biologiczna · survival horror w Blood (freestanding WASM)</p>
+          <h1>SEKTOR ZERO: ARENA</h1>
+          <p class="subtitle">Karcianka w stylu Hearthstone · Blood 0.0.26 (freestanding WASM)</p>
         </div>
       </div>
 
       <div class="controls">
-        <div class="seed-box" title="Deterministyczne ziarno symulacji">
-          <span class="label">ID PRÓBKI</span>
+        <a class="btn btn-ghost" href="./classic.html" style="text-decoration:none" title="Druga gra: tryb kampanii deckbuilder">⇄ Kampania</a>
+        <div class="seed-box" title="Deterministyczne ziarno partii">
+          <span class="label">SEED</span>
           <code id="seed-display">—</code>
         </div>
-        <button id="btn-replay" type="button" class="btn btn-ghost" disabled title="Odtwórz nagranie z kamery ochrony">
-          ↺ Replay
-        </button>
-        <button id="btn-new" type="button" class="btn btn-ghost" title="Nowy protokół (R)">
-          ↻ Reset
-        </button>
-        <button id="btn-mute" type="button" class="btn btn-ghost" aria-pressed="false" title="Włącz/wyłącz dźwięk (M)">
-          ♪ Audio: Wł.
-        </button>
+        <button id="btn-replay" type="button" class="btn btn-ghost" disabled title="Odtwórz partię krok po kroku">↺ Replay</button>
+        <button id="btn-new" type="button" class="btn btn-ghost" title="Nowy pojedynek (R)">↻ Nowa partia</button>
+        <button id="btn-mute" type="button" class="btn btn-ghost" aria-pressed="false" title="Włącz/wyłącz dźwięk (M)">♪ Audio: Wł.</button>
       </div>
     </header>
 
     <main class="stage-wrap">
-      <canvas id="game-canvas" width="1280" height="720" aria-label="Izolatka kwarantanny SEKTOR ZERO"></canvas>
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Plansza karcianki SEKTOR ZERO: Arena"></canvas>
 
       <div id="overlay-controls" class="overlay-controls" aria-live="polite">
         <div id="title-panel" class="panel" hidden>
-          <p class="eyebrow">ALARM BIOHAZARD · POZIOM 4 · WYŁOM W IZOLATCE</p>
-          <h2>SEKTOR ZERO</h2>
+          <p class="eyebrow">POJEDYNEK 1v1 · STYL HEARTHSTONE · BLOOD ENGINE</p>
+          <h2>SEKTOR ZERO: ARENA</h2>
           <p class="panel-copy">
-            Śluzy padły. Przebij się przez cztery zainfekowane sektory kompleksu.
-            Pilnuj <strong>Zdrowia</strong>, utrzymuj <strong>Odporność</strong> przed wirusem
-            i mądrze wydawaj <strong>Akcje</strong> — jeśli zakażenie sięgnie zera, dołączysz do hordy.
+            <strong>Dowódca</strong> (30 HP) kontra <strong>Pacjent Zero</strong> (30 HP).
+            Zagrywaj <strong>stronników</strong> i <strong>zaklęcia</strong> za rosnącą manę (1→10),
+            szanuj <strong>Prowokację (Taunt)</strong>, korzystaj z <strong>Mocy Bohatera</strong>
+            i zniszcz wroga, zanim horda opanuje bunkier.
           </p>
-          <button id="btn-start" type="button" class="btn btn-primary">Otwórz śluzę</button>
-        </div>
-
-        <div id="reward-panel" class="panel panel-wide" hidden>
-          <p class="eyebrow">OBIEKT ZNEUTRALIZOWANY · ZABEZPIECZONO ZASOBY</p>
-          <h2>Wybierz sprzęt lub lek</h2>
-          <div id="reward-buttons" class="reward-grid"></div>
-          <button id="btn-skip-reward" type="button" class="btn btn-ghost">Opatrz rany (+8 HP, +5 Odporności)</button>
+          <button id="btn-start" type="button" class="btn btn-primary">Rozpocznij pojedynek</button>
         </div>
 
         <div id="end-panel" class="panel" hidden>
@@ -63,13 +52,13 @@
           <h2 id="end-title">—</h2>
           <p id="end-copy" class="panel-copy">—</p>
           <div class="end-actions">
-            <button id="btn-end-replay" type="button" class="btn btn-ghost">↺ Odtwórz nagranie</button>
-            <button id="btn-end-restart" type="button" class="btn btn-primary">Nowy protokół</button>
+            <button id="btn-end-replay" type="button" class="btn btn-ghost">↺ Obejrzyj replay</button>
+            <button id="btn-end-restart" type="button" class="btn btn-primary">Zagraj ponownie</button>
           </div>
         </div>
       </div>
 
-      <button id="btn-end-turn" type="button" class="btn btn-turn" hidden>
+      <button id="btn-end-turn" type="button" class="btn btn-turn" hidden style="right: 26px; top: 38%; bottom: auto; transform: translateY(-50%);">
         Zakończ turę <kbd>E</kbd>
       </button>
 
@@ -80,18 +69,19 @@
       <div class="status-group">
         <span class="chip" id="info-blood">Blood 0.0.26</span>
         <span class="chip" id="info-wasm">WASM: ładowanie…</span>
-        <span class="chip" id="info-cards">Talia: —</span>
+        <span class="chip" id="info-cards">Karty: —</span>
         <span class="chip mono" id="info-checksum">CRC: —</span>
       </div>
       <div class="status-hints">
-        <span><kbd>1</kbd>–<kbd>7</kbd> użyj karty</span>
-        <span><kbd>E</kbd>/<kbd>Spacja</kbd> koniec tury</span>
-        <span><kbd>R</kbd> reset</span>
-        <span><kbd>M</kbd> audio</span>
+        <span><kbd>1</kbd>–<kbd>8</kbd> karta</span>
+        <span><kbd>H</kbd> Moc Bohatera</span>
+        <span><kbd>E</kbd> koniec tury</span>
+        <span><kbd>R</kbd> nowa partia</span>
+        <span><kbd>Esc</kbd> anuluj cel</span>
       </div>
     </footer>
   </div>
 
-  <script type="module" src="./main.js"></script>
+  <script type="module" src="./hs.js"></script>
 </body>
 </html>

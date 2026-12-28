@@ -56,11 +56,15 @@ jobs:
       - name: Run unit, Tape property, and verify model tests
         run: blood test --show-output
 
-      - name: Build freestanding WASM and measure size
-        run: ./scripts/build-wasm.sh
+      - name: Build freestanding WASM targets and measure size
+        run: |
+          ./scripts/build-wasm.sh
+          ./scripts/build-wasm-hs.sh
 
-      - name: Run Node.js WASM smoke test
-        run: node web/smoke.mjs
+      - name: Run Node.js WASM smoke tests (both games)
+        run: |
+          node web/smoke.mjs
+          node web/smoke-hs.mjs
 
       - name: Upload web demo artifact
         uses: actions/upload-artifact@v4

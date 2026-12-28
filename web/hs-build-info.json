@@ -1,0 +1,8 @@
+{
+  "bloodVersion": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+  "game": "sektor_hs",
+  "target": "wasm32-unknown-unknown",
+  "opt": "z",
+  "rawBytes": 51801,
+  "gzipBytes": 19571
+}

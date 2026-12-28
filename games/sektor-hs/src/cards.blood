@@ -1,0 +1,142 @@
+namespace sektor_hs.cards
+
+// Minions (0..7) + Spells (8..13), all reusing our cohesive Hearthstone WebP illustrations!
+pub const CARD_SCOUT: u32 = 0          // Zwiadowca (1 mana, 2/1, Szarża)
+pub const CARD_GUARD: u32 = 1          // Wartownik Bunkra (2 mana, 2/4, Prowokacja)
+pub const CARD_MEDIC: u32 = 2          // Medyk Polowy (2 mana, 2/3, Okrzyk: +3 HP bohatera)
+pub const CARD_PYRO: u32 = 3           // Inżynier Ognia (3 mana, 3/2, Okrzyk: 2 obr. wrogowi)
+pub const CARD_HUNTER: u32 = 4         // Łowca Zombi (3 mana, 4/3, Agonia: dobierz 1)
+pub const CARD_TROOPER: u32 = 5        // Szturmowiec (4 mana, 4/3, Szarża)
+pub const CARD_BUTCHER: u32 = 6        // Rzeźnik (5 mana, 4/6, Prowokacja)
+pub const CARD_SPORE_TOKEN: u32 = 7    // Zarażony (1 mana, 1/2, token / wróg)
+
+pub const CARD_KNIFE: u32 = 8          // Nóż Taktyczny (1 mana spell: 3 obr. w cel)
+pub const CARD_ARMOR_PLATE: u32 = 9    // Płyta Balistyczna (2 mana spell: +4 Osłony, dobierz 1)
+pub const CARD_MOLOTOV: u32 = 10       // Koktajl Mołotowa (3 mana spell: 2 obr. wszystkim wrogim stronnikom)
+pub const CARD_SERUM: u32 = 11         // Surowica (2 mana spell: +5 HP, dobierz 1)
+pub const CARD_ADRENALINE: u32 = 12    // Adrenalina (1 mana spell: +2/+2 stronnikowi)
+pub const CARD_SHOTGUN: u32 = 13       // Strzelba Kal. 12 (4 mana spell: 6 obr. w cel)
+
+pub fn def_of(kind: u32) -> sektor_hs.types.CardDef {
+    let k = sektor_hs.types.checked_card_id(kind)
+    match k {
+        0 => sektor_hs.types.CardDef {
+            id: 0, cost: 1, card_type: .Minion, target: .None
+            atk: 2, hp: 1, taunt: false, charge: true
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+        }
+        1 => sektor_hs.types.CardDef {
+            id: 1, cost: 2, card_type: .Minion, target: .None
+            atk: 2, hp: 4, taunt: true, charge: false
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+        }
+        2 => sektor_hs.types.CardDef {
+            id: 2, cost: 2, card_type: .Minion, target: .None
+            atk: 2, hp: 3, taunt: false, charge: false
+            battlecry_dmg: 0, battlecry_heal: 3, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+        }
+        3 => sektor_hs.types.CardDef {
+            id: 3, cost: 3, card_type: .Minion, target: .None
+            atk: 3, hp: 2, taunt: false, charge: false
+            battlecry_dmg: 2, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+        }
+        4 => sektor_hs.types.CardDef {
+            id: 4, cost: 3, card_type: .Minion, target: .None
+            atk: 4, hp: 3, taunt: false, charge: false
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 1
+            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+        }
+        5 => sektor_hs.types.CardDef {
+            id: 5, cost: 4, card_type: .Minion, target: .None
+            atk: 4, hp: 3, taunt: false, charge: true
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+        }
+        6 => sektor_hs.types.CardDef {
+            id: 6, cost: 5, card_type: .Minion, target: .None
+            atk: 4, hp: 6, taunt: true, charge: false
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 2
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+        }
+        7 => sektor_hs.types.CardDef {
+            id: 7, cost: 1, card_type: .Minion, target: .None
+            atk: 1, hp: 2, taunt: false, charge: false
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 1, deathrattle_draw: 0
+            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+        }
+        8 => sektor_hs.types.CardDef {
+            id: 8, cost: 1, card_type: .Spell, target: .AnyEnemy
+            atk: 0, hp: 0, taunt: false, charge: false
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 3, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+        }
+        9 => sektor_hs.types.CardDef {
+            id: 9, cost: 2, card_type: .Spell, target: .None
+            atk: 0, hp: 0, taunt: false, charge: false
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 4, spell_draw: 1, buff_atk: 0, buff_hp: 0
+        }
+        10 => sektor_hs.types.CardDef {
+            id: 10, cost: 3, card_type: .Spell, target: .None
+            atk: 0, hp: 0, taunt: false, charge: false
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 0, spell_aoe_enemy: 2, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+        }
+        11 => sektor_hs.types.CardDef {
+            id: 11, cost: 2, card_type: .Spell, target: .None
+            atk: 0, hp: 0, taunt: false, charge: false
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 5, spell_armor: 0, spell_draw: 1, buff_atk: 0, buff_hp: 0
+        }
+        12 => sektor_hs.types.CardDef {
+            id: 12, cost: 1, card_type: .Spell, target: .AnyFriendly
+            atk: 0, hp: 0, taunt: false, charge: false
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 0, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 2, buff_hp: 2
+        }
+        _ => sektor_hs.types.CardDef {
+            id: 13, cost: 4, card_type: .Spell, target: .AnyEnemy
+            atk: 0, hp: 0, taunt: false, charge: false
+            battlecry_dmg: 0, battlecry_heal: 0, battlecry_armor: 0
+            deathrattle_dmg: 0, deathrattle_draw: 0
+            spell_dmg: 6, spell_aoe_enemy: 0, spell_heal: 0, spell_armor: 0, spell_draw: 0, buff_atk: 0, buff_hp: 0
+        }
+    }
+}
+
+/// Player's 16-card tactical survivor deck (balanced Hearthstone mana curve 1..5).
+pub fn player_deck_kinds() -> Vec<u32> {
+    [
+        CARD_SCOUT, CARD_SCOUT, CARD_KNIFE, CARD_KNIFE,
+        CARD_ADRENALINE, CARD_GUARD, CARD_GUARD, CARD_MEDIC,
+        CARD_ARMOR_PLATE, CARD_SERUM, CARD_PYRO, CARD_HUNTER,
+        CARD_MOLOTOV, CARD_TROOPER, CARD_SHOTGUN, CARD_BUTCHER
+    ]
+}
+
+/// Enemy's 16-card infected swarm deck (Patient Zero).
+pub fn enemy_deck_kinds() -> Vec<u32> {
+    [
+        CARD_SPORE_TOKEN, CARD_SPORE_TOKEN, CARD_SPORE_TOKEN, CARD_SCOUT,
+        CARD_KNIFE, CARD_KNIFE, CARD_GUARD, CARD_MEDIC,
+        CARD_ADRENALINE, CARD_PYRO, CARD_HUNTER, CARD_MOLOTOV,
+        CARD_TROOPER, CARD_SERUM, CARD_BUTCHER, CARD_SHOTGUN
+    ]
+}

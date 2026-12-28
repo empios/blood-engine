@@ -1,0 +1,30 @@
+Package {
+    name: "sektor_hs"
+    version: "0.1.0"
+    caps: []
+    deps: [
+        Dep { name: "engine", source: .Path { path: "../../engine" }, caps: [] }
+    ]
+    test_deps: [
+        Dep { name: "verify", source: .Blood }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "hs_abi_version"
+            "hs_init"
+            "hs_destroy"
+            "hs_step"
+            "hs_tick"
+            "hs_checksum"
+            "hs_phase"
+            "hs_snapshot_ptr"
+            "hs_snapshot_len"
+            "hs_events_ptr"
+            "hs_events_len"
+            "hs_clear_events"
+            "hs_replay_begin"
+            "hs_replay_step"
+            "hs_replay_len"
+        ]
+    }
+}
