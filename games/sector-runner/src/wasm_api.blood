@@ -6,11 +6,13 @@ pub struct RunnerSession {
     snap_buf: engine.snapshot.SnapshotBuf
     event_buf: engine.snapshot.SnapshotBuf
     replay: engine.replay.ReplayTape
+    save_buf: engine.save.SaveBuf
+    has_save: bool
     replay_mode: bool
 }
 
 fn rebuild(mut s: RunnerSession) {
-    sector_runner.game.encode_snapshot(s.game, mut s.snap_buf)
+    sector_runner.game.encode_snapshot(mut s.game, mut s.snap_buf)
     engine.snapshot.encode_events(s.events, mut s.event_buf)
 }
 
@@ -23,9 +25,11 @@ pub fn run_init(seed_lo: u32, seed_hi: u32) -> u64 {
     let session = RunnerSession {
         game: sector_runner.game.new_game(seed)
         events: engine.events.EventBuffer.new(24, 24)
-        snap_buf: engine.snapshot.SnapshotBuf.new(1024)
+        snap_buf: engine.snapshot.SnapshotBuf.new(1280)
         event_buf: engine.snapshot.SnapshotBuf.new(256)
         replay: engine.replay.ReplayTape.new(seed, 3600)
+        save_buf: engine.save.SaveBuf.new(sector_runner.game.SAVE_VERSION, 256)
+        has_save: false
         replay_mode: false
     }
     rebuild(mut session)
@@ -45,7 +49,6 @@ pub fn run_destroy(handle: u64) -> u32 {
 pub fn run_step(handle: u64, kind: u32, a: u32, b: u32) -> u32 {
     std.hot.try_with_box_mut<RunnerSession, u32>(handle) { mut s =>
         if kind == 1 {
-            // Restart
             let seed = a.to_u64() | (b.to_u64() << 32)
             s.game = sector_runner.game.new_game(seed)
             s.game.phase = 1
@@ -65,6 +68,29 @@ pub fn run_step(handle: u64, kind: u32, a: u32, b: u32) -> u32 {
         }
         rebuild(mut s)
         1
+    } ?? 0
+}
+
+@export("run_save")
+pub fn run_save(handle: u64) -> u32 {
+    std.hot.try_with_box_mut<RunnerSession, u32>(handle) { mut s =>
+        sector_runner.game.save_checkpoint(s.game, mut s.save_buf)
+        s.has_save = true
+        s.save_buf.len().to_u32()
+    } ?? 0
+}
+
+@export("run_load")
+pub fn run_load(handle: u64) -> u32 {
+    std.hot.try_with_box_mut<RunnerSession, u32>(handle) { mut s =>
+        if !s.has_save { return 0 }
+        let ok = sector_runner.game.load_checkpoint(mut s.game, s.save_buf)
+        if ok {
+            rebuild(mut s)
+            1
+        } else {
+            0
+        }
     } ?? 0
 }
 

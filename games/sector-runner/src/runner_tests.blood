@@ -4,7 +4,6 @@ test "player movement slides on walls and never penetrates solid bunker tiles" {
     let g = sector_runner.game.new_game(77)
     let eb = engine.events.EventBuffer.new(24, 24)
     g.phase = 1
-    // Hold right + up toward partition wall for 90 frames.
     for _ in 0..90 {
         sector_runner.game.step_tick(mut g, 8 | 1, 0, 16, mut eb)
         let box = engine.physics.Rect2.new(g.px - 12.0, g.py - 12.0, 24.0, 24.0)
@@ -27,5 +26,31 @@ test "deterministic replay produces bit-identical Sector Runner checksum" {
         sector_runner.game.step_tick(mut g2, mask, 200, 16, mut eb2)
     }
     assert sector_runner.game.checksum(g1) == sector_runner.game.checksum(g2)
-    assert g1.ammo < 8 // shots fired!
+    assert g1.ammo < 8
+}
+
+test "binary checkpoint save and load restores exact state checksum" {
+    let g = sector_runner.game.new_game(888)
+    let eb = engine.events.EventBuffer.new(24, 24)
+    g.phase = 1
+    for _ in 0..25 {
+        sector_runner.game.step_tick(mut g, 8 | 16, 0, 16, mut eb)
+    }
+    let sb = engine.save.SaveBuf.new(sector_runner.game.SAVE_VERSION, 256)
+    sector_runner.game.save_checkpoint(g, mut sb)
+    let saved_cs = sector_runner.game.checksum(g)
+
+    // Advance further so state diverges significantly.
+    for _ in 0..40 {
+        sector_runner.game.step_tick(mut g, 2 | 4, 1200, 16, mut eb)
+    }
+    assert sector_runner.game.checksum(g) != saved_cs
+
+    // Load checkpoint -> bit-exact checksum restored!
+    assert sector_runner.game.load_checkpoint(mut g, sb)
+    assert sector_runner.game.checksum(g) == saved_cs
+
+    // Tamper with save -> rejected cleanly!
+    sb.words[6] = sb.words[6] ^ 0xFF
+    assert !sector_runner.game.load_checkpoint(mut g, sb)
 }

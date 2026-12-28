@@ -13,16 +13,18 @@
     <header class="bsl-topbar" aria-label="Pasek gry Bunkier 2D">
       <div class="bsl-brand">
         <span class="bsl-dot" style="background: var(--serum)" aria-hidden="true"></span>
-        <h1>BUNKIER 2D · SECTOR RUNNER</h1>
+        <h1>BUNKIER 2D</h1>
         <span id="run-pill" class="bsl-turn-pill" data-phase="title">OCZEKIWANIE</span>
       </div>
 
       <div class="bsl-controls">
-        <a class="bsl-btn" href="./index.html">⇄ Protokół BSL-4</a>
+        <a class="bsl-btn" href="./index.html">⇄ BSL-4</a>
         <a class="bsl-btn" href="./classic.html">⇄ Kampania</a>
-        <button id="btn-mute" type="button" class="bsl-btn" aria-pressed="false">Audio: Wł. [M]</button>
+        <button id="btn-save" type="button" class="bsl-btn" title="Szybki zapis (F5)">F5 Zapisz</button>
+        <button id="btn-load" type="button" class="bsl-btn" disabled title="Wczytaj zapis (F9)">F9 Wczytaj</button>
+        <button id="btn-mute" type="button" class="bsl-btn" aria-pressed="false">Audio [M]</button>
         <button id="btn-replay" type="button" class="bsl-btn" disabled>↺ Replay</button>
-        <button id="btn-new" type="button" class="bsl-btn">↻ Reset [R]</button>
+        <button id="btn-new" type="button" class="bsl-btn">↻ Reset</button>
         <button id="btn-dev" type="button" class="bsl-btn" aria-expanded="false" aria-controls="dev-drawer">[F1] Dev</button>
       </div>
     </header>
@@ -33,12 +35,13 @@
         <span class="bsl-chip" id="info-wasm">WASM: ładowanie…</span>
         <span class="bsl-chip" id="info-checksum">CRC: —</span>
         <span class="bsl-chip" id="info-replay">TAPE: 0</span>
+        <span class="bsl-chip" id="info-save">SAVE: brak</span>
       </div>
       <div class="bsl-dev-group">
         <span>[WASD / Strzałki] Ruch</span>
         <span>[Mysz] Latarka / Cel</span>
         <span>[LPM / Spacja] Strzał</span>
-        <span>[R] Reset / Przeładuj</span>
+        <span>[F5/F9] Zapis / Wczytaj</span>
       </div>
     </aside>
 
@@ -48,17 +51,17 @@
 
         <div id="overlay-controls" class="bsl-overlay" aria-live="polite">
           <div id="title-panel" class="bsl-panel" hidden>
-            <p class="bsl-eyebrow">TRYB REAL-TIME 60 HZ · TILEMAP2D · RAYCAST · BFS · TWEENPOOL</p>
+            <p class="bsl-eyebrow">TRYB REAL-TIME 60 HZ · RAYCAST SHADOWS · SPATIAL AUDIO · SAVEBUF</p>
             <h2>BUNKIER 2D</h2>
             <p class="bsl-copy">
-              Skompletuj <strong>3 bio-rdzenie</strong> w skażonym kompleksie i ucieknij przez <strong>śluzę ewakuacyjną</strong> po prawej.
-              Omijaj zielone kraty kwasu i używaj latarki — mutanty za ścianą śledzą Cię przez algorytm <strong>BFS</strong>!
+              Skompletuj <strong>3 bio-rdzenie</strong> (każdy uruchamia falę posiłków!) i ucieknij przez <strong>śluzę ewakuacyjną</strong> po prawej.
+              Latarka rzuca real-time <strong>cienie raycastowane</strong> w Blood, a dźwięk działa w stereo.
             </p>
             <div class="bsl-rules-grid">
               <div class="bsl-rule-cell ap"><strong>WASD / Strzałki</strong>: płynny ruch z <code>move_and_slide</code>.</div>
-              <div class="bsl-rule-cell fire"><strong>Mysz + LPM / Spacja</strong>: celowanie i raycast <code>ColliderPool</code>.</div>
-              <div class="bsl-rule-cell bio"><strong>Latarka Bresenham LOS</strong>: real-time widoczność liczona w Blood.</div>
-              <div class="bsl-rule-cell alert"><strong>ReplayTape</strong>: pełna deterministyczna powtórka każdego ticku.</div>
+              <div class="bsl-rule-cell fire"><strong>Mysz + LPM / Spacja</strong>: raycast <code>ColliderPool</code> i cienie.</div>
+              <div class="bsl-rule-cell bio"><strong>Stereo Audio + Separacja</strong>: roje mutantów + BFS pościg.</div>
+              <div class="bsl-rule-cell alert"><strong>[F5]/[F9] SaveBuf</strong>: zapis binarny z kontrolą FNV-1a.</div>
             </div>
             <div class="bsl-actions">
               <button id="btn-start" type="button" class="bsl-btn bsl-btn-primary">Wejdź do bunkra</button>

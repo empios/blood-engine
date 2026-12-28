@@ -128,6 +128,21 @@ export class HorrorAudio {
     }
   }
 
+  playSpatial(cueId, gain = 1.0, pan = 0.0) {
+    if (this.muted || !this.ctx || this.ctx.state !== "running") return;
+    if (typeof this.ctx.createStereoPanner === "function") {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), this.ctx.currentTime);
+      panner.connect(this.ctx.destination);
+      this._outNode = panner;
+      this.play(cueId, gain, 0.0);
+      this._outNode = null;
+      setTimeout(() => { try { panner.disconnect(); } catch {} }, 1800);
+    } else {
+      this.play(cueId, gain, 0.0);
+    }
+  }
+
   _tone(start, type, freq0, freq1, dur, gainPeak) {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -138,7 +153,7 @@ export class HorrorAudio {
     gain.gain.linearRampToValueAtTime(gainPeak, start + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this._outNode || this.ctx.destination);
     osc.start(start);
     osc.stop(start + dur + 0.03);
   }
@@ -157,7 +172,7 @@ export class HorrorAudio {
     gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this._outNode || this.ctx.destination);
     src.start(start, Math.random() * 0.4, dur + 0.02);
   }
 
@@ -176,7 +191,7 @@ export class HorrorAudio {
     gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this._outNode || this.ctx.destination);
     osc.start(start);
     osc.stop(start + dur + 0.03);
   }

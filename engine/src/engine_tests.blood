@@ -240,3 +240,53 @@ test "replay tape tracks seed, actions, bounds, and order-sensitive digest" {
     assert !r1.record(13, 14, 15) // capped at 4
     assert r1.len() == 4
 }
+
+test "raycasted flashlight cone stops cleanly at opaque walls" {
+    let cp = engine.physics.ColliderPool.new(8)
+    let _ = cp.insert(engine.physics.Rect2.new(120.0, -50.0, 24.0, 100.0), 1, 255, 1)
+    let ox: Vec<f32> = Vec.with_capacity<f32>(16)
+    let oy: Vec<f32> = Vec.with_capacity<f32>(16)
+    let n = engine.lighting.cast_flashlight_cone(cp, 0.0, 0.0, 0.0, 0.5, 300.0, 1, 9, mut ox, mut oy)
+    assert n == 9
+    // Center ray (index 4, aim=0.0) must stop at wall x=120.0 instead of reaching 300.0!
+    assert ox[4] > 118.0 && ox[4] < 122.0
+    assert !engine.lighting.point_in_cone(cp, 0.0, 0.0, 0.0, 0.5, 300.0, 1, 200.0, 0.0)
+    assert engine.lighting.point_in_cone(cp, 0.0, 0.0, 0.0, 0.5, 300.0, 1, 80.0, 0.0)
+}
+
+test "spatial audio clamps gain and pan and crowd separation repels overlapping entities" {
+    let (g_near, p_right) = engine.spatial.audio_2d(0.0, 0.0, 100.0, 0.0, 400.0)
+    assert g_near > 0.4 && g_near <= 1.0
+    assert p_right > 0.2 && p_right <= 1.0
+    let (g_far, p_far) = engine.spatial.audio_2d(0.0, 0.0, 900.0, 0.0, 400.0)
+    assert g_far == 0.0 && p_far == 0.0
+    let (g_nan, p_nan) = engine.spatial.audio_2d(std.f32.NAN, 0.0, std.f32.INFINITY, 0.0, 400.0)
+    assert g_nan == 0.0 && p_nan == 0.0
+
+    let (sx, _sy) = engine.spatial.separation_push(10.0, 10.0, 15.0, 10.0, 28.0)
+    assert sx < -0.5
+}
+
+test "save buffer round-trips bits and rejects corrupted payloads" {
+    let sb = engine.save.SaveBuf.new(7, 16)
+    sb.write_u32(42)
+    sb.write_f32(123.5)
+    sb.write_bool(true)
+    sb.finalize()
+
+    assert engine.save.open_reader(sb, 99).is_none() // wrong schema version
+    let r_ok = engine.save.open_reader(sb, 7)
+    assert r_ok.is_some()
+    if r_ok is .Some(rr) {
+        let cur = rr
+        assert cur.read_u32(sb) == .Some(42)
+        assert cur.read_f32(sb) == .Some(123.5)
+        assert cur.read_bool(sb) == .Some(true)
+        assert cur.read_u32(sb).is_none()
+    }
+
+    // Flip 1 bit in payload -> integrity check MUST reject!
+    sb.words[5] = sb.words[5] ^ 1
+    assert engine.save.open_reader(sb, 7).is_none()
+}
+

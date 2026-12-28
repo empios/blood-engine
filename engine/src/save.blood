@@ -1,0 +1,108 @@
+namespace engine.save
+
+pub const SAVE_MAGIC: u32 = 0x42534156 // "BSAV"
+
+/// Deterministic binary checkpoint buffer (flat `u32` words) with magic, schema version,
+/// payload length, and FNV-1a integrity digest. Zero unsafe, zero JSON, endian-explicit.
+pub struct SaveBuf {
+    words: Vec<u32>
+    version: u32
+}
+
+pub fn SaveBuf.new(version: u32, capacity: u64) -> SaveBuf {
+    let words = Vec.with_capacity<u32>(capacity + 5)
+    words.push(SAVE_MAGIC)
+    words.push(version)
+    words.push(0) // payload_len placeholder
+    words.push(0) // hash_lo placeholder
+    words.push(0) // hash_hi placeholder
+    SaveBuf { words, version }
+}
+
+pub fn SaveBuf.clear(mut sb: SaveBuf, version: u32) {
+    sb.version = version
+    sb.words.clear()
+    sb.words.push(SAVE_MAGIC)
+    sb.words.push(version)
+    sb.words.push(0)
+    sb.words.push(0)
+    sb.words.push(0)
+}
+
+pub fn SaveBuf.write_u32(mut sb: SaveBuf, v: u32) {
+    sb.words.push(v)
+}
+
+pub fn SaveBuf.write_f32(mut sb: SaveBuf, v: f32) {
+    let safe = if std.f32.is_finite(v) { v } else { 0.0 }
+    sb.words.push(std.f32.to_bits(safe))
+}
+
+pub fn SaveBuf.write_bool(mut sb: SaveBuf, v: bool) {
+    sb.words.push(if v { 1 } else { 0 })
+}
+
+priv fn payload_hash(words: Vec<u32>, version: u32, payload_len: u64) -> u64 {
+    let h = engine.rng.Hasher.new()
+    h.u32(SAVE_MAGIC)
+    h.u32(version)
+    h.u64(payload_len)
+    for i in 0..payload_len {
+        h.u32(words[5 + i])
+    }
+    h.finish()
+}
+
+pub fn SaveBuf.finalize(mut sb: SaveBuf) {
+    if sb.words.len() < 5 { return }
+    let plen = sb.words.len() - 5
+    let digest = payload_hash(sb.words, sb.version, plen)
+    sb.words[2] = plen.to_u32()
+    sb.words[3] = (digest & 0xFFFF_FFFF).to_u32()
+    sb.words[4] = ((digest >> 32) & 0xFFFF_FFFF).to_u32()
+}
+
+pub fn SaveBuf.len(sb: SaveBuf) -> u64 {
+    sb.words.len()
+}
+
+pub fn SaveBuf.get(sb: SaveBuf, idx: u64) -> u32 {
+    if idx >= sb.words.len() { 0 } else { sb.words[idx] }
+}
+
+@derive(Copy)
+pub struct SaveReader {
+    cursor: u64
+    end: u64
+}
+
+/// Validates header magic, schema version, length, and FNV-1a integrity digest before exposing reader.
+pub fn open_reader(sb: SaveBuf, expected_version: u32) -> Option<SaveReader> {
+    if sb.words.len() < 5 { return .None }
+    if sb.words[0] != SAVE_MAGIC { return .None }
+    if sb.words[1] != expected_version { return .None }
+    let plen = sb.words[2].to_u64()
+    if 5 + plen != sb.words.len() { return .None }
+    let stored = sb.words[3].to_u64() | (sb.words[4].to_u64() << 32)
+    let actual = payload_hash(sb.words, expected_version, plen)
+    if stored != actual { return .None }
+    .Some(SaveReader { cursor: 5, end: 5 + plen })
+}
+
+pub fn SaveReader.read_u32(mut r: SaveReader, sb: SaveBuf) -> Option<u32> {
+    if r.cursor >= r.end { return .None }
+    let v = sb.words[r.cursor]
+    r.cursor += 1
+    .Some(v)
+}
+
+pub fn SaveReader.read_f32(mut r: SaveReader, sb: SaveBuf) -> Option<f32> {
+    let .Some(bits) = r.read_u32(sb) else { return .None }
+    let v = std.f32.from_bits(bits)
+    if std.f32.is_finite(v) { .Some(v) } else { .Some(0.0) }
+}
+
+pub fn SaveReader.read_bool(mut r: SaveReader, sb: SaveBuf) -> Option<bool> {
+    let .Some(raw) = r.read_u32(sb) else { return .None }
+    .Some(raw != 0)
+}

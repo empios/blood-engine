@@ -54,3 +54,27 @@ test "prop: tween pool always stays finite across random easings and dt spikes" 
         assert tp.all_finite()
     }
 }
+
+test "prop: save buffer round-trips arbitrary values and rejects tampering" (_seed: u64, mut t: std.Tape) {
+    let n = t.pick(12) + 1
+    let vals: Vec<u32> = Vec.with_capacity<u32>(n)
+    let sb = engine.save.SaveBuf.new(3, n)
+    for _ in 0..n {
+        let v = t.pick(1_000_000).to_u32()
+        vals.push(v)
+        sb.write_u32(v)
+    }
+    sb.finalize()
+    let ro = engine.save.open_reader(sb, 3)
+    assert ro.is_some()
+    if ro is .Some(r) {
+        let cur = r
+        for i in 0..n {
+            assert cur.read_u32(sb) == .Some(vals[i])
+        }
+    }
+    let tamper_idx = 5 + t.pick(n)
+    sb.words[tamper_idx] = sb.words[tamper_idx] ^ 0x0100
+    assert engine.save.open_reader(sb, 3).is_none()
+}
+

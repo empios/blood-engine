@@ -3,6 +3,6 @@
   "game": "sector_runner",
   "target": "wasm32-unknown-unknown",
   "opt": "z",
-  "rawBytes": 55078,
-  "gzipBytes": 22347
+  "rawBytes": 63775,
+  "gzipBytes": 25189
 }

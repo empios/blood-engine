@@ -1,8 +1,9 @@
-// BUNKIER 2D — Sector Runner (real-time 60Hz top-down zombie survival on blood-engine v0.2)
-// Uses TileMap2D (LOS + BFS + sliding), ColliderPool raycasts, Camera2D, TweenPool, Particle.SoA, ReplayTape.
+// BUNKIER 2D — Sector Runner (real-time 60Hz top-down zombie survival on blood-engine v0.3)
+// Powered by TileMap2D (LOS + BFS + sliding), ColliderPool raycasts, Camera2D, TweenPool,
+// Particle.SoA, ReplayTape, raycasted flashlight visibility polygon, spatial audio, and SaveBuf.
 import { HorrorAudio } from "./audio.js";
 
-const SNAP_MAGIC = 0x52554e32; // "RUN2"
+const SNAP_MAGIC = 0x52554e33; // "RUN3"
 const W = 1280;
 const H = 720;
 
@@ -43,11 +44,14 @@ class SectorRunnerHost {
     this.endCopy = document.getElementById("end-copy");
     this.devDrawer = document.getElementById("dev-drawer");
     this.btnDev = document.getElementById("btn-dev");
+    this.btnSave = document.getElementById("btn-save");
+    this.btnLoad = document.getElementById("btn-load");
     this.btnMute = document.getElementById("btn-mute");
     this.btnReplay = document.getElementById("btn-replay");
     this.infoWasm = document.getElementById("info-wasm");
     this.infoChecksum = document.getElementById("info-checksum");
     this.infoReplay = document.getElementById("info-replay");
+    this.infoSave = document.getElementById("info-save");
 
     this.ex = null;
     this.handle = 0n;
@@ -63,6 +67,8 @@ class SectorRunnerHost {
     this.replayMode = false;
     this.replayIdx = 0;
     this.replayLen = 0;
+    this.toastText = "";
+    this.toastTimer = 0;
     this.lastTs = 0;
   }
 
@@ -77,13 +83,14 @@ class SectorRunnerHost {
     const { instance } = await WebAssembly.instantiate(await wasmRes.arrayBuffer(), {});
     this.ex = instance.exports;
     if (typeof this.ex.__wasm_call_ctors === "function") this.ex.__wasm_call_ctors();
+    if ((this.ex.run_abi_version() >>> 0) !== 2) throw new Error("ABI mismatch (expected RUN3 v2)");
     this.snapPtr = this.ex.blood_alloc(1536 * 4, 16) >>> 0;
     this.evPtr = this.ex.blood_alloc(256 * 4, 16) >>> 0;
     if (this.buildInfo) {
       this.infoWasm.textContent = `WASM: ${(this.buildInfo.rawBytes / 1024).toFixed(1)} KiB / ${(this.buildInfo.gzipBytes / 1024).toFixed(1)} KiB gz`;
     }
     const seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
-    this.handle = this.ex.run_init(seed, 0x52554e32);
+    this.handle = this.ex.run_init(seed, 0x52554e33);
     this._refreshSnap();
     this._syncUI();
     this.lastTs = performance.now();
@@ -96,6 +103,8 @@ class SectorRunnerHost {
     document.getElementById("btn-end-restart").addEventListener("click", () => this._restart());
     document.getElementById("btn-replay").addEventListener("click", () => this._startReplay());
     document.getElementById("btn-end-replay").addEventListener("click", () => this._startReplay());
+    this.btnSave.addEventListener("click", () => this._quickSave());
+    this.btnLoad.addEventListener("click", () => this._quickLoad());
     this.btnMute.addEventListener("click", () => this._toggleMute());
     this.btnDev.addEventListener("click", () => {
       const open = this.devDrawer.hidden;
@@ -104,8 +113,10 @@ class SectorRunnerHost {
     });
 
     window.addEventListener("keydown", (e) => {
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "F5", "F9"].includes(e.key)) e.preventDefault();
       if (e.key === "F1") { e.preventDefault(); this.btnDev.click(); return; }
+      if (e.key === "F5") { this._quickSave(); return; }
+      if (e.key === "F9") { this._quickLoad(); return; }
       if (e.key === "m" || e.key === "M") { this._toggleMute(); return; }
       if ((e.key === "r" || e.key === "R") && (!this.started || (this.snap && this.snap.phase >= 2))) {
         this._restart();
@@ -123,11 +134,39 @@ class SectorRunnerHost {
     window.addEventListener("pointerup", () => { this.mouseDown = false; });
   }
 
+  _toast(msg) {
+    this.toastText = msg;
+    this.toastTimer = 1.6;
+  }
+
+  _quickSave() {
+    if (!this.ex || !this.handle || !this.started) return;
+    const words = this.ex.run_save(this.handle) >>> 0;
+    if (words > 0) {
+      this.btnLoad.disabled = false;
+      this.infoSave.textContent = `SAVE: ${words * 4} B (FNV-1a OK)`;
+      this._toast(`ZAPISANO (${words * 4} B)`);
+    }
+  }
+
+  _quickLoad() {
+    if (!this.ex || !this.handle) return;
+    const ok = this.ex.run_load(this.handle) >>> 0;
+    if (ok === 1) {
+      this.replayMode = false;
+      this._refreshSnap();
+      this._syncUI();
+      this._toast("WCZYTANO CHECKPOINT");
+    } else {
+      this._toast("BŁĄD SUMY KONTROLNEJ");
+    }
+  }
+
   _toggleMute() {
     this.muted = !this.muted;
     this.audio.setMuted(this.muted);
     this.btnMute.setAttribute("aria-pressed", String(this.muted));
-    this.btnMute.textContent = this.muted ? "Audio: Wył. [M]" : "Audio: Wł. [M]";
+    this.btnMute.textContent = this.muted ? "Wycisz. [M]" : "Audio [M]";
   }
 
   _start() {
@@ -145,7 +184,7 @@ class SectorRunnerHost {
     const seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
     this.started = true;
     this.replayMode = false;
-    this.ex.run_step(this.handle, 1, seed, 0x52554e32);
+    this.ex.run_step(this.handle, 1, seed, 0x52554e33);
     this._flushEvents();
     this._refreshSnap();
     this._syncUI();
@@ -189,7 +228,10 @@ class SectorRunnerHost {
       const f = new Float32Array(this.ex.memory.buffer, this.evPtr, need);
       const aCount = u[0] >>> 0;
       for (let i = 0; i < aCount; i++) {
-        this.audio.play(u[2 + i * 3] >>> 0, f[3 + i * 3], f[4 + i * 3]);
+        const cueId = u[2 + i * 3] >>> 0;
+        const gain = f[3 + i * 3];
+        const pan = f[4 + i * 3];
+        this.audio.playSpatial(cueId, gain, pan);
       }
     }
     this.ex.run_clear_events(this.handle);
@@ -197,7 +239,7 @@ class SectorRunnerHost {
 
   _refreshSnap() {
     const need = this.ex.run_snapshot_len(this.handle) >>> 0;
-    if (need < 390 || need > 1536) return;
+    if (need < 400 || need > 1536) return;
     this.ex.run_snapshot_ptr(this.handle, this.snapPtr, 1536);
     const u = new Uint32Array(this.ex.memory.buffer, this.snapPtr, need);
     const f = new Float32Array(this.ex.memory.buffer, this.snapPtr, need);
@@ -248,6 +290,13 @@ class SectorRunnerHost {
       off += 5;
     }
 
+    const coneCount = u[off++] >>> 0;
+    const cone = [];
+    for (let i = 0; i < coneCount; i++) {
+      cone.push({ x: f[off], y: f[off + 1] });
+      off += 2;
+    }
+
     this.snap = {
       phase: u[2] >>> 0,
       tick: u[3] >>> 0,
@@ -272,6 +321,7 @@ class SectorRunnerHost {
       zombies,
       pickups,
       particles,
+      cone,
     };
   }
 
@@ -313,6 +363,7 @@ class SectorRunnerHost {
   _loop(ts) {
     const dtMs = Math.min(33, Math.max(8, Math.round(ts - this.lastTs)));
     this.lastTs = ts;
+    if (this.toastTimer > 0) this.toastTimer = Math.max(0, this.toastTimer - dtMs * 0.001);
 
     if (this.ex && this.handle && this.started) {
       if (this.replayMode) {
@@ -348,7 +399,7 @@ class SectorRunnerHost {
     ctx.scale(c.zoom, c.zoom);
     ctx.translate(-c.x, -c.y);
 
-    // 1. TileMap2D bunker tiles + Blood-computed Bresenham LOS visibility shroud!
+    // 1. TileMap2D bunker tiles + Blood-computed Bresenham LOS visibility shroud
     const ts = s.tileSize;
     for (let y = 0; y < s.mapH; y++) {
       for (let x = 0; x < s.mapW; x++) {
@@ -385,22 +436,25 @@ class SectorRunnerHost {
           ctx.strokeRect(wx, wy, ts, ts);
         }
         if (!vis) {
-          ctx.fillStyle = tid === 1 ? "rgba(5,7,6,0.48)" : "rgba(5,7,6,0.72)";
+          ctx.fillStyle = tid === 1 ? "rgba(5,7,6,0.48)" : "rgba(5,7,6,0.74)";
           ctx.fillRect(wx, wy, ts, ts);
         }
       }
     }
 
-    // 2. Soft flashlight cone around operative aim angle
-    const cone = ctx.createRadialGradient(s.px, s.py, 18, s.px, s.py, 300);
-    cone.addColorStop(0, "rgba(217, 198, 130, 0.22)");
-    cone.addColorStop(1, "rgba(217, 198, 130, 0)");
-    ctx.fillStyle = cone;
-    ctx.beginPath();
-    ctx.moveTo(s.px, s.py);
-    ctx.arc(s.px, s.py, 300, s.aimRad - 0.52, s.aimRad + 0.52);
-    ctx.closePath();
-    ctx.fill();
+    // 2. REAL 25-ray raycasted flashlight visibility polygon (clips hard against every wall!)
+    if (s.cone && s.cone.length >= 2) {
+      const grad = ctx.createRadialGradient(s.px, s.py, 14, s.px, s.py, 310);
+      grad.addColorStop(0, "rgba(232, 214, 142, 0.34)");
+      grad.addColorStop(0.55, "rgba(217, 198, 130, 0.16)");
+      grad.addColorStop(1, "rgba(217, 198, 130, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(s.px, s.py);
+      for (const v of s.cone) ctx.lineTo(v.x, v.y);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // 3. Pickups (smoothly pulsed by Blood's TweenPool!)
     for (const pk of s.pickups) {
@@ -432,7 +486,7 @@ class SectorRunnerHost {
       const vis = (s.tiles[ty * s.mapW + tx] & 16) !== 0;
       if (!vis) {
         if (z.alerted) {
-          ctx.strokeStyle = "rgba(196,46,41,0.6)";
+          ctx.strokeStyle = "rgba(196,46,41,0.65)";
           ctx.beginPath();
           ctx.arc(z.x, z.y, 10, 0, Math.PI * 2);
           ctx.stroke();
@@ -445,7 +499,6 @@ class SectorRunnerHost {
       ctx.fillRect(z.x - sz, z.y - sz, sz * 2, sz * 2);
       ctx.strokeStyle = "#0a0c0b";
       ctx.strokeRect(z.x - sz, z.y - sz, sz * 2, sz * 2);
-      // HP micro bar
       if (z.hp < z.maxHp) {
         ctx.fillStyle = "#111";
         ctx.fillRect(z.x - 12, z.y - sz - 8, 24, 4);
@@ -464,9 +517,9 @@ class SectorRunnerHost {
     ctx.lineWidth = 2;
     ctx.strokeRect(-12, -12, 24, 24);
     ctx.fillStyle = PAL.ap;
-    ctx.fillRect(4, -5, 5, 10); // Visor
+    ctx.fillRect(4, -5, 5, 10);
     ctx.fillStyle = PAL.text;
-    ctx.fillRect(8, 2, 16, 4); // Rifle
+    ctx.fillRect(8, 2, 16, 4);
     ctx.restore();
 
     // 6. Raycast tracer beam
@@ -490,7 +543,7 @@ class SectorRunnerHost {
 
     ctx.restore();
 
-    // 8. Screen-space tactical HUD
+    // 8. Screen-space tactical HUD (zero HP/AMMO collision!)
     ctx.fillStyle = "rgba(12,16,14,0.92)";
     ctx.fillRect(16, 16, 316, 62);
     ctx.strokeStyle = PAL.serum;
@@ -508,6 +561,20 @@ class SectorRunnerHost {
     ctx.fillText(`RDZENIE ${s.cores}/3`, 28, 64);
     ctx.textAlign = "right";
     ctx.fillText(`WYNIK ${s.score}`, 320, 64);
+
+    if (this.toastTimer > 0 && this.toastText) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, this.toastTimer);
+      ctx.fillStyle = "rgba(16,22,18,0.94)";
+      ctx.fillRect(W - 260, 16, 244, 34);
+      ctx.strokeStyle = PAL.hazard;
+      ctx.strokeRect(W - 260, 16, 244, 34);
+      ctx.font = `700 12px ${FONT_MONO}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = PAL.hazard;
+      ctx.fillText(this.toastText, W - 138, 37);
+      ctx.restore();
+    }
 
     if (s.hurtFlash > 0.01) {
       ctx.fillStyle = `rgba(196,46,41,${Math.min(0.45, s.hurtFlash * 1.4)})`;

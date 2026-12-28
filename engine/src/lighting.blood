@@ -1,0 +1,71 @@
+namespace engine.lighting
+
+/// Pure 2D raycasted visibility / flashlight cone vertex generator (libm-free, zero NaN/Inf).
+/// Casts `ray_count` rays evenly across `[aim_rad - half_fov, aim_rad + half_fov]` against `ColliderPool`.
+/// Writes interleaved `(x, y)` world-space endpoint pairs into `out_x` / `out_y` (returns vertex count).
+pub fn cast_flashlight_cone(
+    cp: engine.physics.ColliderPool
+    ox: f32
+    oy: f32
+    aim_rad: f32
+    half_fov: f32
+    max_dist: f32
+    wall_mask: u32
+    ray_count: u32
+    mut out_x: Vec<f32>
+    mut out_y: Vec<f32>
+) -> u32 {
+    out_x.clear()
+    out_y.clear()
+    if ray_count < 2 { return 0 }
+    let n = if ray_count > 65 { 65 } else { ray_count }
+    let sx = engine.fx.clamp_finite(ox, -50000.0, 50000.0, 0.0)
+    let sy = engine.fx.clamp_finite(oy, -50000.0, 50000.0, 0.0)
+    let aim = engine.fx.clamp_finite(aim_rad, -100.0, 100.0, 0.0)
+    let hf = engine.fx.clamp_finite(half_fov, 0.05, std.f32.PI, 0.65)
+    let dist_lim = engine.fx.clamp_finite(max_dist, 1.0, 4000.0, 300.0)
+
+    let span = hf * 2.0
+    let denom = (n - 1).to_f32()
+    for i in 0..n {
+        let ang = aim - hf + (span * i.to_f32()) / denom
+        let dx = engine.fx.fast_cos(ang)
+        let dy = engine.fx.fast_sin(ang)
+        let hit_d = dist_lim
+        if cp.raycast(sx, sy, dx, dy, dist_lim, wall_mask) is .Some(h) {
+            hit_d = h.dist
+        }
+        let ex = engine.fx.clamp_finite(sx + dx * hit_d, -50000.0, 50000.0, sx)
+        let ey = engine.fx.clamp_finite(sy + dy * hit_d, -50000.0, 50000.0, sy)
+        out_x.push(ex)
+        out_y.push(ey)
+    }
+    out_x.len().to_u32()
+}
+
+/// Checks whether `(px, py)` lies inside a smooth flashlight cone without intersecting walls.
+pub fn point_in_cone(
+    cp: engine.physics.ColliderPool
+    ox: f32
+    oy: f32
+    aim_rad: f32
+    half_fov: f32
+    max_dist: f32
+    wall_mask: u32
+    px: f32
+    py: f32
+) -> bool {
+    if !std.f32.is_finite(px) || !std.f32.is_finite(py) { return false }
+    let vx = px - ox
+    let vy = py - oy
+    let d_sq = vx * vx + vy * vy
+    let md = engine.fx.clamp_finite(max_dist, 1.0, 4000.0, 300.0)
+    if d_sq > md * md { return false }
+    let d = std.f32.sqrt(if d_sq < 0.0001 { 0.0001 } else { d_sq })
+    let nx = vx / d
+    let ny = vy / d
+    let cos_dot = nx * engine.fx.fast_cos(aim_rad) + ny * engine.fx.fast_sin(aim_rad)
+    let min_cos = engine.fx.fast_cos(engine.fx.clamp_finite(half_fov, 0.05, std.f32.PI, 0.65))
+    if cos_dot < min_cos { return false }
+    cp.raycast(ox, oy, nx, ny, d - 1.0, wall_mask).is_none()
+}

@@ -1,0 +1,44 @@
+namespace engine.spatial
+
+/// Computes distance-attenuated gain `[0.0, 1.0]` and stereo pan `[-1.0, 1.0]`
+/// for Godot-style `AudioStreamPlayer2D` cues. Guaranteed finite on NaN/Inf inputs.
+pub fn audio_2d(listener_x: f32, listener_y: f32, src_x: f32, src_y: f32, max_dist: f32) -> (f32, f32) {
+    if !std.f32.is_finite(listener_x) || !std.f32.is_finite(listener_y) || !std.f32.is_finite(src_x) || !std.f32.is_finite(src_y) {
+        return (0.0, 0.0)
+    }
+    let md = engine.fx.clamp_finite(max_dist, 1.0, 10000.0, 500.0)
+    let dx = src_x - listener_x
+    let dy = src_y - listener_y
+    let d_sq = dx * dx + dy * dy
+    if d_sq >= md * md { return (0.0, 0.0) }
+    let d = std.f32.sqrt(if d_sq < 0.0001 { 0.0001 } else { d_sq })
+    let t = 1.0 - d / md
+    let gain = engine.fx.clamp_finite(t * t, 0.0, 1.0, 0.0)
+    let pan = engine.fx.clamp_finite(dx / (md * 0.65), -1.0, 1.0, 0.0)
+    (gain, pan)
+}
+
+/// Computes crowd-separation steering vector pushing an entity away from a neighbor within `min_dist`.
+/// Used so zombie swarms fan out naturally instead of stacking on a single pixel.
+pub fn separation_push(
+    self_x: f32
+    self_y: f32
+    other_x: f32
+    other_y: f32
+    min_dist: f32
+) -> (f32, f32) {
+    if !std.f32.is_finite(self_x) || !std.f32.is_finite(self_y) || !std.f32.is_finite(other_x) || !std.f32.is_finite(other_y) {
+        return (0.0, 0.0)
+    }
+    let md = engine.fx.clamp_finite(min_dist, 1.0, 1000.0, 28.0)
+    let dx = self_x - other_x
+    let dy = self_y - other_y
+    let d_sq = dx * dx + dy * dy
+    if d_sq >= md * md { return (0.0, 0.0) }
+    if d_sq < 0.0001 {
+        return (0.5, 0.0)
+    }
+    let d = std.f32.sqrt(d_sq)
+    let strength = (md - d) / md
+    (engine.fx.clamp_finite((dx / d) * strength, -1.0, 1.0, 0.0), engine.fx.clamp_finite((dy / d) * strength, -1.0, 1.0, 0.0))
+}

@@ -1,7 +1,8 @@
 namespace sector_runner.game
 
-pub const SNAP_MAGIC: u32 = 0x52554E32 // "RUN2"
-pub const ABI_VERSION: u32 = 1
+pub const SNAP_MAGIC: u32 = 0x52554E33 // "RUN3"
+pub const ABI_VERSION: u32 = 2
+pub const SAVE_VERSION: u32 = 1
 
 pub const MAP_W: u32 = 24
 pub const MAP_H: u32 = 15
@@ -90,6 +91,7 @@ pub struct RunnerState {
     score: u32
     kills: u32
     cores_collected: u32
+    wave: u32
     exit_open: bool
     exit_cx: i32
     exit_cy: i32
@@ -97,6 +99,8 @@ pub struct RunnerState {
     zombies: Vec<Zombie>
     pickups: Vec<Pickup>
     tracer: Tracer
+    cone_x: Vec<f32>
+    cone_y: Vec<f32>
     // Input bits (WASD/Arrows + Fire + Reload)
     input_mask: u32
 }
@@ -200,9 +204,11 @@ pub fn new_game(seed: u64) -> RunnerState {
     RunnerState {
         seed, rng, phase: 0, tick_count: 0, map: tm, colliders: cp, scene, cam, tweens, fx
         px, py, aim_rad: 0.0, hp: MAX_HP, ammo: MAX_AMMO, reload_timer: 0.0, fire_cd: 0.0, acid_cd: 0.0
-        hurt_flash: 0.0, score: 0, kills: 0, cores_collected: 0, exit_open: false, exit_cx: 22, exit_cy: 7
+        hurt_flash: 0.0, score: 0, kills: 0, cores_collected: 0, wave: 1, exit_open: false, exit_cx: 22, exit_cy: 7
         zombies, pickups
         tracer: Tracer { active: false, x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0, ttl: 0.0 }
+        cone_x: Vec.with_capacity<f32>(32)
+        cone_y: Vec.with_capacity<f32>(32)
         input_mask: 0
     }
 }
@@ -342,9 +348,20 @@ pub fn step_tick(mut g: RunnerState, input_mask: u32, aim_mrad: i32, dt_ms: u32,
             g.pickups[i] = pk
             if pk.kind == 0 {
                 g.cores_collected = g.cores_collected + 1
+                g.wave = g.wave + 1
                 g.score = g.score + 250
                 g.fx.spawn_burst(pk.x, pk.y, 16, 7, 170.0, 4.5)
                 eb.push_audio(CUE_PICKUP, 0.9, 1.0)
+                // Spawn alerted reinforcement runner/shambler in eastern wing with spatial audio cue!
+                let scx: i32 = if g.cores_collected == 1 { 18 } else { 21 }
+                let scy: i32 = if g.cores_collected == 2 { 12 } else { 4 }
+                let spawned = make_zombie(g.map, scx, scy, if g.cores_collected >= 2 { 1 } else { 0 })
+                spawned.alerted = true
+                if g.zombies.len() < 16 {
+                    g.zombies.push(spawned)
+                }
+                let (sgain, span) = engine.spatial.audio_2d(g.px, g.py, spawned.x, spawned.y, 900.0)
+                eb.push_audio(CUE_ACID, if sgain < 0.2 { 0.2 } else { sgain }, span)
                 if g.cores_collected >= MAX_CORES {
                     g.exit_open = true
                     eb.push_audio(CUE_UNLOCK, 1.0, 0.0)
@@ -365,7 +382,7 @@ pub fn step_tick(mut g: RunnerState, input_mask: u32, aim_mrad: i32, dt_ms: u32,
         return
     }
 
-    // Zombies: Bresenham LOS alerts them; BFS routes cleanly around walls!
+    // Zombies: Bresenham LOS alerts them; BFS routes around walls; separation keeps swarms spread out!
     for i in 0..g.zombies.len() {
         let z = g.zombies[i]
         if !z.active { continue }
@@ -395,6 +412,13 @@ pub fn step_tick(mut g: RunnerState, input_mask: u32, aim_mrad: i32, dt_ms: u32,
                 move_x = bx / bd
                 move_y = by / bd
             }
+            // Crowd separation via engine.spatial!
+            for j in 0..g.zombies.len() {
+                if j == i || !g.zombies[j].active { continue }
+                let (px_push, py_push) = engine.spatial.separation_push(z.x, z.y, g.zombies[j].x, g.zombies[j].y, 32.0)
+                move_x = move_x + px_push * 1.4
+                move_y = move_y + py_push * 1.4
+            }
             let zbox = engine.physics.Rect2.new(z.x - ZOMBIE_SIZE * 0.5, z.y - ZOMBIE_SIZE * 0.5, ZOMBIE_SIZE, ZOMBIE_SIZE)
             let moved = g.map.move_and_slide(zbox, move_x * z.speed * dt, move_y * z.speed * dt)
             z.x = moved.x + ZOMBIE_SIZE * 0.5
@@ -410,7 +434,8 @@ pub fn step_tick(mut g: RunnerState, input_mask: u32, aim_mrad: i32, dt_ms: u32,
             g.hurt_flash = 0.3
             g.fx.trigger_shake(9.0)
             g.fx.spawn_burst(g.px, g.py, 14, 3, 180.0, 4.4)
-            eb.push_audio(CUE_HIT, 1.0, dmg.to_f32())
+            let (hgain, hpan) = engine.spatial.audio_2d(g.px, g.py, z.x, z.y, 400.0)
+            eb.push_audio(CUE_HIT, if hgain < 0.7 { 0.7 } else { hgain }, hpan)
             if g.hp <= 30 && g.hp > 0 { eb.push_audio(CUE_HEARTBEAT, 0.9, g.hp.to_f32()) }
         }
         g.zombies[i] = z
@@ -428,6 +453,104 @@ pub fn step_tick(mut g: RunnerState, input_mask: u32, aim_mrad: i32, dt_ms: u32,
     let _ = g.scene.propagate_and_collect()
 }
 
+pub fn save_checkpoint(g: RunnerState, mut sb: engine.save.SaveBuf) {
+    sb.clear(SAVE_VERSION)
+    sb.write_u32((g.seed & 0xFFFF_FFFF).to_u32())
+    sb.write_u32(((g.seed >> 32) & 0xFFFF_FFFF).to_u32())
+    sb.write_u32((g.tick_count & 0xFFFF_FFFF).to_u32())
+    sb.write_u32(((g.tick_count >> 32) & 0xFFFF_FFFF).to_u32())
+    sb.write_u32(g.phase)
+    sb.write_f32(g.px)
+    sb.write_f32(g.py)
+    sb.write_f32(g.aim_rad)
+    sb.write_u32(g.hp)
+    sb.write_u32(g.ammo)
+    sb.write_u32(g.score)
+    sb.write_u32(g.kills)
+    sb.write_u32(g.cores_collected)
+    sb.write_u32(g.wave)
+    sb.write_bool(g.exit_open)
+
+    sb.write_u32(g.zombies.len().to_u32())
+    for z in g.zombies {
+        sb.write_bool(z.active)
+        sb.write_u32(z.kind.to_u32())
+        sb.write_bool(z.alerted)
+        sb.write_f32(z.x)
+        sb.write_f32(z.y)
+        sb.write_u32(z.hp)
+        sb.write_u32(z.max_hp)
+        sb.write_f32(z.speed)
+    }
+
+    sb.write_u32(g.pickups.len().to_u32())
+    for pk in g.pickups {
+        sb.write_bool(pk.active)
+    }
+    sb.finalize()
+}
+
+pub fn load_checkpoint(mut g: RunnerState, sb: engine.save.SaveBuf) -> bool {
+    let .Some(r) = engine.save.open_reader(sb, SAVE_VERSION) else { return false }
+    let .Some(seed_lo) = r.read_u32(sb) else { return false }
+    let .Some(seed_hi) = r.read_u32(sb) else { return false }
+    let .Some(tick_lo) = r.read_u32(sb) else { return false }
+    let .Some(tick_hi) = r.read_u32(sb) else { return false }
+    let .Some(phase) = r.read_u32(sb) else { return false }
+    let .Some(px) = r.read_f32(sb) else { return false }
+    let .Some(py) = r.read_f32(sb) else { return false }
+    let .Some(aim_rad) = r.read_f32(sb) else { return false }
+    let .Some(hp) = r.read_u32(sb) else { return false }
+    let .Some(ammo) = r.read_u32(sb) else { return false }
+    let .Some(score) = r.read_u32(sb) else { return false }
+    let .Some(kills) = r.read_u32(sb) else { return false }
+    let .Some(cores) = r.read_u32(sb) else { return false }
+    let .Some(wave) = r.read_u32(sb) else { return false }
+    let .Some(exit_open) = r.read_bool(sb) else { return false }
+    let .Some(zc) = r.read_u32(sb) else { return false }
+    if zc > 16 { return false }
+
+    let restored_z: Vec<Zombie> = Vec.with_capacity<Zombie>(16)
+    for _ in 0..zc {
+        let .Some(active) = r.read_bool(sb) else { return false }
+        let .Some(kind_u) = r.read_u32(sb) else { return false }
+        let .Some(alerted) = r.read_bool(sb) else { return false }
+        let .Some(zx) = r.read_f32(sb) else { return false }
+        let .Some(zy) = r.read_f32(sb) else { return false }
+        let .Some(zhp) = r.read_u32(sb) else { return false }
+        let .Some(zmax) = r.read_u32(sb) else { return false }
+        let .Some(zspd) = r.read_f32(sb) else { return false }
+        restored_z.push(Zombie { active, kind: kind_u.to_u8(), alerted, x: zx, y: zy, hp: zhp, max_hp: zmax, speed: zspd, hit_flash: 0.0, dmg_cd: 0.0 })
+    }
+
+    let .Some(pc) = r.read_u32(sb) else { return false }
+    if pc.to_u64() != g.pickups.len() { return false }
+    for i in 0..pc.to_u64() {
+        let .Some(pa) = r.read_bool(sb) else { return false }
+        let pk = g.pickups[i]
+        pk.active = pa
+        g.pickups[i] = pk
+    }
+
+    g.seed = seed_lo.to_u64() | (seed_hi.to_u64() << 32)
+    g.tick_count = tick_lo.to_u64() | (tick_hi.to_u64() << 32)
+    g.phase = phase
+    g.px = px
+    g.py = py
+    g.aim_rad = aim_rad
+    g.hp = hp
+    g.ammo = ammo
+    g.score = score
+    g.kills = kills
+    g.cores_collected = cores
+    g.wave = wave
+    g.exit_open = exit_open
+    g.zombies = restored_z
+    g.cam.set_target(px, py, 1.0)
+    g.cam.clamp_to_world(0.0, 0.0, MAP_W.to_f32() * TILE_SIZE, MAP_H.to_f32() * TILE_SIZE)
+    true
+}
+
 pub fn checksum(g: RunnerState) -> u64 {
     let h = engine.rng.Hasher.new()
     h.u64(g.seed)
@@ -435,7 +558,7 @@ pub fn checksum(g: RunnerState) -> u64 {
     h.u32(g.phase)
     h.u32(std.f32.to_bits(g.px))
     h.u32(std.f32.to_bits(g.py))
-    h.u32(g.hp); h.u32(g.ammo); h.u32(g.score); h.u32(g.kills); h.u32(g.cores_collected)
+    h.u32(g.hp); h.u32(g.ammo); h.u32(g.score); h.u32(g.kills); h.u32(g.cores_collected); h.u32(g.wave)
     h.bool(g.exit_open)
     for z in g.zombies {
         h.bool(z.active); h.u32(z.hp); h.u32(std.f32.to_bits(z.x)); h.u32(std.f32.to_bits(z.y))
@@ -443,7 +566,7 @@ pub fn checksum(g: RunnerState) -> u64 {
     h.finish()
 }
 
-pub fn encode_snapshot(g: RunnerState, mut out: engine.snapshot.SnapshotBuf) {
+pub fn encode_snapshot(mut g: RunnerState, mut out: engine.snapshot.SnapshotBuf) {
     out.clear()
     let cs = checksum(g)
     out.push_u32(SNAP_MAGIC)
@@ -517,4 +640,12 @@ pub fn encode_snapshot(g: RunnerState, mut out: engine.snapshot.SnapshotBuf) {
     out.push_u32(0)
     let pc = engine.events.write_particles_snapshot(g.fx.particles, 80, mut out.words)
     out.words[count_idx] = pc
+
+    // Raycasted 2D flashlight visibility polygon (25 rays cast straight against ColliderPool walls!)
+    let vc = engine.lighting.cast_flashlight_cone(g.colliders, g.px, g.py, g.aim_rad, 0.52, 310.0, LAYER_WALL, 25, mut g.cone_x, mut g.cone_y)
+    out.push_u32(vc)
+    for i in 0..vc.to_u64() {
+        out.push_f32(g.cone_x[i])
+        out.push_f32(g.cone_y[i])
+    }
 }

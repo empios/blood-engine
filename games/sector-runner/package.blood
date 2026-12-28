@@ -21,6 +21,8 @@ Package {
             "run_replay_begin"
             "run_replay_step"
             "run_replay_len"
+            "run_save"
+            "run_load"
         ]
     }
 }
