@@ -1,0 +1,116 @@
+namespace engine.anim
+
+/// UV/pixel sub-rectangle inside a sprite sheet (Godot AtlasTexture equivalent).
+@derive(Copy, std.Eq, std.Show)
+pub struct AtlasRegion {
+    u: u16
+    v: u16
+    w: u16
+    h: u16
+}
+
+/// Flat sprite atlas storing frame rectangles indexed by integer frame ID.
+pub struct SpriteAtlas {
+    sheet_w: u16
+    sheet_h: u16
+    regions: Vec<AtlasRegion>
+}
+
+pub fn SpriteAtlas.new(sheet_w: u16, sheet_h: u16, capacity: u64) -> SpriteAtlas {
+    SpriteAtlas {
+        sheet_w
+        sheet_h
+        regions: Vec.with_capacity<AtlasRegion>(capacity)
+    }
+}
+
+pub fn SpriteAtlas.add_grid(mut atlas: SpriteAtlas, cols: u16, rows: u16, cell_w: u16, cell_h: u16) {
+    let r: u16 = 0
+    while r < rows {
+        let c: u16 = 0
+        while c < cols {
+            atlas.regions.push(AtlasRegion {
+                u: c * cell_w
+                v: r * cell_h
+                w: cell_w
+                h: cell_h
+            })
+            c += 1
+        }
+        r += 1
+    }
+}
+
+pub fn SpriteAtlas.get(atlas: SpriteAtlas, frame_idx: u32) -> Option<AtlasRegion> {
+    let i = frame_idx.to_u64()
+    if i >= atlas.regions.len() { return .None }
+    .Some(atlas.regions[i])
+}
+
+/// Named animation clip descriptor (start frame, frame count, fps, looping).
+@derive(Copy, std.Eq, std.Show)
+pub struct AnimClip {
+    id: u8
+    start_frame: u16
+    frame_count: u16
+    fps: f32
+    looping: bool
+}
+
+/// Lightweight deterministic animation state player (Godot AnimatedSprite2D / AnimationStateMachine).
+@derive(Copy, std.Eq, std.Show)
+pub struct AnimPlayer {
+    clip_id: u8
+    frame_offset: u16
+    timer: f32
+    finished: bool
+    flip_x: bool
+}
+
+pub fn AnimPlayer.new(initial_clip: u8) -> AnimPlayer {
+    AnimPlayer { clip_id: initial_clip, frame_offset: 0, timer: 0.0, finished: false, flip_x: false }
+}
+
+pub fn AnimPlayer.play(mut ap: AnimPlayer, clip_id: u8) {
+    if ap.clip_id == clip_id { return }
+    ap.clip_id = clip_id
+    ap.frame_offset = 0
+    ap.timer = 0.0
+    ap.finished = false
+}
+
+pub fn AnimPlayer.force_play(mut ap: AnimPlayer, clip_id: u8) {
+    ap.clip_id = clip_id
+    ap.frame_offset = 0
+    ap.timer = 0.0
+    ap.finished = false
+}
+
+pub fn AnimPlayer.step(mut ap: AnimPlayer, clip: AnimClip, dt_raw: f32) -> u16 {
+    if clip.frame_count == 0 { return clip.start_frame }
+    if !ap.finished && std.f32.is_finite(dt_raw) && dt_raw > 0.0 {
+        let dt = std.f32.clamp(dt_raw, 0.0, 0.25)
+        let safe_fps = engine.fx.clamp_finite(clip.fps, 0.5, 60.0, 8.0)
+        let frame_dur = 1.0 / safe_fps
+        ap.timer = engine.fx.clamp_finite(ap.timer + dt, 0.0, 10.0, 0.0)
+        let guard: u32 = 0
+        while ap.timer >= frame_dur && guard < 16 {
+            ap.timer = ap.timer - frame_dur
+            guard += 1
+            if ap.frame_offset + 1 < clip.frame_count {
+                ap.frame_offset = ap.frame_offset + 1
+            } else if clip.looping {
+                ap.frame_offset = 0
+            } else {
+                ap.finished = true
+                ap.timer = 0.0
+                break
+            }
+        }
+    }
+    clip.start_frame + ap.frame_offset
+}
+
+pub fn AnimPlayer.is_finite(ap: AnimPlayer) -> bool {
+    std.f32.is_finite(ap.timer)
+}

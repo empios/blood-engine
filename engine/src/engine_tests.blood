@@ -290,3 +290,35 @@ test "save buffer round-trips bits and rejects corrupted payloads" {
     assert engine.save.open_reader(sb, 7).is_none()
 }
 
+test "procgen generates deterministic connected bunkers with walkable room paths" {
+    let tm1 = engine.tilemap.TileMap2D.new(24, 15, 48.0)
+    let tm2 = engine.tilemap.TileMap2D.new(24, 15, 48.0)
+    let r1 = engine.procgen.generate_bunker(mut tm1, 4242, 6, 1, 0, 2, 5)
+    let r2 = engine.procgen.generate_bunker(mut tm2, 4242, 6, 1, 0, 2, 5)
+    assert r1.len() >= 4
+    assert r1.len() == r2.len()
+    let (sx, sy) = r1[0].center()
+    let (ex, ey) = r1[r1.len() - 1].center()
+    assert tm1.get_tile(sx, sy) == tm2.get_tile(sx, sy)
+    // Extraction room MUST be reachable from spawn room via BFS!
+    assert tm1.next_step_toward(sx, sy, ex, ey).is_some()
+}
+
+test "sprite atlas and anim player handle looping and one-shot clips finitely" {
+    let atlas = engine.anim.SpriteAtlas.new(128, 64, 8)
+    atlas.add_grid(4, 2, 32, 32)
+    assert atlas.get(0) is .Some(r0) && r0.u == 0 && r0.v == 0
+    assert atlas.get(5) is .Some(r5) && r5.u == 32 && r5.v == 32
+    assert atlas.get(99).is_none()
+
+    let walk = engine.anim.AnimClip { id: 1, start_frame: 0, frame_count: 4, fps: 10.0, looping: true }
+    let shoot = engine.anim.AnimClip { id: 2, start_frame: 4, frame_count: 2, fps: 10.0, looping: false }
+    let ap = engine.anim.AnimPlayer.new(1)
+    assert ap.step(walk, 0.25) == 2
+    ap.play(2)
+    assert ap.step(shoot, 0.25) == 5
+    assert ap.finished
+    assert ap.is_finite()
+}
+
+

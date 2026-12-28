@@ -1,0 +1,215 @@
+namespace engine.procgen
+
+/// Axis-aligned integer room produced by the deterministic bunker/dungeon generator.
+@derive(Copy, std.Eq, std.Show)
+pub struct Room {
+    x: i32
+    y: i32
+    w: i32
+    h: i32
+}
+
+pub fn Room.center(r: Room) -> (i32, i32) {
+    (r.x + r.w / 2, r.y + r.h / 2)
+}
+
+pub fn Room.intersects_padded(a: Room, b: Room, pad: i32) -> bool {
+    a.x - pad < b.x + b.w &&
+    a.x + a.w + pad > b.x &&
+    a.y - pad < b.y + b.h &&
+    a.y + a.h + pad > b.y
+}
+
+priv fn carve_floor_cell(mut tm: engine.tilemap.TileMap2D, x: i32, y: i32, floor_id: u32) {
+    if x > 0 && y > 0 && x < tm.width.to_i32() - 1 && y < tm.height.to_i32() - 1 {
+        tm.set_cell(x, y, floor_id, 0)
+    }
+}
+
+priv fn carve_room(mut tm: engine.tilemap.TileMap2D, r: Room, floor_id: u32) {
+    let y = r.y
+    while y < r.y + r.h {
+        let x = r.x
+        while x < r.x + r.w {
+            carve_floor_cell(mut tm, x, y, floor_id)
+            x += 1
+        }
+        y += 1
+    }
+}
+
+priv fn carve_h_corridor(mut tm: engine.tilemap.TileMap2D, x0: i32, x1: i32, y: i32, floor_id: u32) {
+    let lo = if x0 < x1 { x0 } else { x1 }
+    let hi = if x0 > x1 { x0 } else { x1 }
+    let x = lo
+    while x <= hi {
+        carve_floor_cell(mut tm, x, y, floor_id)
+        // 2-tile-wide corridors feel great in real-time top-down movement & crowd steering!
+        carve_floor_cell(mut tm, x, y + 1, floor_id)
+        x += 1
+    }
+}
+
+priv fn carve_v_corridor(mut tm: engine.tilemap.TileMap2D, y0: i32, y1: i32, x: i32, floor_id: u32) {
+    let lo = if y0 < y1 { y0 } else { y1 }
+    let hi = if y0 > y1 { y0 } else { y1 }
+    let y = lo
+    while y <= hi {
+        carve_floor_cell(mut tm, x, y, floor_id)
+        carve_floor_cell(mut tm, x + 1, y, floor_id)
+        y += 1
+    }
+}
+
+/// Generates a deterministic, guaranteed-connected bunker layout for any `seed`.
+/// Fills the map with solid/opaque walls, carves non-overlapping rooms (always placing Room 0 on the west
+/// wing and the last room on the east wing), connects consecutive rooms with 2-wide L-corridors,
+/// and optionally sprinkles hazard grates away from room centers so spawns/objectives stay safe.
+pub fn generate_bunker(
+    mut tm: engine.tilemap.TileMap2D
+    seed: u64
+    target_rooms: u32
+    wall_id: u32
+    floor_id: u32
+    hazard_id: u32
+    hazard_count: u32
+) -> Vec<Room> {
+    let rng = engine.rng.StreamRng.seeded(seed ^ 0x5047_454E_4253_4C34)
+    let mw = tm.width.to_i32()
+    let mh = tm.height.to_i32()
+
+    // 1. Fill entire map with solid/opaque bulkhead walls.
+    let y: i32 = 0
+    while y < mh {
+        let x: i32 = 0
+        while x < mw {
+            tm.set_cell(x, y, wall_id, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+            x += 1
+        }
+        y += 1
+    }
+
+    let want: u64 = if target_rooms < 4 { 4 } else if target_rooms > 9 { 9 } else { target_rooms.to_u64() }
+    let rooms: Vec<Room> = Vec.with_capacity<Room>(want + 2)
+
+    // 2. Anchor west spawn room and east extraction room for clear spatial flow.
+    let spawn_y = 2 + rng.below(if mh > 10 { (mh - 8).to_u64() } else { 1 }).to_i32()
+    let spawn_room = Room { x: 1, y: spawn_y, w: 4, h: 4 }
+    rooms.push(spawn_room)
+    carve_room(mut tm, spawn_room, floor_id)
+
+    let exit_y = 2 + rng.below(if mh > 10 { (mh - 8).to_u64() } else { 1 }).to_i32()
+    let exit_w: i32 = 4
+    let exit_room = Room { x: mw - 1 - exit_w, y: exit_y, w: exit_w, h: 4 }
+
+    // 3. Scatter interior rooms between spawn and exit without touching.
+    let attempts: u32 = 0
+    while rooms.len() + 1 < want && attempts < 80 {
+        attempts += 1
+        let rw = 3 + rng.below(3).to_i32()
+        let rh = 3 + rng.below(3).to_i32()
+        let max_x = mw - rw - 5
+        let max_y = mh - rh - 2
+        if max_x <= 3 || max_y <= 1 { break }
+        let rx = 3 + rng.below((max_x - 2).to_u64()).to_i32()
+        let ry = 1 + rng.below(max_y.to_u64()).to_i32()
+        let cand = Room { x: rx, y: ry, w: rw, h: rh }
+        let overlaps = for existing in rooms {
+            if Room.intersects_padded(cand, existing, 1) {
+                break true
+            }
+        } else {
+            false
+        }
+        if !overlaps && !Room.intersects_padded(cand, exit_room, 1) {
+            rooms.push(cand)
+            carve_room(mut tm, cand, floor_id)
+        }
+    }
+
+    // 4. Add guaranteed east extraction room last (so rooms[rooms.len()-1] is always extraction).
+    rooms.push(exit_room)
+    carve_room(mut tm, exit_room, floor_id)
+
+    // 5. Sort interior rooms left-to-right (keep spawn at 0 and exit at last) for clean corridor flow.
+    let n = rooms.len()
+    if n > 3 {
+        for i in 1..(n - 1) {
+            let key = rooms[i]
+            let j = i
+            while j > 1 && rooms[j - 1].x > key.x {
+                rooms[j] = rooms[j - 1]
+                j -= 1
+            }
+            rooms[j] = key
+        }
+    }
+
+    // 6. Connect consecutive rooms with 2-wide L-corridors (guarantees full connectivity!).
+    for i in 1..n {
+        let (ax, ay) = rooms[i - 1].center()
+        let (bx, by) = rooms[i].center()
+        if (rng.next_u64() & 1) == 0 {
+            carve_h_corridor(mut tm, ax, bx, ay, floor_id)
+            carve_v_corridor(mut tm, ay, by, bx, floor_id)
+        } else {
+            carve_v_corridor(mut tm, ay, by, ax, floor_id)
+            carve_h_corridor(mut tm, ax, bx, by, floor_id)
+        }
+    }
+
+    // Add 1 cross-loop corridor on larger layouts for flanking tactical routes!
+    if n >= 5 {
+        let (sx, sy) = rooms[0].center()
+        let (mx, my) = rooms[n - 2].center()
+        carve_h_corridor(mut tm, sx, mx, sy, floor_id)
+        carve_v_corridor(mut tm, sy, my, mx, floor_id)
+    }
+
+    // 7. Sprinkle hazard grates strictly inside floor tiles away from room centers.
+    let placed: u32 = 0
+    let tries: u32 = 0
+    while placed < hazard_count && tries < 120 {
+        tries += 1
+        let hx = 2 + rng.below(if mw > 4 { (mw - 4).to_u64() } else { 1 }).to_i32()
+        let hy = 2 + rng.below(if mh > 4 { (mh - 4).to_u64() } else { 1 }).to_i32()
+        if tm.get_tile(hx, hy) != floor_id { continue }
+        let near_center = for r in rooms {
+            let (rcx, rcy) = r.center()
+            let dx = if hx >= rcx { hx - rcx } else { rcx - hx }
+            let dy = if hy >= rcy { hy - rcy } else { rcy - hy }
+            if dx <= 1 && dy <= 1 {
+                break true
+            }
+        } else {
+            false
+        }
+        if !near_center {
+            tm.set_cell(hx, hy, hazard_id, engine.tilemap.TF_HAZARD)
+            placed += 1
+        }
+    }
+
+    rooms
+}
+
+/// Rebuilds a `ColliderPool` with one axis-aligned collider for every solid cell in `tm`.
+pub fn rebuild_wall_colliders(tm: engine.tilemap.TileMap2D, mut cp: engine.physics.ColliderPool, wall_layer: u32, wall_tag: u32) {
+    let mw = tm.width.to_i32()
+    let mh = tm.height.to_i32()
+    let ts = tm.tile_size
+    let y: i32 = 0
+    while y < mh {
+        let x: i32 = 0
+        while x < mw {
+            if tm.is_solid(x, y) {
+                let _ = cp.insert(
+                    engine.physics.Rect2.new(x.to_f32() * ts, y.to_f32() * ts, ts, ts),
+                    wall_layer, 255, wall_tag
+                )
+            }
+            x += 1
+        }
+        y += 1
+    }
+}

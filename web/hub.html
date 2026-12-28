@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>blood-engine v0.4 — Portal gier WASM w języku Blood</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='4,2 28,2 30,4 30,28 28,30 4,30 2,28 2,4' fill='%23111513' stroke='%235ec29f' stroke-width='2'/%3E%3Cpath d='M9 22L16 9l7 13z' fill='none' stroke='%23c9d955' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./bsl4.css">
+  <style>
+    .hub-main {
+      flex: 1;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 20px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .hub-hero {
+      border: 1px solid var(--edge-hi);
+      background: linear-gradient(135deg, rgba(23, 28, 25, 0.96), rgba(10, 12, 11, 0.98));
+      padding: 22px 24px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 18px;
+      align-items: center;
+    }
+    .hub-eyebrow {
+      margin: 0 0 6px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      color: var(--serum);
+    }
+    .hub-hero h2 {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: 2.15rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      line-height: 1.05;
+    }
+    .hub-hero p {
+      margin: 0;
+      max-width: 72ch;
+      color: var(--text-muted);
+      font-size: 0.94rem;
+      line-height: 1.5;
+    }
+    .hub-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(112px, 1fr));
+      gap: 8px;
+      font-family: var(--font-mono);
+    }
+    .hub-stat {
+      border: 1px solid var(--edge);
+      background: #0d120f;
+      padding: 8px 10px;
+    }
+    .hub-stat span {
+      display: block;
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+    }
+    .hub-stat strong {
+      font-size: 0.95rem;
+      color: var(--ap);
+    }
+    .hub-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      .hub-hero { grid-template-columns: 1fr; }
+      .hub-grid { grid-template-columns: 1fr; }
+    }
+    .hub-card {
+      border: 1px solid var(--edge-hi);
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: border-color 140ms ease, transform 140ms ease;
+    }
+    .hub-card:hover {
+      border-color: var(--serum);
+      transform: translateY(-2px);
+    }
+    .hub-card-art {
+      height: 152px;
+      background: #0b0f0d;
+      border-bottom: 1px solid var(--edge);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hub-card-art svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .hub-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      padding: 3px 7px;
+      border: 1px solid var(--edge-bright);
+      background: rgba(10, 12, 11, 0.88);
+      color: var(--text);
+    }
+    .hub-badge.live { border-color: var(--serum); color: var(--serum); }
+    .hub-badge.proc { border-color: var(--ap); color: var(--ap); }
+    .hub-badge.classic { border-color: var(--hazard); color: var(--hazard); }
+    .hub-card-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+    .hub-card-body h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.38rem;
+      letter-spacing: 0.06em;
+    }
+    .hub-card-body p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      line-height: 1.48;
+      flex: 1;
+    }
+    .hub-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+    }
+    .hub-tag {
+      padding: 2px 6px;
+      border: 1px solid var(--edge);
+      background: #101512;
+      color: var(--text-muted);
+    }
+    .hub-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--edge);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-dim);
+    }
+    .hub-launch {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 12px;
+      text-decoration: none;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      border: 1px solid var(--serum);
+      background: rgba(94, 194, 159, 0.12);
+      color: var(--serum);
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .hub-launch:hover {
+      background: var(--serum);
+      color: #070a09;
+    }
+    .hub-launch.ap {
+      border-color: var(--ap);
+      background: rgba(201, 217, 85, 0.12);
+      color: var(--ap);
+    }
+    .hub-launch.ap:hover {
+      background: var(--ap);
+      color: #0a0c0b;
+    }
+    .hub-launch.hz {
+      border-color: var(--hazard);
+      background: rgba(217, 156, 38, 0.12);
+      color: var(--hazard);
+    }
+    .hub-launch.hz:hover {
+      background: var(--hazard);
+      color: #0a0c0b;
+    }
+    .hub-arch {
+      border: 1px solid var(--edge);
+      background: #0e1310;
+      padding: 16px 18px;
+    }
+    .hub-arch h4 {
+      margin: 0 0 10px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+    }
+    .hub-mod-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+    }
+    .hub-mod {
+      padding: 4px 8px;
+      border: 1px solid var(--edge-hi);
+      background: var(--panel);
+      color: var(--text);
+    }
+    .hub-mod b { color: var(--serum); }
+    .hub-foot {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-dim);
+    }
+    .hub-foot a { color: var(--serum); text-decoration: none; }
+    .hub-foot a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="bsl-shell">
+    <header class="bsl-topbar" aria-label="Portal blood-engine">
+      <div class="bsl-brand">
+        <span class="bsl-dot" style="background: var(--serum)" aria-hidden="true"></span>
+        <h1>BLOOD-ENGINE · v0.4 SHOWCASE</h1>
+        <span class="bsl-turn-pill" data-phase="player">FREESTANDING WASM</span>
+      </div>
+      <div class="bsl-controls">
+        <a class="bsl-btn" href="./index.html">BSL-4</a>
+        <a class="bsl-btn" href="./runner.html">Bunkier 2D</a>
+        <a class="bsl-btn" href="./classic.html">Kampania</a>
+        <a class="bsl-btn" href="https://github.com/empios/blood-engine" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </header>
+
+    <main class="hub-main">
+      <section class="hub-hero">
+        <div>
+          <p class="hub-eyebrow">DATA-ORIENTED 2D GAME ENGINE · ZERO DOM / GPU / LIBM · CAPS: []</p>
+          <h2>Trzy gry, jeden czysty rdzeń w Blood 0.0.26</h2>
+          <p>
+            <code>blood-engine</code> rozdziela deterministyczną symulację (<code>engine/</code>) od cienkiego hosta Canvas 2D + Web Audio.
+            Każde demo kompiluje się do autonomicznego <code>wasm32-unknown-unknown</code>, ma bitowo identyczny <code>ReplayTape</code>,
+            testy właściwości <code>std.Tape</code> oraz formalny model checking tam, gdzie reguły tego wymagają.
+          </p>
+        </div>
+        <div class="hub-metrics" aria-label="Podsumowanie silnika">
+          <div class="hub-stat"><span>KOMPILATOR</span><strong id="stat-blood">0.0.26</strong></div>
+          <div class="hub-stat"><span>MODUŁY</span><strong>19 pure</strong></div>
+          <div class="hub-stat"><span>DEM W WASM</span><strong>3 live</strong></div>
+          <div class="hub-stat"><span>SUMA GZIP</span><strong id="stat-total-gz">ładuję…</strong></div>
+        </div>
+      </section>
+
+      <section class="hub-grid" aria-label="Lista gier demonstracyjnych">
+        <article class="hub-card">
+          <div class="hub-card-art">
+            <span class="hub-badge live">KARTY · TAKTYKA</span>
+            <svg viewBox="0 0 360 152" aria-hidden="true">
+              <rect width="360" height="152" fill="#0d120f"/>
+              <g stroke="#2a352f" stroke-width="1">
+                <rect x="24" y="24" width="56" height="44" fill="#171e1a"/>
+                <rect x="88" y="24" width="56" height="44" fill="#231615" stroke="#c42e29"/>
+                <rect x="152" y="24" width="56" height="44" fill="#171e1a"/>
+                <rect x="216" y="24" width="56" height="44" fill="#1f2514" stroke="#7fa335"/>
+                <rect x="280" y="24" width="56" height="44" fill="#171e1a"/>
+                <rect x="24" y="82" width="56" height="44" fill="#16211e" stroke="#5ec29f"/>
+                <rect x="88" y="82" width="56" height="44" fill="#171e1a"/>
+                <rect x="152" y="82" width="56" height="44" fill="#16211e" stroke="#5ec29f"/>
+                <rect x="216" y="82" width="56" height="44" fill="#291f10" stroke="#d99c26"/>
+                <rect x="280" y="82" width="56" height="44" fill="#171e1a"/>
+              </g>
+              <line x1="116" y1="68" x2="116" y2="82" stroke="#c42e29" stroke-width="2" stroke-dasharray="3 2"/>
+              <line x1="244" y1="68" x2="244" y2="82" stroke="#c9d955" stroke-width="2"/>
+              <circle cx="116" cy="46" r="10" fill="#c42e29"/>
+              <circle cx="244" cy="46" r="10" fill="#7fa335"/>
+              <polygon points="52,92 64,114 40,114" fill="#5ec29f"/>
+              <polygon points="180,92 192,114 168,114" fill="#c9d955"/>
+              <text x="244" y="109" text-anchor="middle" fill="#d99c26" font-family="monospace" font-size="11" font-weight="700">2× BOOM</text>
+            </svg>
+          </div>
+          <div class="hub-card-body">
+            <h3>Protokół Kwarantanny BSL-4</h3>
+            <p>
+              Taktyczna karcianka na stałym korytarzu 2×5 kolumn: odrzut o ścianę, lokalne bariery, hałas 0–10 → wyłom,
+              reakcje łańcuchowe <code>bio × ogień</code>, rezerwa AP i Overdrive.
+            </p>
+            <div class="hub-tags">
+              <span class="hub-tag">ABI BSL4 v2</span>
+              <span class="hub-tag">pkg/verify</span>
+              <span class="hub-tag">13 WebP art</span>
+            </div>
+            <div class="hub-meta-row">
+              <span id="meta-hs">sektor_hs.wasm: ładowanie…</span>
+              <a class="hub-launch" href="./index.html">Uruchom →</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="hub-card">
+          <div class="hub-card-art">
+            <span class="hub-badge proc">NOWE · 60 HZ PROCGEN</span>
+            <svg viewBox="0 0 360 152" aria-hidden="true">
+              <rect width="360" height="152" fill="#080b09"/>
+              <g fill="#19211d" stroke="#313d36">
+                <rect x="20" y="34" width="66" height="66"/>
+                <rect x="86" y="54" width="52" height="24"/>
+                <rect x="138" y="22" width="66" height="62"/>
+                <rect x="204" y="42" width="62" height="24"/>
+                <rect x="114" y="84" width="24" height="40"/>
+                <rect x="114" y="102" width="144" height="22"/>
+                <rect x="258" y="34" width="76" height="90"/>
+              </g>
+              <polygon points="56,66 196,26 206,94" fill="rgba(232,214,142,0.28)"/>
+              <circle cx="56" cy="66" r="8" fill="#5ec29f" stroke="#080b09" stroke-width="2"/>
+              <rect x="166" y="48" width="12" height="12" fill="#5ec29f"/>
+              <rect x="292" y="72" width="20" height="20" fill="#4fb995"/>
+              <circle cx="222" cy="112" r="6" fill="#c42e29"/>
+              <circle cx="176" cy="70" r="6" fill="#7fa335"/>
+              <line x1="64" y1="64" x2="170" y2="69" stroke="#c9d955" stroke-width="2"/>
+            </svg>
+          </div>
+          <div class="hub-card-body">
+            <h3>Bunkier 2D · Sector Runner</h3>
+            <p>
+              Real-time top-down survival horror: <code>engine.procgen</code> buduje unikalny połączony bunkier dla każdego seeda,
+              <code>AnimPlayer</code> steruje ruchem/odrzutem, latarka rzuca 25-promieniowe cienie, a audio działa w stereo.
+            </p>
+            <div class="hub-tags">
+              <span class="hub-tag">ABI RUN4 v3</span>
+              <span class="hub-tag">procgen + BFS</span>
+              <span class="hub-tag">F5/F9 SaveBuf</span>
+            </div>
+            <div class="hub-meta-row">
+              <span id="meta-runner">sector_runner.wasm: ładowanie…</span>
+              <a class="hub-launch ap" href="./runner.html">Wejdź →</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="hub-card">
+          <div class="hub-card-art">
+            <span class="hub-badge classic">KLASYK · KAMPANIA</span>
+            <svg viewBox="0 0 360 152" aria-hidden="true">
+              <rect width="360" height="152" fill="#0d100d"/>
+              <g transform="translate(88,28)">
+                <rect x="0" y="16" width="52" height="74" rx="4" transform="rotate(-10 26 53)" fill="#1c221d" stroke="#d99c26" stroke-width="1.5"/>
+                <rect x="66" y="6" width="52" height="74" rx="4" fill="#231917" stroke="#c42e29" stroke-width="1.5"/>
+                <rect x="132" y="16" width="52" height="74" rx="4" transform="rotate(10 158 53)" fill="#17221d" stroke="#5ec29f" stroke-width="1.5"/>
+                <circle cx="92" cy="36" r="14" fill="none" stroke="#d8c437" stroke-width="2"/>
+                <circle cx="92" cy="36" r="4" fill="#c42e29"/>
+              </g>
+              <rect x="44" y="122" width="272" height="8" fill="#1b211c" stroke="#3c463d"/>
+              <rect x="44" y="122" width="174" height="8" fill="#c42e29"/>
+            </svg>
+          </div>
+          <div class="hub-card-body">
+            <h3>Sektor Zero · Kampania</h3>
+            <p>
+              Pierwsza gra demonstracyjna z pętli 4 sektorów: zarządzanie Zdrowiem, Odpornością i Akcjami,
+              dobieranie nowego sprzętu po walce oraz weryfikacja niezmienników kart (<code>deck + hand + discard + exiled</code>).
+            </p>
+            <div class="hub-tags">
+              <span class="hub-tag">blood_engine.wasm</span>
+              <span class="hub-tag">std.Tape</span>
+              <span class="hub-tag">Replay</span>
+            </div>
+            <div class="hub-meta-row">
+              <span id="meta-classic">blood_engine.wasm: ładowanie…</span>
+              <a class="hub-launch hz" href="./classic.html">Zagraj →</a>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="hub-arch" aria-label="Moduły silnika">
+        <h4>CZYSTY RDZEŃ <code>engine/src/</code> — ARCHITEKTURA PODOBNA DO GODOTA (ZERO DEPENDENCY)</h4>
+        <div class="hub-mod-list">
+          <span class="hub-mod"><b>scene</b> SceneTree + Camera2D</span>
+          <span class="hub-mod"><b>physics</b> ColliderPool + raycast</span>
+          <span class="hub-mod"><b>tilemap</b> LOS + BFS + move_and_slide</span>
+          <span class="hub-mod"><b>procgen</b> pokoje + korytarze 2w</span>
+          <span class="hub-mod"><b>lighting</b> 25-ray visibility polygon</span>
+          <span class="hub-mod"><b>spatial</b> stereo pan + separacja</span>
+          <span class="hub-mod"><b>anim</b> SpriteAtlas + AnimPlayer</span>
+          <span class="hub-mod"><b>tween</b> easing + PingPong</span>
+          <span class="hub-mod"><b>save</b> SaveBuf FNV-1a</span>
+          <span class="hub-mod"><b>replay</b> ReplayTape</span>
+          <span class="hub-mod"><b>events</b> Particle.SoA + AudioCue</span>
+          <span class="hub-mod"><b>fx</b> shake + fast trig</span>
+          <span class="hub-mod"><b>rng</b> StreamRng + Hasher</span>
+          <span class="hub-mod"><b>input</b> InputFrame</span>
+          <span class="hub-mod"><b>handles</b> generational IDs</span>
+          <span class="hub-mod"><b>clock</b> fixed timestep</span>
+          <span class="hub-mod"><b>snapshot</b> ABI encode</span>
+          <span class="hub-mod"><b>assets</b> asset table</span>
+          <span class="hub-mod"><b>backend</b> host trait</span>
+        </div>
+      </section>
+
+      <footer class="hub-foot">
+        MIT License · <a href="https://github.com/empios/blood-engine" target="_blank" rel="noopener noreferrer">empios/blood-engine</a>
+        · Zbudowano na oficjalnym <code>anomalyco/blood</code> (pre-alpha).
+      </footer>
+    </main>
+  </div>
+
+  <script type="module">
+    async function loadMeta(url, elId, fallbackName) {
+      const el = document.getElementById(elId);
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const info = await res.json();
+        const raw = (info.rawBytes / 1024).toFixed(1);
+        const gz = (info.gzipBytes / 1024).toFixed(1);
+        el.textContent = `${raw} KiB / ${gz} KiB gz`;
+        return info.gzipBytes || 0;
+      } catch {
+        el.textContent = `${fallbackName} (offline)`;
+        return 0;
+      }
+    }
+
+    const sizes = await Promise.all([
+      loadMeta("./hs-build-info.json", "meta-hs", "sektor_hs.wasm"),
+      loadMeta("./runner-build-info.json", "meta-runner", "sector_runner.wasm"),
+      loadMeta("./build-info.json", "meta-classic", "blood_engine.wasm"),
+    ]);
+    const total = sizes.reduce((a, b) => a + b, 0);
+    const totalEl = document.getElementById("stat-total-gz");
+    if (totalEl) totalEl.textContent = total > 0 ? `${(total / 1024).toFixed(1)} KiB` : "—";
+  </script>
+</body>
+</html>

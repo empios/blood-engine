@@ -1,9 +1,10 @@
-// BUNKIER 2D — Sector Runner (real-time 60Hz top-down zombie survival on blood-engine v0.3)
-// Powered by TileMap2D (LOS + BFS + sliding), ColliderPool raycasts, Camera2D, TweenPool,
-// Particle.SoA, ReplayTape, raycasted flashlight visibility polygon, spatial audio, and SaveBuf.
+// BUNKIER 2D — Sector Runner (real-time 60Hz procedural survival horror on blood-engine v0.4)
+// Powered by engine.procgen, engine.anim (AnimPlayer), TileMap2D (LOS + BFS + sliding),
+// ColliderPool raycasts, Camera2D, TweenPool, Particle.SoA, ReplayTape, shadows, spatial audio, SaveBuf.
 import { HorrorAudio } from "./audio.js";
 
-const SNAP_MAGIC = 0x52554e33; // "RUN3"
+const SNAP_MAGIC = 0x52554e34; // "RUN4"
+const CLIP_NAMES = ["IDLE", "WALK", "SHOOT", "HURT", "RELOAD"];
 const W = 1280;
 const H = 720;
 
@@ -49,6 +50,8 @@ class SectorRunnerHost {
     this.btnMute = document.getElementById("btn-mute");
     this.btnReplay = document.getElementById("btn-replay");
     this.infoWasm = document.getElementById("info-wasm");
+    this.infoSeed = document.getElementById("info-seed");
+    this.infoAnim = document.getElementById("info-anim");
     this.infoChecksum = document.getElementById("info-checksum");
     this.infoReplay = document.getElementById("info-replay");
     this.infoSave = document.getElementById("info-save");
@@ -62,6 +65,7 @@ class SectorRunnerHost {
 
     this.keys = new Set();
     this.mouseDown = false;
+    this.fireQueued = false;
     this.mouseCanvas = { x: W * 0.65, y: H * 0.5 };
     this.started = false;
     this.replayMode = false;
@@ -83,14 +87,14 @@ class SectorRunnerHost {
     const { instance } = await WebAssembly.instantiate(await wasmRes.arrayBuffer(), {});
     this.ex = instance.exports;
     if (typeof this.ex.__wasm_call_ctors === "function") this.ex.__wasm_call_ctors();
-    if ((this.ex.run_abi_version() >>> 0) !== 2) throw new Error("ABI mismatch (expected RUN3 v2)");
+    if ((this.ex.run_abi_version() >>> 0) !== 3) throw new Error("ABI mismatch (expected RUN4 v3)");
     this.snapPtr = this.ex.blood_alloc(1536 * 4, 16) >>> 0;
     this.evPtr = this.ex.blood_alloc(256 * 4, 16) >>> 0;
     if (this.buildInfo) {
       this.infoWasm.textContent = `WASM: ${(this.buildInfo.rawBytes / 1024).toFixed(1)} KiB / ${(this.buildInfo.gzipBytes / 1024).toFixed(1)} KiB gz`;
     }
     const seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
-    this.handle = this.ex.run_init(seed, 0x52554e33);
+    this.handle = this.ex.run_init(seed, 0x52554e34);
     this._refreshSnap();
     this._syncUI();
     this.lastTs = performance.now();
@@ -122,6 +126,10 @@ class SectorRunnerHost {
         this._restart();
         return;
       }
+      if (e.key === " ") {
+        this.audio.unlock();
+        if (this.started && this.snap && this.snap.phase === 1) this.fireQueued = true;
+      }
       this.keys.add(e.key.toLowerCase());
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
@@ -130,7 +138,7 @@ class SectorRunnerHost {
       this.mouseCanvas.x = ((e.clientX - r.left) / r.width) * W;
       this.mouseCanvas.y = ((e.clientY - r.top) / r.height) * H;
     });
-    this.canvas.addEventListener("pointerdown", () => { this.audio.unlock(); this.mouseDown = true; });
+    this.canvas.addEventListener("pointerdown", () => { this.audio.unlock(); this.mouseDown = true; this.fireQueued = true; });
     window.addEventListener("pointerup", () => { this.mouseDown = false; });
   }
 
@@ -173,6 +181,7 @@ class SectorRunnerHost {
     this.audio.unlock();
     this.started = true;
     this.replayMode = false;
+    this.fireQueued = false;
     this.ex.run_step(this.handle, 0, (16 << 16), 0);
     this._flushEvents();
     this._refreshSnap();
@@ -184,10 +193,12 @@ class SectorRunnerHost {
     const seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
     this.started = true;
     this.replayMode = false;
-    this.ex.run_step(this.handle, 1, seed, 0x52554e33);
+    this.fireQueued = false;
+    this.ex.run_step(this.handle, 1, seed, 0x52554e34);
     this._flushEvents();
     this._refreshSnap();
     this._syncUI();
+    this._toast(`NOWA MAPA: 0x${seed.toString(16).slice(0, 6)}`);
   }
 
   _startReplay() {
@@ -207,7 +218,10 @@ class SectorRunnerHost {
     if (this.keys.has("s") || this.keys.has("arrowdown")) m |= 2;
     if (this.keys.has("a") || this.keys.has("arrowleft")) m |= 4;
     if (this.keys.has("d") || this.keys.has("arrowright")) m |= 8;
-    if (this.mouseDown || this.keys.has(" ")) m |= 16;
+    if (this.mouseDown || this.keys.has(" ") || this.fireQueued) {
+      m |= 16;
+      this.fireQueued = false;
+    }
     if (this.keys.has("r")) m |= 32;
     return m;
   }
@@ -297,6 +311,11 @@ class SectorRunnerHost {
       off += 2;
     }
 
+    const animPacked = off < need ? (u[off++] >>> 0) : 0;
+    const seedLo = off < need ? (u[off++] >>> 0) : 0;
+    const seedHi = off < need ? (u[off++] >>> 0) : 0;
+    const wave = off < need ? (u[off++] >>> 0) : 1;
+
     this.snap = {
       phase: u[2] >>> 0,
       tick: u[3] >>> 0,
@@ -322,6 +341,11 @@ class SectorRunnerHost {
       pickups,
       particles,
       cone,
+      animClip: animPacked & 0xff,
+      animFrame: (animPacked >>> 8) & 0xffff,
+      seedLo,
+      seedHi,
+      wave,
     };
   }
 
@@ -332,6 +356,11 @@ class SectorRunnerHost {
     this.btnReplay.disabled = this.replayMode || rLen === 0;
     this.infoChecksum.textContent = `CRC: ${s.checksum.toString(16).slice(0, 10)}`;
     this.infoReplay.textContent = `TAPE: ${rLen}`;
+    if (this.infoSeed) this.infoSeed.textContent = `SEED: 0x${s.seedLo.toString(16).padStart(8, "0")}`;
+    if (this.infoAnim) {
+      const clipName = CLIP_NAMES[s.animClip] || "IDLE";
+      this.infoAnim.textContent = `ANIM: ${clipName}#${s.animFrame}`;
+    }
 
     if (this.replayMode) {
       this.pill.textContent = `REPLAY ${this.replayIdx}/${this.replayLen}`;
@@ -340,13 +369,13 @@ class SectorRunnerHost {
       this.pill.textContent = "OCZEKIWANIE";
       this.pill.dataset.phase = "title";
     } else if (s.phase === 1) {
-      this.pill.textContent = s.exitOpen ? "ŚLUZA OTWARTA · UCIEKAJ!" : `RDZENIE ${s.cores}/3 · HP ${s.hp}`;
+      this.pill.textContent = s.exitOpen ? "ŚLUZA OTWARTA" : `RDZENIE ${s.cores}/3 · F${s.wave}`;
       this.pill.dataset.phase = "player";
     } else if (s.phase === 2) {
-      this.pill.textContent = "EWAKUACJA ZALICZONA";
+      this.pill.textContent = "EWAKUACJA OK";
       this.pill.dataset.phase = "end";
     } else {
-      this.pill.textContent = "STRACONO ŁĄCZNOŚĆ";
+      this.pill.textContent = "POLEGŁ";
       this.pill.dataset.phase = "enemy";
     }
 
@@ -507,20 +536,55 @@ class SectorRunnerHost {
       }
     }
 
-    // 5. Operative
+    // 5. Operative driven by Blood engine.anim.AnimPlayer (IDLE/WALK/SHOOT/HURT/RELOAD)
     ctx.save();
     ctx.translate(s.px, s.py);
     ctx.rotate(s.aimRad);
-    ctx.fillStyle = "#2b3836";
+    const clip = s.animClip || 0;
+    const frm = s.animFrame || 0;
+    const breathe = clip === 0 ? ((frm & 1) === 1 ? 1.04 : 0.98) : 1.0;
+    const stride = clip === 1 ? (((frm & 1) === 0 ? -3.5 : 3.5)) : 0;
+    const bob = clip === 1 ? (((frm & 1) === 0 ? -1 : 1)) : 0;
+    const recoil = clip === 2 ? (frm === 6 ? -4.5 : -2.0) : 0;
+
+    // Animated tactical boots when walking
+    ctx.fillStyle = "#161d1a";
+    ctx.fillRect(-6 + stride, -11, 8, 5);
+    ctx.fillRect(-6 - stride, 6, 8, 5);
+
+    ctx.scale(breathe, breathe);
+    ctx.translate(0, bob);
+    ctx.fillStyle = clip === 3 ? "#4b2220" : "#2b3836";
     ctx.fillRect(-12, -12, 24, 24);
-    ctx.strokeStyle = PAL.serum;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = clip === 3 ? PAL.bloodFlash : PAL.serum;
+    ctx.lineWidth = clip === 3 ? 2.8 : 2;
     ctx.strokeRect(-12, -12, 24, 24);
+    // Visor
     ctx.fillStyle = PAL.ap;
     ctx.fillRect(4, -5, 5, 10);
+    // Weapon with recoil kickback + muzzle flash
     ctx.fillStyle = PAL.text;
-    ctx.fillRect(8, 2, 16, 4);
+    ctx.fillRect(8 + recoil, 2, 16, 4);
+    if (clip === 2 && frm === 6) {
+      ctx.fillStyle = "#fff1a8";
+      ctx.beginPath();
+      ctx.moveTo(23 + recoil, 4);
+      ctx.lineTo(35 + recoil, -3);
+      ctx.lineTo(35 + recoil, 11);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
+
+    // Reload progress arc synced to AnimPlayer RELOAD clip
+    if (clip === 4 || s.reload > 0) {
+      const pct = Math.max(0.05, Math.min(1, 1 - s.reload / 1.0));
+      ctx.strokeStyle = PAL.ap;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(s.px, s.py, 20, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct);
+      ctx.stroke();
+    }
 
     // 6. Raycast tracer beam
     if (s.tracer.active) {
@@ -545,22 +609,22 @@ class SectorRunnerHost {
 
     // 8. Screen-space tactical HUD (zero HP/AMMO collision!)
     ctx.fillStyle = "rgba(12,16,14,0.92)";
-    ctx.fillRect(16, 16, 316, 62);
+    ctx.fillRect(16, 16, 336, 66);
     ctx.strokeStyle = PAL.serum;
-    ctx.strokeRect(16, 16, 316, 62);
+    ctx.strokeRect(16, 16, 336, 66);
     ctx.font = `800 18px ${FONT_DISP}`;
     ctx.textAlign = "left";
     ctx.fillStyle = s.hp <= 30 ? PAL.bloodFlash : PAL.serum;
-    ctx.fillText(`HP ${s.hp}/100`, 28, 40);
+    ctx.fillText(`HP ${s.hp}/100`, 28, 41);
     ctx.textAlign = "right";
     ctx.fillStyle = PAL.ap;
-    ctx.fillText(s.reload > 0 ? "PRZEŁADOWANIE…" : `AMMO ${s.ammo}/8`, 320, 40);
+    ctx.fillText(s.reload > 0 ? "PRZEŁADOWANIE…" : `AMMO ${s.ammo}/8`, 340, 41);
     ctx.textAlign = "left";
     ctx.font = `700 12px ${FONT_MONO}`;
     ctx.fillStyle = PAL.text;
-    ctx.fillText(`RDZENIE ${s.cores}/3`, 28, 64);
+    ctx.fillText(`RDZENIE ${s.cores}/3 · FALA ${s.wave}`, 28, 66);
     ctx.textAlign = "right";
-    ctx.fillText(`WYNIK ${s.score}`, 320, 64);
+    ctx.fillText(`WYNIK ${s.score}`, 340, 66);
 
     if (this.toastTimer > 0 && this.toastText) {
       ctx.save();

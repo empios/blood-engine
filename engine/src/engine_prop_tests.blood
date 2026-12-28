@@ -78,3 +78,18 @@ test "prop: save buffer round-trips arbitrary values and rejects tampering" (_se
     assert engine.save.open_reader(sb, 3).is_none()
 }
 
+test "prop: procedural bunkers always connect spawn to extraction across seeds" (seed: u64, mut t: std.Tape) {
+    let tm = engine.tilemap.TileMap2D.new(24, 15, 48.0)
+    let want_rooms = 4 + t.pick(5).to_u32()
+    let rooms = engine.procgen.generate_bunker(mut tm, seed, want_rooms, 1, 0, 2, 4)
+    assert rooms.len() >= 4
+    let (sx, sy) = rooms[0].center()
+    assert !tm.is_solid(sx, sy)
+    for i in 1..rooms.len() {
+        let (rx, ry) = rooms[i].center()
+        assert !tm.is_solid(rx, ry)
+        assert tm.next_step_toward(sx, sy, rx, ry).is_some()
+    }
+}
+
+

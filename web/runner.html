@@ -18,13 +18,13 @@
       </div>
 
       <div class="bsl-controls">
+        <a class="bsl-btn" href="./hub.html">⇄ Hub</a>
         <a class="bsl-btn" href="./index.html">⇄ BSL-4</a>
-        <a class="bsl-btn" href="./classic.html">⇄ Kampania</a>
-        <button id="btn-save" type="button" class="bsl-btn" title="Szybki zapis (F5)">F5 Zapisz</button>
-        <button id="btn-load" type="button" class="bsl-btn" disabled title="Wczytaj zapis (F9)">F9 Wczytaj</button>
+        <button id="btn-save" type="button" class="bsl-btn" title="Szybki zapis (F5)">F5</button>
+        <button id="btn-load" type="button" class="bsl-btn" disabled title="Wczytaj zapis (F9)">F9</button>
         <button id="btn-mute" type="button" class="bsl-btn" aria-pressed="false">Audio [M]</button>
         <button id="btn-replay" type="button" class="bsl-btn" disabled>↺ Replay</button>
-        <button id="btn-new" type="button" class="bsl-btn">↻ Reset</button>
+        <button id="btn-new" type="button" class="bsl-btn">↻ Nowa mapa</button>
         <button id="btn-dev" type="button" class="bsl-btn" aria-expanded="false" aria-controls="dev-drawer">[F1] Dev</button>
       </div>
     </header>
@@ -33,6 +33,8 @@
       <div class="bsl-dev-group">
         <span class="bsl-chip">Blood 0.0.26</span>
         <span class="bsl-chip" id="info-wasm">WASM: ładowanie…</span>
+        <span class="bsl-chip" id="info-seed">SEED: —</span>
+        <span class="bsl-chip" id="info-anim">ANIM: IDLE#0</span>
         <span class="bsl-chip" id="info-checksum">CRC: —</span>
         <span class="bsl-chip" id="info-replay">TAPE: 0</span>
         <span class="bsl-chip" id="info-save">SAVE: brak</span>
@@ -51,17 +53,17 @@
 
         <div id="overlay-controls" class="bsl-overlay" aria-live="polite">
           <div id="title-panel" class="bsl-panel" hidden>
-            <p class="bsl-eyebrow">TRYB REAL-TIME 60 HZ · RAYCAST SHADOWS · SPATIAL AUDIO · SAVEBUF</p>
+            <p class="bsl-eyebrow">REAL-TIME 60 HZ · PROCEDURALNE BUNKRY · ANIMPLAYER · RAYCAST SHADOWS</p>
             <h2>BUNKIER 2D</h2>
             <p class="bsl-copy">
+              Każde ziarno generuje <strong>nowy połączony bunkier</strong> w czystym Blood (<code>engine.procgen</code>).
               Skompletuj <strong>3 bio-rdzenie</strong> (każdy uruchamia falę posiłków!) i ucieknij przez <strong>śluzę ewakuacyjną</strong> po prawej.
-              Latarka rzuca real-time <strong>cienie raycastowane</strong> w Blood, a dźwięk działa w stereo.
             </p>
             <div class="bsl-rules-grid">
-              <div class="bsl-rule-cell ap"><strong>WASD / Strzałki</strong>: płynny ruch z <code>move_and_slide</code>.</div>
-              <div class="bsl-rule-cell fire"><strong>Mysz + LPM / Spacja</strong>: raycast <code>ColliderPool</code> i cienie.</div>
-              <div class="bsl-rule-cell bio"><strong>Stereo Audio + Separacja</strong>: roje mutantów + BFS pościg.</div>
-              <div class="bsl-rule-cell alert"><strong>[F5]/[F9] SaveBuf</strong>: zapis binarny z kontrolą FNV-1a.</div>
+              <div class="bsl-rule-cell ap"><strong>WASD / Strzałki</strong>: płynny ruch z <code>move_and_slide</code> i <code>AnimPlayer</code>.</div>
+              <div class="bsl-rule-cell fire"><strong>Mysz + LPM / Spacja</strong>: raycast <code>ColliderPool</code> i cienie 25 promieni.</div>
+              <div class="bsl-rule-cell bio"><strong>Proceduralne pokoje + Stereo Audio</strong>: BFS, separacja i korytarze 2-polowe.</div>
+              <div class="bsl-rule-cell alert"><strong>[F5]/[F9] SaveBuf</strong>: zapis binarny FNV-1a z odbudową mapy po seedzie.</div>
             </div>
             <div class="bsl-actions">
               <button id="btn-start" type="button" class="bsl-btn bsl-btn-primary">Wejdź do bunkra</button>

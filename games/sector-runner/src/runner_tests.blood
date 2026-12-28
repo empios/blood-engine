@@ -54,3 +54,36 @@ test "binary checkpoint save and load restores exact state checksum" {
     sb.words[6] = sb.words[6] ^ 0xFF
     assert !sector_runner.game.load_checkpoint(mut g, sb)
 }
+
+test "procedural seeds generate distinct reachable bunkers and drive AnimPlayer" {
+    let g1 = sector_runner.game.new_game(101)
+    let g2 = sector_runner.game.new_game(202)
+    assert sector_runner.game.checksum(g1) != sector_runner.game.checksum(g2)
+
+    let (sx1, sy1) = g1.map.world_to_cell(g1.px, g1.py)
+    assert g1.map.next_step_toward(sx1, sy1, g1.exit_cx, g1.exit_cy).is_some()
+
+    let (sx2, sy2) = g2.map.world_to_cell(g2.px, g2.py)
+    assert g2.map.next_step_toward(sx2, sy2, g2.exit_cx, g2.exit_cy).is_some()
+
+    // Save g1, load into g2 (cross-seed rebuild!), confirm exit & checksum match g1.
+    let sb = engine.save.SaveBuf.new(sector_runner.game.SAVE_VERSION, 256)
+    sector_runner.game.save_checkpoint(g1, mut sb)
+    let cs1 = sector_runner.game.checksum(g1)
+    assert sector_runner.game.load_checkpoint(mut g2, sb)
+    assert sector_runner.game.checksum(g2) == cs1
+    assert g2.exit_cx == g1.exit_cx
+    assert g2.exit_cy == g1.exit_cy
+
+    // Walk and shoot -> AnimPlayer transitions away from Idle!
+    let eb = engine.events.EventBuffer.new(24, 24)
+    g1.phase = 1
+    for _ in 0..8 {
+        sector_runner.game.step_tick(mut g1, 8, 0, 16, mut eb)
+    }
+    assert g1.player_anim.clip_id == 1
+    assert g1.player_anim.is_finite()
+    sector_runner.game.step_tick(mut g1, 16, 0, 16, mut eb)
+    assert g1.player_anim.clip_id == 2
+}
+
