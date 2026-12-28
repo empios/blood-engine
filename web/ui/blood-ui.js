@@ -78,8 +78,8 @@ export const BUI_THEMES = {
   },
 };
 
-export const FONT_SANS = '"Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-export const FONT_MONO = '"JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, monospace';
+export const FONT_SANS = '"Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif';
+export const FONT_MONO = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 // 20 crisp single-weight 1.6px vector icons (Lucide / Phosphor discipline, 0..24 viewBox).
 const ICON_PATHS = {
