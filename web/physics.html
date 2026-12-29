@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pl" data-ui-theme="bsl4">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>PHYSICS LAB — Fizyka 2D i Menu BUI1 · blood-engine</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%234bc48a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./ui/fonts.css">
+  <link rel="stylesheet" href="./ui/blood-ui.css">
+  <link rel="stylesheet" href="./bsl4.css">
+</head>
+<body class="bui-body">
+  <div class="bsl-shell">
+    <header class="bsl-topbar" aria-label="Pasek gry Physics Lab">
+      <div class="bsl-brand">
+        <a class="bui-brand" href="./hub.html">
+          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
+          <span class="bui-brand-name">blood-engine</span>
+        </a>
+        <span class="bui-divider" aria-hidden="true"></span>
+        <h1>PHYSICS LAB</h1>
+        <span id="phy-pill" class="bsl-turn-pill" data-phase="player">60 HZ LIVE</span>
+      </div>
+
+      <div class="bsl-controls">
+        <a class="bui-btn bui-btn-ghost" href="./hub.html">Hub</a>
+        <a class="bui-btn bui-btn-ghost" href="./runner.html">Bunkier 2D</a>
+        <button id="btn-spawn" type="button" class="bui-btn">[E] Skrzynka / Kula</button>
+        <button id="btn-menu" type="button" class="bui-btn">[ESC] Menu BUI1</button>
+        <button id="btn-reset" type="button" class="bui-btn">Reset</button>
+        <button id="btn-mute" type="button" class="bui-btn" aria-pressed="false">Audio [M]</button>
+        <button id="btn-dev" type="button" class="bui-btn" aria-expanded="false" aria-controls="dev-drawer">[F1] Dev</button>
+      </div>
+    </header>
+
+    <aside id="dev-drawer" class="bsl-dev-drawer" aria-label="Diagnostyka silnika fizyki" hidden>
+      <div class="bsl-dev-group">
+        <span class="bsl-chip">Blood 0.0.26</span>
+        <span class="bsl-chip" id="info-wasm">WASM: ładowanie…</span>
+        <span class="bsl-chip" id="info-bake">BAKE: —</span>
+        <span class="bsl-chip" id="info-bodies">BODIES: —</span>
+        <span class="bsl-chip" id="info-particles">PARTICLES: —</span>
+        <span class="bsl-chip" id="info-checksum">CRC: —</span>
+      </div>
+      <div class="bsl-dev-group">
+        <span>[A/D] Ruch</span>
+        <span>[W/Spacja] Skok / Double-Jump</span>
+        <span>[LPM/F] Pocisk Swept AABB</span>
+        <span>[E/PPM] Spawn</span>
+        <span>[ESC] Menu BloodUI</span>
+      </div>
+    </aside>
+
+    <main class="bsl-stage-main">
+      <div class="bsl-stage-wrap">
+        <canvas id="game-canvas" width="1280" height="720" aria-label="Physics Lab — platformówka i piaskownica fizyki 2D na silniku blood-engine"></canvas>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="./physics.js"></script>
+</body>
+</html>

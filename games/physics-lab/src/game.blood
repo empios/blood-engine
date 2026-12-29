@@ -1,0 +1,518 @@
+namespace physics_lab.game
+
+pub const SNAP_MAGIC: u32 = 0x50485931 // "PHY1"
+pub const ABI_VERSION: u32 = 1
+
+pub const MAP_W: u32 = 32
+pub const MAP_H: u32 = 18
+pub const TILE_SIZE: f32 = 48.0
+pub const WORLD_W: f32 = 1536.0
+pub const WORLD_H: f32 = 864.0
+
+// Body tags
+pub const TAG_WALL: u32 = 1
+pub const TAG_PLAYER: u32 = 2
+pub const TAG_CRATE: u32 = 3
+pub const TAG_ORB: u32 = 4
+pub const TAG_TARGET: u32 = 5
+
+// Audio cues (reuse web/audio.js HorrorAudio)
+pub const CUE_JUMP: u32 = 1
+pub const CUE_FIRE: u32 = 2
+pub const CUE_IMPACT: u32 = 3
+pub const CUE_EXPLODE: u32 = 6
+pub const CUE_SPAWN: u32 = 5
+
+// Menu modes & action IDs
+pub const MENU_CLOSED: u32 = 0
+pub const MENU_PAUSE: u32 = 1
+pub const MENU_SETTINGS: u32 = 2
+
+pub const ACT_RESUME: u32 = 10
+pub const ACT_RESTART: u32 = 11
+pub const ACT_SETTINGS: u32 = 12
+pub const ACT_CLOSE: u32 = 13
+pub const ACT_TOGGLE_MUSIC: u32 = 20
+pub const ACT_TOGGLE_SFX: u32 = 21
+pub const ACT_BACK: u32 = 22
+
+// Label IDs mapped by web/physics.js
+pub const LBL_PAUSE_TITLE: u32 = 1
+pub const LBL_RESUME: u32 = 2
+pub const LBL_RESTART: u32 = 3
+pub const LBL_SETTINGS: u32 = 4
+pub const LBL_CLOSE: u32 = 5
+pub const LBL_SETTINGS_TITLE: u32 = 6
+pub const LBL_MUSIC: u32 = 7
+pub const LBL_SFX: u32 = 8
+pub const LBL_VOLUME: u32 = 9
+pub const LBL_BACK: u32 = 10
+
+@derive(Copy, std.Eq, std.Show)
+pub struct Bolt {
+    active: bool
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    px: f32
+    py: f32
+    ttl: f32
+}
+
+pub struct LabState {
+    seed: u64
+    tick_count: u64
+    map: engine.tilemap.TileMap2D
+    baked_count: u32
+    world: engine.rigidbody.PhysicsWorld2D
+    player_h: engine.handles.Handle
+    feel: engine.world_bake.PlatformerFeel
+    rig: engine.camera_rig.CameraRig
+    particles: engine.particles.ParticleSystem2D
+    bolts: Vec<Bolt>
+    baked_rects: Vec<engine.physics.Rect2>
+    facing_x: f32
+    fire_cd: f32
+    spawn_cd: f32
+    jump_was_down: bool
+    spawn_toggle: bool
+    hitstop_active: bool
+    score: u32
+    hits: u32
+    // Live engine_ui.menu state
+    menu_mode: u32
+    music_on: bool
+    sfx_on: bool
+    volume: f32
+    ui_tree: engine_ui.widgets.UiTree
+    ui_cmds: Vec<engine_ui.widgets.UiDrawCmd>
+}
+
+priv fn collect_baked_rects(world: engine.rigidbody.PhysicsWorld2D) -> Vec<engine.physics.Rect2> {
+    let out = Vec.with_capacity<engine.physics.Rect2>(32)
+    for b in world.bodies {
+        if b.active && b.tag == TAG_WALL {
+            out.push(engine.rigidbody.body_aabb(b))
+        }
+    }
+    out
+}
+
+pub fn rebuild_menu(mut g: LabState) {
+    let vp = engine.physics.Rect2.new(0.0, 0.0, 1280.0, 720.0)
+    g.ui_tree.clear()
+    if g.menu_mode == MENU_PAUSE {
+        let _ = engine_ui.menu.pause_menu(
+            vp, mut g.ui_tree
+            LBL_PAUSE_TITLE, LBL_RESUME, LBL_RESTART, LBL_SETTINGS, LBL_CLOSE
+            ACT_RESUME, ACT_RESTART, ACT_SETTINGS, ACT_CLOSE
+        )
+    } else if g.menu_mode == MENU_SETTINGS {
+        let _ = engine_ui.menu.settings_menu(
+            vp, mut g.ui_tree
+            LBL_SETTINGS_TITLE, LBL_MUSIC, LBL_SFX, LBL_VOLUME
+            engine_ui.menu.AudioSettings { volume: g.volume, music_on: g.music_on, sfx_on: g.sfx_on }
+            LBL_BACK, ACT_TOGGLE_MUSIC, ACT_TOGGLE_SFX, ACT_BACK
+        )
+    }
+    let theme = engine_ui.theme.theme_by_id(.Bsl4)
+    engine_ui.widgets.build_draw_list(g.ui_tree, theme, mut g.ui_cmds)
+}
+
+pub fn new_game(seed: u64) -> LabState {
+    let tm = engine.tilemap.TileMap2D.new(MAP_W, MAP_H, TILE_SIZE)
+    // Outer perimeter walls (merged cleanly into 4+ greedy static boxes!)
+    for tx in 0..MAP_W.to_i32() {
+        tm.set_cell(tx, 0, 1, engine.tilemap.TF_SOLID)
+        tm.set_cell(tx, MAP_H.to_i32() - 1, 1, engine.tilemap.TF_SOLID)
+    }
+    for ty in 1..(MAP_H.to_i32() - 1) {
+        tm.set_cell(0, ty, 1, engine.tilemap.TF_SOLID)
+        tm.set_cell(MAP_W.to_i32() - 1, ty, 1, engine.tilemap.TF_SOLID)
+    }
+    // Multi-tier industrial steel catwalks for coyote + double-jump flow
+    for tx in 4..10 { tm.set_cell(tx.to_i32(), 13, 1, engine.tilemap.TF_SOLID) }
+    for tx in 12..19 { tm.set_cell(tx.to_i32(), 10, 1, engine.tilemap.TF_SOLID) }
+    for tx in 21..27 { tm.set_cell(tx.to_i32(), 12, 1, engine.tilemap.TF_SOLID) }
+    for tx in 6..11 { tm.set_cell(tx.to_i32(), 7, 1, engine.tilemap.TF_SOLID) }
+    for tx in 20..25 { tm.set_cell(tx.to_i32(), 6, 1, engine.tilemap.TF_SOLID) }
+    // Thin vertical blast-shield pillar (demonstrates swept AABB anti-tunneling!)
+    for ty in 13..17 { tm.set_cell(15, ty.to_i32(), 1, engine.tilemap.TF_SOLID) }
+
+    let world = engine.rigidbody.PhysicsWorld2D.new(96, 0.0, 980.0)
+    let baked_count = engine.world_bake.bake_tilemap_to_physics(tm, mut world, 1, 1, TAG_WALL)
+
+    // Thin precision test baffle (12px thick) right beside center platform to showcase sweep_rect_rect!
+    let _ = world.add_box(.Static, 900.0, 720.0, 12.0, 180.0, 0.0, 0.2, 0.5, 1, 1, TAG_WALL)
+
+    // Player dynamic body
+    let player_h = world.add_box(.Dynamic, 200.0, 730.0, 30.0, 44.0, 2.0, 0.0, 0.1, 1, 1, TAG_PLAYER)
+
+    // Stacked physics crates & bouncing orbs
+    let _ = world.add_box(.Dynamic, 420.0, 760.0, 38.0, 38.0, 1.5, 0.1, 0.65, 1, 1, TAG_CRATE)
+    let _ = world.add_box(.Dynamic, 464.0, 760.0, 38.0, 38.0, 1.5, 0.1, 0.65, 1, 1, TAG_CRATE)
+    let _ = world.add_box(.Dynamic, 442.0, 718.0, 36.0, 36.0, 1.2, 0.15, 0.65, 1, 1, TAG_CRATE)
+
+    let _ = world.add_box(.Dynamic, 1140.0, 520.0, 36.0, 36.0, 1.0, 0.2, 0.6, 1, 1, TAG_CRATE)
+    let _ = world.add_circle(.Dynamic, 640.0, 410.0, 18.0, 0.8, 0.88, 0.15, 1, 1, TAG_ORB)
+    let _ = world.add_circle(.Dynamic, 740.0, 350.0, 22.0, 1.2, 0.82, 0.15, 1, 1, TAG_ORB)
+    let _ = world.add_circle(.Dynamic, 1060.0, 220.0, 16.0, 0.6, 0.92, 0.1, 1, 1, TAG_ORB)
+
+    // Suspended target orbs on elevated platforms
+    let _ = world.add_circle(.Dynamic, 380.0, 280.0, 20.0, 0.7, 0.85, 0.2, 1, 1, TAG_TARGET)
+    let _ = world.add_circle(.Dynamic, 1100.0, 230.0, 20.0, 0.7, 0.85, 0.2, 1, 1, TAG_TARGET)
+
+    let rig = engine.camera_rig.CameraRig.new(1280.0, 720.0)
+    rig.set_deadzone(90.0, 56.0)
+    rig.set_world_bounds(0.0, 0.0, WORLD_W, WORLD_H)
+    rig.set_target_zoom(1.0)
+
+    let particles = engine.particles.ParticleSystem2D.new(seed, 16, 220)
+    // Ambient furnace vents emitting continuous fire + smoke
+    let _ = particles.add_emitter(260.0, 804.0, engine.particles.preset_fire())
+    let _ = particles.add_emitter(260.0, 792.0, engine.particles.preset_smoke())
+    let _ = particles.add_emitter(1280.0, 804.0, engine.particles.preset_fire())
+    let _ = particles.add_emitter(1280.0, 792.0, engine.particles.preset_smoke())
+
+    let baked_rects = collect_baked_rects(world)
+    LabState {
+        seed, tick_count: 0, map: tm, baked_count, world, player_h
+        feel: engine.world_bake.PlatformerFeel.new(0.12, 0.12, 2)
+        rig, particles
+        bolts: Vec.with_capacity<Bolt>(16)
+        baked_rects
+        facing_x: 1.0, fire_cd: 0.0, spawn_cd: 0.0
+        jump_was_down: false, spawn_toggle: false, hitstop_active: false
+        score: 0, hits: 0
+        menu_mode: MENU_CLOSED, music_on: true, sfx_on: true, volume: 0.75
+        ui_tree: engine_ui.widgets.UiTree.new(1280.0, 720.0, 32)
+        ui_cmds: Vec.with_capacity<engine_ui.widgets.UiDrawCmd>(64)
+    }
+}
+
+pub fn apply_menu_action(mut g: LabState, action_id: u32) -> bool {
+    match action_id {
+        ACT_RESUME => { g.menu_mode = MENU_CLOSED; rebuild_menu(mut g); true }
+        ACT_CLOSE => { g.menu_mode = MENU_CLOSED; rebuild_menu(mut g); true }
+        ACT_SETTINGS => { g.menu_mode = MENU_SETTINGS; rebuild_menu(mut g); true }
+        ACT_BACK => { g.menu_mode = MENU_PAUSE; rebuild_menu(mut g); true }
+        ACT_TOGGLE_MUSIC => { g.music_on = !g.music_on; rebuild_menu(mut g); true }
+        ACT_TOGGLE_SFX => { g.sfx_on = !g.sfx_on; rebuild_menu(mut g); true }
+        ACT_RESTART => {
+            let m_on = g.music_on
+            let s_on = g.sfx_on
+            let vol = g.volume
+            g = new_game(g.seed + 1)
+            g.music_on = m_on
+            g.sfx_on = s_on
+            g.volume = vol
+            true
+        }
+        _ => false
+    }
+}
+
+pub fn toggle_menu(mut g: LabState) {
+    if g.menu_mode == MENU_CLOSED {
+        g.menu_mode = MENU_PAUSE
+    } else if g.menu_mode == MENU_SETTINGS {
+        g.menu_mode = MENU_PAUSE
+    } else {
+        g.menu_mode = MENU_CLOSED
+    }
+    rebuild_menu(mut g)
+}
+
+pub fn handle_menu_key(mut g: LabState, key_code: u32) -> bool {
+    if g.menu_mode == MENU_CLOSED { return false }
+    match engine_ui.menu.menu_key(mut g.ui_tree, key_code) {
+        .Pressed { action_id } => apply_menu_action(mut g, action_id)
+        .Dismissed => {
+            toggle_menu(mut g)
+            true
+        }
+        .None => {
+            let theme = engine_ui.theme.theme_by_id(.Bsl4)
+            engine_ui.widgets.build_draw_list(g.ui_tree, theme, mut g.ui_cmds)
+            false
+        }
+    }
+}
+
+pub fn handle_menu_pointer(mut g: LabState, px: f32, py: f32, down: bool) -> bool {
+    if g.menu_mode == MENU_CLOSED { return false }
+    match engine_ui.menu.menu_pointer(mut g.ui_tree, px, py, down) {
+        .Pressed { action_id } => apply_menu_action(mut g, action_id)
+        _ => {
+            let theme = engine_ui.theme.theme_by_id(.Bsl4)
+            engine_ui.widgets.build_draw_list(g.ui_tree, theme, mut g.ui_cmds)
+            false
+        }
+    }
+}
+
+priv fn spawn_prop(mut g: LabState, wx: f32, wy: f32, mut eb: engine.events.EventBuffer) {
+    let sx = engine.fx.clamp_finite(wx, 80.0, WORLD_W - 80.0, 400.0)
+    let sy = engine.fx.clamp_finite(wy, 80.0, WORLD_H - 120.0, 200.0)
+    if g.spawn_toggle {
+        let _ = g.world.add_box(.Dynamic, sx, sy, 34.0, 34.0, 1.3, 0.15, 0.65, 1, 1, TAG_CRATE)
+    } else {
+        let _ = g.world.add_circle(.Dynamic, sx, sy, 17.0, 0.9, 0.88, 0.15, 1, 1, TAG_ORB)
+    }
+    g.spawn_toggle = !g.spawn_toggle
+    g.particles.burst_at(sx, sy, engine.particles.preset_sparks(), 8)
+    eb.push_audio(CUE_SPAWN, 0.7, 0.0)
+}
+
+priv fn fire_bolt(mut g: LabState, aim_rad: f32, mut eb: engine.events.EventBuffer) {
+    if g.world.body(g.player_h) is .Some(pb) {
+        let dx = engine.fx.fast_cos(aim_rad)
+        let dy = engine.fx.fast_sin(aim_rad)
+        let speed: f32 = 1600.0 // Extreme speed specifically to showcase swept AABB anti-tunneling!
+        let bx = pb.x + dx * 24.0
+        let by = pb.y - 6.0 + dy * 24.0
+        let bolt = Bolt { active: true, x: bx, y: by, vx: dx * speed, vy: dy * speed, px: bx, py: by, ttl: 0.75 }
+        if g.bolts.len() < 16 {
+            g.bolts.push(bolt)
+        } else {
+            g.bolts[0] = bolt
+        }
+        g.particles.burst_at(bx, by, engine.particles.preset_sparks(), 6)
+        g.rig.add_trauma(0.16)
+        eb.push_audio(CUE_FIRE, 0.75, 0.0)
+    }
+}
+
+pub fn step_tick(
+    mut g: LabState
+    input_mask: u32
+    aim_mrad: i32
+    dt_ms: u32
+    mut eb: engine.events.EventBuffer
+) {
+    let dt = engine.fx.clamp_finite(dt_ms.to_f32() * 0.001, 0.001, 0.05, 0.016)
+    g.tick_count += 1
+
+    // When Pause/Settings menu is open, freeze simulation cleanly
+    if g.menu_mode != MENU_CLOSED {
+        return
+    }
+
+    let aim_rad = engine.fx.clamp_finite(aim_mrad.to_f32() * 0.001, -10.0, 10.0, 0.0)
+    if g.fire_cd > dt { g.fire_cd -= dt } else { g.fire_cd = 0.0 }
+    if g.spawn_cd > dt { g.spawn_cd -= dt } else { g.spawn_cd = 0.0 }
+
+    // CameraRig steps trauma + hitstop every frame!
+    let (px0, py0, vx0, vy0): (f32, f32, f32, f32) = match g.world.body(g.player_h) {
+        .Some(b) => (b.x, b.y, b.vx, b.vy)
+        .None => (200.0, 700.0, 0.0, 0.0)
+    }
+    let frozen = g.rig.step(px0, py0, vx0, vy0, dt)
+    g.hitstop_active = frozen
+    if frozen { return }
+
+    // Player horizontal control + PlatformerFeel coyote/buffer double-jump
+    let left = (input_mask & 1) != 0
+    let right = (input_mask & 2) != 0
+    let jump_down = (input_mask & 4) != 0
+    let jump_pressed = jump_down && !g.jump_was_down
+    g.jump_was_down = jump_down
+
+    if g.world.body(g.player_h) is .Some(pb) {
+        let target_vx: f32 = if left && !right { -300.0 } else if right && !left { 300.0 } else { 0.0 }
+        if left { g.facing_x = -1.0 } else if right { g.facing_x = 1.0 }
+        let accel: f32 = if pb.on_ground { 0.28 } else { 0.14 }
+        let nvx = pb.vx + (target_vx - pb.vx) * accel
+        let nvy = pb.vy
+        if g.feel.should_jump(engine.world_bake.JumpInput { on_ground: pb.on_ground, jump_pressed }, dt) {
+            nvy = -560.0
+            g.particles.burst_at(pb.x, pb.y + pb.hh, engine.particles.preset_sparks(), 8)
+            eb.push_audio(CUE_JUMP, 0.65, 0.0)
+        }
+        let _ = g.world.set_velocity(g.player_h, nvx, nvy)
+    }
+
+    if (input_mask & 8) != 0 && g.fire_cd <= 0.0 {
+        fire_bolt(mut g, aim_rad, mut eb)
+        g.fire_cd = 0.22
+    }
+    if (input_mask & 16) != 0 && g.spawn_cd <= 0.0 {
+        let dx = engine.fx.fast_cos(aim_rad) * 140.0
+        let dy = engine.fx.fast_sin(aim_rad) * 140.0
+        spawn_prop(mut g, px0 + dx, py0 + dy - 20.0, mut eb)
+        g.spawn_cd = 0.28
+    }
+
+    // Advance 2D rigid-body physics world with 3 substeps
+    let ev_n = g.world.step(dt, 3)
+    for ei in 0..ev_n.to_u64() {
+        if g.world.event_at(ei) is .Some(ev) {
+            if ev.impact_speed > 260.0 && ev.idx_b < g.world.bodies.len().to_u32() {
+                let bb = g.world.bodies[ev.idx_b.to_u64()]
+                g.particles.burst_at(bb.x, bb.y, engine.particles.preset_sparks(), 4)
+                if ev.impact_speed > 440.0 {
+                    g.rig.add_trauma(0.12)
+                    eb.push_audio(CUE_IMPACT, 0.5, 0.0)
+                }
+            }
+        }
+    }
+
+    // Advance swept AABB anti-tunneling plasma bolts (1600 px/s vs 12px thin wall!)
+    for bi in 0..g.bolts.len() {
+        let b = g.bolts[bi]
+        if !b.active { continue }
+        b.px = b.x
+        b.py = b.y
+        let dx = b.vx * dt
+        let dy = b.vy * dt
+        let box = engine.physics.Rect2.new(b.x - 5.0, b.y - 5.0, 10.0, 10.0)
+        let best_t: f32 = 2.0
+        let hit_body: i32 = -1
+
+        for wi in 0..g.world.bodies.len() {
+            let wb = g.world.bodies[wi]
+            if !wb.active || wb.tag == TAG_PLAYER { continue }
+            let wr = engine.rigidbody.body_aabb(wb)
+            if engine.collision.sweep_rect_rect(box, dx, dy, wr) is .Some(sh) {
+                if sh.t < best_t {
+                    best_t = sh.t
+                    hit_body = wi.to_i32()
+                }
+            }
+        }
+
+        if hit_body >= 0 {
+            let hx = b.x + dx * best_t
+            let hy = b.y + dy * best_t
+            b.x = hx
+            b.y = hy
+            b.active = false
+            g.hits += 1
+            let wi = hit_body.to_u64()
+            let wb = g.world.bodies[wi]
+            if wb.kind == .Dynamic {
+                let speed = std.f32.sqrt(b.vx * b.vx + b.vy * b.vy)
+                let ix = (b.vx / speed) * 620.0
+                let iy = (b.vy / speed) * 620.0 - 180.0
+                let h = engine.handles.Handle { idx: hit_body.to_u32(), gen: g.world.handles.slots[wi].gen }
+                let _ = g.world.apply_impulse(h, ix, iy)
+                g.score += if wb.tag == TAG_TARGET { 250 } else { 50 }
+                g.particles.burst_at(hx, hy, engine.particles.preset_explosion(), 20)
+                g.rig.add_trauma(0.45)
+                g.rig.trigger_hitstop(0.04)
+                eb.push_audio(CUE_EXPLODE, 0.8, 0.0)
+            } else {
+                g.particles.burst_at(hx, hy, engine.particles.preset_sparks(), 10)
+                g.rig.add_trauma(0.1)
+                eb.push_audio(CUE_IMPACT, 0.55, 0.0)
+            }
+        } else {
+            b.x = b.x + dx
+            b.y = b.y + dy
+            b.ttl -= dt
+            if b.ttl <= 0.0 { b.active = false }
+        }
+        g.bolts[bi] = b
+    }
+
+    let _ = g.particles.step(dt)
+}
+
+pub fn checksum(g: LabState) -> u64 {
+    let h = engine.rng.Hasher.new()
+    h.u64(g.seed)
+    h.u64(g.tick_count)
+    h.u32(g.menu_mode)
+    h.u32(g.score)
+    h.u32(g.hits)
+    h.u64(g.world.checksum())
+    h.u64(g.particles.checksum())
+    h.finish()
+}
+
+pub fn encode_snapshot(g: LabState, mut out: engine.snapshot.SnapshotBuf) {
+    out.clear()
+    let cs = checksum(g)
+    let (px, py, og): (f32, f32, u32) = match g.world.body(g.player_h) {
+        .Some(b) => (b.x, b.y, if b.on_ground { 1 } else { 0 })
+        .None => (200.0, 700.0, 0)
+    }
+    let far = engine.camera_rig.ParallaxLayer { scroll_x: 0.25, scroll_y: 0.15, tile_w: 256.0, tile_h: 256.0 }
+    let near = engine.camera_rig.ParallaxLayer { scroll_x: 0.55, scroll_y: 0.35, tile_w: 320.0, tile_h: 256.0 }
+    let (fx, fy) = engine.camera_rig.parallax_offset(g.rig.cam, far)
+    let (nx, ny) = engine.camera_rig.parallax_offset(g.rig.cam, near)
+
+    // 24-word header
+    out.push_u32(SNAP_MAGIC)
+    out.push_u32(ABI_VERSION)
+    out.push_u32((g.tick_count & 0xFFFF_FFFF).to_u32())
+    out.push_u32(g.menu_mode)
+    out.push_u32(g.baked_count)
+    out.push_u32(g.score)
+    out.push_u32(g.hits)
+    out.push_u32(og)
+    out.push_u32(g.feel.jumps_left.to_u32())
+    out.push_f32(g.rig.cam.x)
+    out.push_f32(g.rig.cam.y)
+    out.push_f32(g.rig.cam.zoom)
+    out.push_f32(g.rig.cam.shake_x)
+    out.push_f32(g.rig.cam.shake_y)
+    out.push_f32(px)
+    out.push_f32(py)
+    out.push_f32(fx)
+    out.push_f32(fy)
+    out.push_f32(nx)
+    out.push_f32(ny)
+    out.push_u32(if g.hitstop_active { 1 } else { 0 })
+    out.push_u32((cs & 0xFFFF_FFFF).to_u32())
+    out.push_u32(((cs >> 32) & 0xFFFF_FFFF).to_u32())
+    out.push_u32(if g.facing_x < 0.0 { 1 } else { 0 })
+
+    // Static greedy-baked wall boxes
+    out.push_u32(g.baked_rects.len().to_u32())
+    for r in g.baked_rects {
+        out.push_f32(r.x); out.push_f32(r.y); out.push_f32(r.w); out.push_f32(r.h)
+    }
+
+    // Dynamic/all non-wall bodies (8 words each)
+    let dyn_idx = out.len()
+    out.push_u32(0)
+    let d_count: u32 = 0
+    for b in g.world.bodies {
+        if !b.active || b.tag == TAG_WALL { continue }
+        let sbit: u32 = match b.shape { .Circle => 1, .Box => 0 }
+        let flags: u32 = 1 | (sbit << 1) | (if b.on_ground { 4 } else { 0 })
+        out.push_u32(flags)
+        out.push_f32(b.x); out.push_f32(b.y)
+        out.push_f32(b.hw); out.push_f32(b.hh)
+        out.push_f32(b.vx); out.push_f32(b.vy)
+        out.push_u32(b.tag)
+        d_count += 1
+    }
+    out.words[dyn_idx] = d_count
+
+    // Active swept plasma bolts
+    let bolt_idx = out.len()
+    out.push_u32(0)
+    let b_count: u32 = 0
+    for bt in g.bolts {
+        if !bt.active { continue }
+        out.push_f32(bt.px); out.push_f32(bt.py)
+        out.push_f32(bt.x); out.push_f32(bt.y)
+        b_count += 1
+    }
+    out.words[bolt_idx] = b_count
+
+    // World-space RGBA particles (SoA snapshot: 6 words each)
+    let pt_idx = out.len()
+    out.push_u32(0)
+    let pc = g.particles.encode_snapshot(96, mut out.words)
+    out.words[pt_idx] = pc
+
+    // Menu audio tail (3 words)
+    out.push_u32(if g.music_on { 1 } else { 0 })
+    out.push_u32(if g.sfx_on { 1 } else { 0 })
+    out.push_u32((g.volume * 100.0).to_u32())
+}

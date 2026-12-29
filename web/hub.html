@@ -280,13 +280,14 @@
       <a class="bui-brand" href="./hub.html">
         <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
         <span class="bui-brand-name">blood-engine</span>
-        <span class="bui-brand-ver">0.8</span>
+        <span class="bui-brand-ver">0.9</span>
       </a>
       <nav class="bui-nav" aria-label="Nawigacja">
-        <a class="bui-nav-link" href="./ui-kit.html">UI Kit</a>
+        <a class="bui-nav-link" href="./physics.html">Physics Lab</a>
         <a class="bui-nav-link" href="./runner.html">Bunkier 2D</a>
         <a class="bui-nav-link" href="./index.html">BSL-4</a>
         <a class="bui-nav-link" href="./classic.html">Kampania</a>
+        <a class="bui-nav-link" href="./ui-kit.html">UI Kit</a>
         <span class="bui-divider" aria-hidden="true"></span>
         <a class="bui-nav-link" href="https://github.com/empios/blood-engine" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       </nav>
@@ -305,15 +306,16 @@
           Każda gra kompiluje się do autonomicznego pliku WebAssembly z weryfikacją właściwości i pełnym replayem.
         </p>
         <div class="hub-cta-row">
-          <a class="bui-btn bui-btn-primary" href="./runner.html">Uruchom Bunkier 2D</a>
-          <a class="bui-btn" href="./ui-kit.html">Otwórz BloodUI Kit</a>
+          <a class="bui-btn bui-btn-primary" href="./physics.html">Uruchom Physics Lab</a>
+          <a class="bui-btn" href="./runner.html">Bunkier 2D</a>
+          <a class="bui-btn" href="./ui-kit.html">BloodUI Kit</a>
         </div>
       </div>
 
       <dl class="hub-ledger" aria-label="Parametry projektu">
         <div class="hub-ledger-row"><span>Kompilator</span><strong>blood 0.0.26</strong></div>
         <div class="hub-ledger-row"><span>Moduły rdzenia</span><strong>28 engine · 4 UI</strong></div>
-        <div class="hub-ledger-row"><span>Weryfikacja</span><strong class="ok">80 / 80 PASSED</strong></div>
+        <div class="hub-ledger-row"><span>Weryfikacja</span><strong class="ok">82 / 82 PASSED</strong></div>
         <div class="hub-ledger-row"><span>Rozmiar łączny</span><strong id="stat-total-gz">ładuję…</strong></div>
       </dl>
     </section>
@@ -321,6 +323,36 @@
     <section aria-labelledby="sec-projects">
       <h2 id="sec-projects" class="hub-section-title">Gry i biblioteka UI</h2>
       <div class="hub-bento">
+        <a class="bui-surface hub-card" href="./physics.html">
+          <div class="hub-thumb">
+            <span class="hub-card-tag">FIZYKA</span>
+            <svg viewBox="0 0 540 176" aria-hidden="true">
+              <rect width="540" height="176" fill="#070c0a"/>
+              <g stroke="rgba(154,184,168,0.08)" stroke-width="1">
+                <path d="M0 44h540M0 88h540M0 132h540M90 0v176M180 0v176M270 0v176M360 0v176M450 0v176"/>
+              </g>
+              <rect x="0" y="148" width="540" height="28" fill="#1b2622" stroke="#4bc48a" stroke-opacity="0.35"/>
+              <rect x="76" y="106" width="136" height="14" fill="#2d3b35" stroke="rgba(182,224,198,0.35)"/>
+              <rect x="274" y="76" width="160" height="14" fill="#2d3b35" stroke="rgba(182,224,198,0.35)"/>
+              <rect x="336" y="104" width="10" height="44" fill="#4b3830" stroke="#e2a03f"/>
+              <rect x="116" y="118" width="26" height="30" rx="4" fill="#3a5650" stroke="#4bc48a" stroke-width="2"/>
+              <rect x="186" y="122" width="24" height="26" fill="#5c462c" stroke="#d9a24c"/>
+              <circle cx="308" cy="54" r="14" fill="#4bc48a"/>
+              <circle cx="398" cy="52" r="14" fill="#e25849"/>
+              <line x1="142" y1="126" x2="334" y2="122" stroke="#fff8d6" stroke-width="2.5"/>
+              <circle cx="334" cy="122" r="5" fill="#e2a03f"/>
+            </svg>
+          </div>
+          <div class="hub-card-body">
+            <div class="hub-card-top">
+              <h3>Physics Lab</h3>
+              <span id="meta-physics" class="hub-card-size">ładowanie…</span>
+            </div>
+            <p>Platformówka i piaskownica 60 Hz: PhysicsWorld2D, greedy bake, coyote/double-jump, pociski swept AABB, cząsteczki SoA, parallax i menu BUI1.</p>
+            <span class="hub-card-link">Wejdź do laboratorium →</span>
+          </div>
+        </a>
+
         <a class="bui-surface hub-card" href="./runner.html">
           <div class="hub-thumb">
             <span class="hub-card-tag">60 HZ</span>
@@ -484,6 +516,7 @@
       }
     }
     const vals = await Promise.all([
+      loadMeta("./physics-build-info.json", "meta-physics"),
       loadMeta("./hs-build-info.json", "meta-hs"),
       loadMeta("./runner-build-info.json", "meta-runner"),
       loadMeta("./build-info.json", "meta-classic"),

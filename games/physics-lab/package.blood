@@ -1,0 +1,28 @@
+Package {
+    name: "physics_lab"
+    version: "0.1.0"
+    caps: []
+    deps: [
+        Dep { name: "engine", source: .Path { path: "../../engine" }, caps: [] }
+        Dep { name: "engine_ui", source: .Path { path: "../../ui" }, caps: [] }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "phy_abi_version"
+            "phy_init"
+            "phy_destroy"
+            "phy_step"
+            "phy_checksum"
+            "phy_menu_toggle"
+            "phy_menu_key"
+            "phy_menu_pointer"
+            "phy_snapshot_len"
+            "phy_snapshot_ptr"
+            "phy_ui_len"
+            "phy_ui_ptr"
+            "phy_events_len"
+            "phy_events_ptr"
+            "phy_clear_events"
+        ]
+    }
+}

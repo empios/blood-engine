@@ -1,0 +1,154 @@
+namespace physics_lab.wasm
+
+pub struct LabSession {
+    game: physics_lab.game.LabState
+    events: engine.events.EventBuffer
+    snap_buf: engine.snapshot.SnapshotBuf
+    ui_buf: engine.snapshot.SnapshotBuf
+    event_buf: engine.snapshot.SnapshotBuf
+}
+
+fn rebuild(s: LabSession, mut snap: engine.snapshot.SnapshotBuf, mut ui: engine.snapshot.SnapshotBuf, mut ev: engine.snapshot.SnapshotBuf) {
+    physics_lab.game.encode_snapshot(s.game, mut snap)
+    engine_ui.widgets.encode_ui_snapshot(s.game.ui_cmds, .Bsl4, mut ui)
+    engine.snapshot.encode_events(s.events, mut ev)
+}
+
+@export("phy_abi_version")
+pub fn phy_abi_version() -> u32 { physics_lab.game.ABI_VERSION }
+
+@export("phy_init")
+pub fn phy_init(seed_lo: u32, seed_hi: u32) -> u64 {
+    let seed = seed_lo.to_u64() | (seed_hi.to_u64() << 32)
+    let session = LabSession {
+        game: physics_lab.game.new_game(seed)
+        events: engine.events.EventBuffer.new(24, 24)
+        snap_buf: engine.snapshot.SnapshotBuf.new(1536)
+        ui_buf: engine.snapshot.SnapshotBuf.new(256)
+        event_buf: engine.snapshot.SnapshotBuf.new(256)
+    }
+    physics_lab.game.encode_snapshot(session.game, mut session.snap_buf)
+    engine_ui.widgets.encode_ui_snapshot(session.game.ui_cmds, .Bsl4, mut session.ui_buf)
+    engine.snapshot.encode_events(session.events, mut session.event_buf)
+    match std.hot.try_box_new<LabSession>(move session) {
+        .Ok(h) => h
+        .Err(_) => 0
+    }
+}
+
+@export("phy_destroy")
+pub fn phy_destroy(handle: u64) -> u32 {
+    if std.hot.try_box_drop<LabSession>(handle) { 1 } else { 0 }
+}
+
+@export("phy_step")
+pub fn phy_step(handle: u64, kind: u32, a: u32, b: u32) -> u32 {
+    std.hot.try_with_box_mut<LabSession, u32>(handle) { mut s =>
+        if kind == 1 {
+            let seed = a.to_u64() | (b.to_u64() << 32)
+            s.game = physics_lab.game.new_game(seed)
+            s.events.clear()
+            physics_lab.game.encode_snapshot(s.game, mut s.snap_buf)
+            engine_ui.widgets.encode_ui_snapshot(s.game.ui_cmds, .Bsl4, mut s.ui_buf)
+            engine.snapshot.encode_events(s.events, mut s.event_buf)
+            return 1
+        }
+        let mask = a & 0xFFFF
+        let dt_ms = (a >> 16) & 0xFFFF
+        let safe_dt = if dt_ms == 0 { 16 } else { dt_ms }
+        physics_lab.game.step_tick(mut s.game, mask, b.to_i32(), safe_dt, mut s.events)
+        physics_lab.game.encode_snapshot(s.game, mut s.snap_buf)
+        engine_ui.widgets.encode_ui_snapshot(s.game.ui_cmds, .Bsl4, mut s.ui_buf)
+        engine.snapshot.encode_events(s.events, mut s.event_buf)
+        1
+    } ?? 0
+}
+
+@export("phy_menu_toggle")
+pub fn phy_menu_toggle(handle: u64) -> u32 {
+    std.hot.try_with_box_mut<LabSession, u32>(handle) { mut s =>
+        physics_lab.game.toggle_menu(mut s.game)
+        physics_lab.game.encode_snapshot(s.game, mut s.snap_buf)
+        engine_ui.widgets.encode_ui_snapshot(s.game.ui_cmds, .Bsl4, mut s.ui_buf)
+        s.game.menu_mode
+    } ?? 0
+}
+
+@export("phy_menu_key")
+pub fn phy_menu_key(handle: u64, key_code: u32) -> u32 {
+    std.hot.try_with_box_mut<LabSession, u32>(handle) { mut s =>
+        let _ = physics_lab.game.handle_menu_key(mut s.game, key_code)
+        physics_lab.game.encode_snapshot(s.game, mut s.snap_buf)
+        engine_ui.widgets.encode_ui_snapshot(s.game.ui_cmds, .Bsl4, mut s.ui_buf)
+        s.game.menu_mode
+    } ?? 0
+}
+
+@export("phy_menu_pointer")
+pub fn phy_menu_pointer(handle: u64, px: u32, py: u32, down: u32) -> u32 {
+    std.hot.try_with_box_mut<LabSession, u32>(handle) { mut s =>
+        let _ = physics_lab.game.handle_menu_pointer(mut s.game, px.to_f32(), py.to_f32(), down != 0)
+        physics_lab.game.encode_snapshot(s.game, mut s.snap_buf)
+        engine_ui.widgets.encode_ui_snapshot(s.game.ui_cmds, .Bsl4, mut s.ui_buf)
+        s.game.menu_mode
+    } ?? 0
+}
+
+@export("phy_checksum")
+pub fn phy_checksum(handle: u64) -> u64 {
+    std.hot.try_with_box<LabSession, u64>(handle) { s => physics_lab.game.checksum(s.game) } ?? 0
+}
+
+@export("phy_snapshot_len")
+pub fn phy_snapshot_len(handle: u64) -> u32 {
+    std.hot.try_with_box<LabSession, u32>(handle) { s => s.snap_buf.len().to_u32() } ?? 0
+}
+
+@export("phy_snapshot_ptr")
+pub fn phy_snapshot_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<LabSession, u32>(handle) { s =>
+        let need = s.snap_buf.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.snap_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("phy_ui_len")
+pub fn phy_ui_len(handle: u64) -> u32 {
+    std.hot.try_with_box<LabSession, u32>(handle) { s => s.ui_buf.len().to_u32() } ?? 0
+}
+
+@export("phy_ui_ptr")
+pub fn phy_ui_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<LabSession, u32>(handle) { s =>
+        let need = s.ui_buf.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.ui_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("phy_events_len")
+pub fn phy_events_len(handle: u64) -> u32 {
+    std.hot.try_with_box<LabSession, u32>(handle) { s => s.event_buf.len().to_u32() } ?? 0
+}
+
+@export("phy_events_ptr")
+pub fn phy_events_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<LabSession, u32>(handle) { s =>
+        let need = s.event_buf.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.event_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("phy_clear_events")
+pub fn phy_clear_events(handle: u64) -> u32 {
+    std.hot.try_with_box_mut<LabSession, u32>(handle) { mut s =>
+        s.events.clear()
+        engine.snapshot.encode_events(s.events, mut s.event_buf)
+        1
+    } ?? 0
+}
