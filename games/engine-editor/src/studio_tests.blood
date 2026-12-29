@@ -1,0 +1,54 @@
+namespace engine_editor.tests
+
+test "engine studio supports add/delete, Undo/Redo, Play/Stop exact restore, BUI1/M3D1, and BSCN" {
+    let s = engine_editor.studio.new_state(1337)
+    assert s.doc.nodes.len() == 7
+    assert s.mesh.indices_valid() && s.mesh.all_finite()
+    assert engine.render3d.proj_tris_finite(s.proj_tris.view_of())
+
+    // Verify BUI1 contains all 5 new editor op codes (16..20)
+    let bui = engine.snapshot.SnapshotBuf.new(2048)
+    engine_editor.studio.encode_bui(s, mut bui)
+    assert bui.get(0) == engine_ui.widgets.UI_SNAP_MAGIC
+    let seen16 = false; let seen17 = false; let seen18 = false; let seen19 = false; let seen20 = false
+    for i in 0..bui.get(3).to_u64() {
+        let op = bui.get(4 + i * 10)
+        if op == 16 { seen16 = true }
+        if op == 17 { seen17 = true }
+        if op == 18 { seen18 = true }
+        if op == 19 { seen19 = true }
+        if op == 20 { seen20 = true }
+    }
+    assert seen16 && seen17 && seen18 && seen19 && seen20
+
+    // Add node + Undo + Redo
+    let cs0 = s.doc.checksum()
+    engine_editor.studio.run_action(mut s, engine_editor.studio.ACT_ADD_BOX)
+    assert s.doc.nodes.len() == 8 && s.undo.undo_len() == 1
+    engine_editor.studio.run_action(mut s, engine_editor.studio.ACT_UNDO)
+    assert s.doc.nodes.len() == 7 && s.doc.checksum() == cs0
+    engine_editor.studio.run_action(mut s, engine_editor.studio.ACT_REDO)
+    assert s.doc.nodes.len() == 8
+
+    // Delete node + Undo restores exact node count
+    engine_editor.studio.run_action(mut s, engine_editor.studio.ACT_DELETE)
+    assert s.doc.nodes.len() == 7
+    engine_editor.studio.run_action(mut s, engine_editor.studio.ACT_UNDO)
+    assert s.doc.nodes.len() == 8
+
+    // Play -> Step -> Stop restores bit-exact pre-Play scene checksum
+    let pre_play = s.doc.checksum()
+    engine_editor.studio.run_action(mut s, engine_editor.studio.ACT_PLAY)
+    assert s.playing
+    engine_editor.studio.step(mut s, 32)
+    engine_editor.studio.run_action(mut s, engine_editor.studio.ACT_PLAY)
+    assert !s.playing && s.doc.checksum() == pre_play
+
+    // BSCN round-trip + tamper reject
+    let bytes: Vec<u8> = Vec.with_capacity<u8>(1024)
+    engine.scene_fmt.encode_scene_bytes(s.doc, mut bytes)
+    assert engine_editor.studio.load_bscn(mut s, bytes.view_of())
+    assert s.doc.checksum() == pre_play
+    bytes[40] = bytes[40] ^ 0x01
+    assert !engine_editor.studio.load_bscn(mut s, bytes.view_of())
+}

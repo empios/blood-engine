@@ -63,14 +63,16 @@ jobs:
           ./scripts/build-wasm-runner.sh
           ./scripts/build-wasm-physics.sh
           ./scripts/build-wasm-3d.sh
+          ./scripts/build-wasm-editor.sh
 
-      - name: Run Node.js WASM smoke tests (all 5 targets)
+      - name: Run Node.js WASM smoke tests (all 6 targets)
         run: |
           node web/smoke.mjs
           node web/smoke-hs.mjs
           node web/smoke-runner.mjs
           node web/smoke-physics.mjs
           node web/smoke-3d.mjs
+          node web/smoke-editor.mjs
 
       - name: Build native desktop/headless host binary (pkg/ui)
         run: blood build native_host.main --opt 2 -o games/native-host/native_host

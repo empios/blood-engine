@@ -50,7 +50,11 @@ Ten dokument uczciwie oddziela to, co **już działa w czystym Blood (`caps: []`
 - [x] **Kontrolki edytorowe `engine_ui`** ([`ui/src/editor.blood`](../ui/src/editor.blood)): `SplitPane` (`16`), `Checkbox` (`17`), `TreeView` + `TreeFold` (`18`, zbalansowane `PushClip`/`PopClip`), `Dropdown` (`19`), `DragNumber` (`20`).
 - [x] **Jedna warstwa UI na WASM i Desktop:** `decodeBuiSnapshot` + `renderBuiStream` (`1..20`) w [`web/ui/blood-ui.js`](../web/ui/blood-ui.js) oraz natywny adapter [`games/native-host/src/bui_adapter.blood`](../games/native-host/src/bui_adapter.blood) (`BUI1 → pkg/ui` `View.tris`, `1017K` stripped ELF).
 
+### `v0.19` — Zintegrowany Edytor Silnika (`games/engine-editor/`, `web/studio.html`) *(zrobione)*
+- [x] **`UndoStack`** ([`engine/src/commands.blood`](../engine/src/commands.blood)) — deterministyczny stos komend `Undo/Redo` z ucinaniem ogona redo i testami `std.Tape`.
+- [x] **Format scen `"BSCN"` v1** ([`engine/src/scene_fmt.blood`](../engine/src/scene_fmt.blood)) — przenośny zapis grafu sceny (`SceneNodeRec`, LE bajty, FNV-1a, odrzuca uszkodzone bity).
+- [x] **Pełny edytor na własnym `engine_ui` (`BUI1` `1..20`) + `M3D1`:** 3 przeciągane `SplitPane`, `TreeView`, `Inspector` (`DragNumber`, `Checkbox`, `Dropdown`), viewport 3D z orbitem/ray-pickiem, **`PLAY/PAUSE/STEP/STOP`** z bitowym przywracaniem sceny (1:1 CRC) oraz eksport/import `.bscn` (`75 451 B / 29 475 B gz`).
+
 ## Przed `1.0`
-- [ ] **`v0.19` — Zintegrowany Edytor Silnika (`games/engine-editor/`) na własnym `engine_ui`:** `SceneTree` (`TreeView`), `Inspector` (`PropertyGrid`), viewport 2D/3D z `Play/Pause/Step`, `Undo/Redo` i formatem scen `.bscn`.
 - [ ] **`v0.20` — Backend GPU + tekstury/UV + audio pipeline** (`WebGL2` / `pkg/gpu` + `AssetRegistry` + `AudioMixer`).
-- [ ] **`v1.0` — Natywne okno desktopowe (Wayland/XCB/Vulkan + `pkg/audio`) + gra pokazowa zapisana w edytorze.**
+- [ ] **`v1.0` — Natywne okno desktopowe (Wayland/XCB/Vulkan + `pkg/audio`) + gra pokazowa zapisana w Studio (`.bscn`).**

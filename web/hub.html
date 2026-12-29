@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Blood-Engine — Ekspedycja i talia gier 2D/3D (v0.18)</title>
+  <title>Blood-Engine — Ekspedycja i talia gier 2D/3D (v0.19)</title>
   <meta name="description" content="Deterministyczny silnik gier 2D/3D w czystym języku Blood z kompilacją do WebAssembly.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%231b1612' stroke='%23e2b866' stroke-width='2'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23b82927'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
@@ -215,6 +215,7 @@
         <span class="dd-brand-name">Blood-Engine</span>
       </a>
       <nav class="dd-nav" aria-label="Nawigacja">
+        <a class="dd-nav-link" href="./studio.html">Studio</a>
         <a class="dd-nav-link" href="./lab3d.html">Lab 3D</a>
         <a class="dd-nav-link" href="./physics.html">Physics Lab</a>
         <a class="dd-nav-link" href="./runner.html">Bunkier 2D</a>
@@ -235,14 +236,14 @@
           <h1 id="hub-title">Blood-<br>Engine</h1>
         </div>
         <p class="embark-lead">
-          Deterministyczny silnik gier 2D/3D napisany w czystym języku Blood. Bez DOM, bez OS i bez zależności — każde demo działa w przeglądarce jako samodzielny moduł WebAssembly.
+          Deterministyczny silnik gier 2D/3D z własnym UI (<code>engine_ui → BUI1</code>) napisany w czystym języku Blood. Bez DOM, bez OS i bez zależności — zintegrowane Studio, 6 modułów WebAssembly i natywny host <code>pkg/ui</code>.
         </p>
         <div class="embark-actions">
-          <a class="dd-seal-orb" href="./lab3d.html">Uruchom<br>Lab 3D</a>
-          <span class="dd-banner-btn-wrap"><a class="dd-banner-btn" href="./editor.html">Edytor BLVL</a></span>
+          <a class="dd-seal-orb" href="./studio.html">Uruchom<br>Studio</a>
+          <span class="dd-banner-btn-wrap"><a class="dd-banner-btn" href="./lab3d.html">Lab 3D</a></span>
           <a class="dd-plaque-btn" href="./ui-kit.html">Kodeks UI</a>
         </div>
-        <p class="embark-colophon" id="hub-colophon">v0.18 / blood 0.0.26 / 43 engine + 7 UI / 127/127 PASSED / ładuję rozmiar WASM…</p>
+        <p class="embark-colophon" id="hub-colophon">v0.19 / blood 0.0.26 / 45 engine + 7 UI / 132/132 PASSED / ładuję rozmiar WASM…</p>
       </div>
 
       <article class="dd-tcg" data-tcg-card data-flip tabindex="0" role="button" aria-pressed="false" aria-label="Karta Physics Lab, kliknij aby odwrócić">
@@ -402,8 +403,8 @@
 
     <details class="dd-parchment codex-folio">
       <summary>
-        Rejestr 50 modułów rdzenia
-        <span>Rozwiń spis (43 engine + 7 UI, wszystkie caps: [])</span>
+        Rejestr 52 modułów rdzenia
+        <span>Rozwiń spis (45 engine + 7 UI, wszystkie caps: [])</span>
       </summary>
       <div class="codex-grid">
         <div class="codex-row"><code>engine_ui.theme</code><span>motywy AA</span></div>
@@ -456,6 +457,8 @@
         <div class="codex-row"><code>procgen3d</code><span>CSG / flora</span></div>
         <div class="codex-row"><code>physics3d</code><span>ray / sphere</span></div>
         <div class="codex-row"><code>render3d</code><span>M3D1 painter</span></div>
+        <div class="codex-row"><code>commands</code><span>Undo / Redo</span></div>
+        <div class="codex-row"><code>scene_fmt</code><span>BSCN v1 / FNV</span></div>
       </div>
     </details>
 
@@ -494,6 +497,7 @@
       }
     }
     const vals = await Promise.all([
+      loadMeta("./studio-build-info.json", null, null),
       loadMeta("./lab3d-build-info.json", null, null),
       loadMeta("./physics-build-info.json", "meta-physics", "badge-physics"),
       loadMeta("./hs-build-info.json", "meta-hs", "badge-hs"),
@@ -502,7 +506,7 @@
     ]);
     const total = vals.reduce((a, b) => a + b, 0);
     document.getElementById("hub-colophon").textContent =
-      `v0.18 / blood 0.0.26 / 43 engine + 7 UI / 127/127 PASSED / ${total > 0 ? (total / 1024).toFixed(1) + " KiB gz łączny WASM" : "WASM"}`;
+      `v0.19 / blood 0.0.26 / 45 engine + 7 UI / 132/132 PASSED / ${total > 0 ? (total / 1024).toFixed(1) + " KiB gz łączny WASM" : "WASM"}`;
   </script>
 </body>
 </html>

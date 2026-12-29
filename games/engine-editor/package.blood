@@ -1,0 +1,29 @@
+Package {
+    name: "engine_editor"
+    version: "0.1.0"
+    caps: []
+    deps: [
+        Dep { name: "engine", source: .Path { path: "../../engine" }, caps: [] }
+        Dep { name: "engine_ui", source: .Path { path: "../../ui" }, caps: [] }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "ed_abi_version"
+            "ed_init"
+            "ed_destroy"
+            "ed_pointer"
+            "ed_wheel"
+            "ed_action"
+            "ed_step"
+            "ed_bui_len"
+            "ed_bui_ptr"
+            "ed_m3d_len"
+            "ed_m3d_ptr"
+            "ed_meta_ptr"
+            "ed_bscn_len"
+            "ed_bscn_ptr"
+            "ed_load_bscn"
+            "ed_checksum"
+        ]
+    }
+}

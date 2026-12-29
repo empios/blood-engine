@@ -1,0 +1,940 @@
+namespace engine_editor.studio
+
+pub const ABI_VERSION: u32 = 1
+pub const STUDIO_W: f32 = 1280.0
+pub const STUDIO_H: f32 = 720.0
+pub const TOOLBAR_H: f32 = 42.0
+pub const MAX_PROJ_TRIS: u64 = 1800
+
+// Actions triggered from top toolbar (BUI1) or host shortcuts
+pub const ACT_PLAY: u32 = 1
+pub const ACT_PAUSE: u32 = 2
+pub const ACT_STEP: u32 = 3
+pub const ACT_ADD_BOX: u32 = 10
+pub const ACT_ADD_PINE: u32 = 11
+pub const ACT_ADD_ARCH: u32 = 12
+pub const ACT_ADD_SPHERE: u32 = 13
+pub const ACT_DELETE: u32 = 14
+pub const ACT_UNDO: u32 = 15
+pub const ACT_REDO: u32 = 16
+pub const ACT_TOGGLE_FOG: u32 = 20
+pub const ACT_TOGGLE_WIRE: u32 = 21
+
+// Label IDs mapped cleanly by JS or native hosts (1..40 UI, 100+ status messages)
+pub const LBL_PLAY: u32 = 1
+pub const LBL_STOP: u32 = 2
+pub const LBL_PAUSE: u32 = 3
+pub const LBL_STEP: u32 = 4
+pub const LBL_ADD_BOX: u32 = 5
+pub const LBL_ADD_PINE: u32 = 6
+pub const LBL_ADD_ARCH: u32 = 7
+pub const LBL_ADD_SPHERE: u32 = 8
+pub const LBL_DELETE: u32 = 9
+pub const LBL_UNDO: u32 = 10
+pub const LBL_REDO: u32 = 11
+pub const LBL_FOG: u32 = 12
+pub const LBL_WIRE: u32 = 13
+pub const LBL_DOCK_TREE: u32 = 14
+pub const LBL_DOCK_INSP: u32 = 15
+pub const LBL_DOCK_CONS: u32 = 16
+pub const LBL_PROP_X: u32 = 20
+pub const LBL_PROP_Y: u32 = 21
+pub const LBL_PROP_Z: u32 = 22
+pub const LBL_PROP_SCALE: u32 = 23
+pub const LBL_PROP_VIS: u32 = 24
+pub const LBL_PROP_ANIM: u32 = 25
+pub const LBL_COL_AMBER: u32 = 30
+pub const LBL_COL_BIO: u32 = 31
+pub const LBL_COL_STEEL: u32 = 32
+pub const LBL_COL_DANGER: u32 = 33
+pub const LBL_COL_BONE: u32 = 34
+pub const LBL_NODE_ROOT: u32 = 40
+pub const LBL_NODE_BOX: u32 = 41
+pub const LBL_NODE_PINE: u32 = 42
+pub const LBL_NODE_ARCH: u32 = 43
+pub const LBL_NODE_SPHERE: u32 = 44
+pub const LBL_NODE_CYL: u32 = 45
+
+pub const MSG_READY: u32 = 100
+pub const MSG_ADDED: u32 = 101
+pub const MSG_DELETED: u32 = 102
+pub const MSG_UNDO: u32 = 103
+pub const MSG_REDO: u32 = 104
+pub const MSG_PLAY: u32 = 105
+pub const MSG_STOP: u32 = 106
+pub const MSG_SAVED: u32 = 107
+pub const MSG_LOADED: u32 = 108
+pub const MSG_BAD_BSCN: u32 = 109
+pub const MSG_SELECTED: u32 = 110
+
+priv fn palette_color(idx: u32) -> u32 {
+    match idx {
+        0 => 0xE2A03FFF // amber
+        1 => 0x4BC48AFF // bio
+        2 => 0x55645EFF // steel
+        3 => 0xE8645AFF // danger
+        _ => 0xDFD9C5FF // bone
+    }
+}
+
+priv fn palette_idx(rgba: u32) -> u32 {
+    if rgba == 0xE2A03FFF { 0 }
+    else if rgba == 0x4BC48AFF { 1 }
+    else if rgba == 0x55645EFF { 2 }
+    else if rgba == 0xE8645AFF { 3 }
+    else { 4 }
+}
+
+priv fn node_label(kind: u32) -> u32 {
+    match kind {
+        0 => LBL_NODE_ROOT
+        2 => LBL_NODE_BOX
+        3 => LBL_NODE_PINE
+        4 => LBL_NODE_ARCH
+        5 => LBL_NODE_SPHERE
+        6 => LBL_NODE_CYL
+        _ => LBL_NODE_BOX
+    }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct ToolbarBtn {
+    action_id: u32
+    label_id: u32
+    rect: engine.physics.Rect2
+    accent_role: u8 // 0=neutral, 1=accent, 2=ok, 3=danger
+    active: bool
+}
+
+pub struct StudioState {
+    doc: engine.scene_fmt.SceneDoc
+    play_backup: engine.scene_fmt.SceneDoc
+    undo: engine.commands.UndoStack
+    prof: engine.debug.ProfilerRing
+    selected_id: u32
+    next_id: u32
+    playing: bool
+    paused: bool
+    play_time: f32
+    fog_enabled: bool
+    wireframe: bool
+    yaw: f32
+    pitch: f32
+    dist: f32
+    last_msg: u32
+
+    // Pure engine_ui layout docks (BUI1 1..20)
+    bottom_split: engine_ui.editor.SplitPane
+    left_split: engine_ui.editor.SplitPane
+    right_split: engine_ui.editor.SplitPane
+    tree: engine_ui.editor.TreeView
+    prop_x: engine_ui.editor.DragNumber
+    prop_y: engine_ui.editor.DragNumber
+    prop_z: engine_ui.editor.DragNumber
+    prop_s: engine_ui.editor.DragNumber
+    chk_vis: engine_ui.editor.Checkbox
+    chk_anim: engine_ui.editor.Checkbox
+    dd_color: engine_ui.editor.Dropdown
+    toolbar: Vec<ToolbarBtn>
+
+    // Pointer interaction tracking
+    vp_rect: engine.physics.Rect2
+    left_rect: engine.physics.Rect2
+    right_rect: engine.physics.Rect2
+    bottom_rect: engine.physics.Rect2
+    dragging_vp: bool
+    drag_moved: bool
+    down_x: f32
+    down_y: f32
+    last_x: f32
+    last_y: f32
+    drag_old_x: f32
+    drag_old_y: f32
+    drag_old_z: f32
+    drag_old_s: f32
+    drag_target_prop: u32 // 0=none, 1=x, 2=y, 3=z, 4=scale
+
+    // 3D viewport mesh + triangle->node picking table
+    mesh: engine.mesh3d.Mesh3D
+    tri_owners: Vec<u32>
+    proj_tris: Vec<engine.render3d.ProjTri>
+    bui_cmds: Vec<engine_ui.widgets.UiDrawCmd>
+    bscn_bytes: Vec<u8>
+    meta_buf: Vec<u32>
+}
+
+priv fn make_starter_scene(seed: u64) -> engine.scene_fmt.SceneDoc {
+    let doc = engine.scene_fmt.SceneDoc.new(seed, true)
+    doc.nodes.push(engine.scene_fmt.SceneNodeRec {
+        id: 1, parent_id: -1, kind: engine.scene_fmt.NODE_ROOT
+        x: 0.0, y: 0.0, z: 0.0, sx: 1.0, sy: 1.0, sz: 1.0
+        color_rgba: 0xDFD9C5FF, flags: engine.scene_fmt.NF_VISIBLE, param: 0
+    })
+    doc.nodes.push(engine.scene_fmt.SceneNodeRec {
+        id: 2, parent_id: 1, kind: engine.scene_fmt.NODE_ARCH_3D
+        x: 0.0, y: 0.0, z: -2.2, sx: 1.0, sy: 1.0, sz: 1.0
+        color_rgba: 0x55645EFF, flags: engine.scene_fmt.NF_VISIBLE, param: 0
+    })
+    doc.nodes.push(engine.scene_fmt.SceneNodeRec {
+        id: 3, parent_id: 1, kind: engine.scene_fmt.NODE_CYLINDER_3D
+        x: 0.0, y: 1.0, z: -4.2, sx: 1.0, sy: 1.0, sz: 1.0
+        color_rgba: 0x55645EFF, flags: engine.scene_fmt.NF_VISIBLE, param: 0
+    })
+    doc.nodes.push(engine.scene_fmt.SceneNodeRec {
+        id: 4, parent_id: 1, kind: engine.scene_fmt.NODE_SPHERE_3D
+        x: 0.0, y: 2.55, z: -4.2, sx: 1.0, sy: 1.0, sz: 1.0
+        color_rgba: 0x4BC48AFF, flags: engine.scene_fmt.NF_VISIBLE | engine.scene_fmt.NF_BOB_ANIM, param: 0
+    })
+    doc.nodes.push(engine.scene_fmt.SceneNodeRec {
+        id: 5, parent_id: 1, kind: engine.scene_fmt.NODE_PINE_3D
+        x: -3.8, y: 0.0, z: -2.6, sx: 1.0, sy: 1.0, sz: 1.0
+        color_rgba: 0x4BC48AFF, flags: engine.scene_fmt.NF_VISIBLE, param: 11
+    })
+    doc.nodes.push(engine.scene_fmt.SceneNodeRec {
+        id: 6, parent_id: 1, kind: engine.scene_fmt.NODE_PINE_3D
+        x: 3.9, y: 0.0, z: -2.3, sx: 1.0, sy: 1.15, sz: 1.0
+        color_rgba: 0x4BC48AFF, flags: engine.scene_fmt.NF_VISIBLE, param: 23
+    })
+    doc.nodes.push(engine.scene_fmt.SceneNodeRec {
+        id: 7, parent_id: 1, kind: engine.scene_fmt.NODE_BOX_3D
+        x: 2.2, y: 0.65, z: 2.1, sx: 1.0, sy: 1.0, sz: 1.0
+        color_rgba: 0xE2A03FFF, flags: engine.scene_fmt.NF_VISIBLE | engine.scene_fmt.NF_BOB_ANIM, param: 0
+    })
+    doc
+}
+
+priv fn find_node_idx(doc: engine.scene_fmt.SceneDoc, id: u32) -> i32 {
+    for i in 0..doc.nodes.len() {
+        if doc.nodes[i].id == id { return i.to_i32() }
+    }
+    -1
+}
+
+priv fn layout_docks(mut s: StudioState) {
+    let body = engine.physics.Rect2.new(0.0, TOOLBAR_H, STUDIO_W, STUDIO_H - TOOLBAR_H)
+    s.bottom_split.bounds = body
+    let (main_r, _, cons_r) = s.bottom_split.rects()
+    s.bottom_rect = cons_r
+
+    s.left_split.bounds = main_r
+    let (l_r, _, mid_right) = s.left_split.rects()
+    s.left_rect = l_r
+
+    s.right_split.bounds = mid_right
+    let (vp_r, _, r_r) = s.right_split.rects()
+    s.vp_rect = vp_r
+    s.right_rect = r_r
+
+    s.tree.viewport = engine.physics.Rect2.new(l_r.x + 8.0, l_r.y + 34.0, if l_r.w > 16.0 { l_r.w - 16.0 } else { 40.0 }, if l_r.h > 44.0 { l_r.h - 44.0 } else { 40.0 })
+
+    let iw = if r_r.w > 24.0 { r_r.w - 24.0 } else { 60.0 }
+    let ix = r_r.x + 12.0
+    let iy = r_r.y + 38.0
+    s.prop_x.rect = engine.physics.Rect2.new(ix, iy, iw, 28.0)
+    s.prop_y.rect = engine.physics.Rect2.new(ix, iy + 36.0, iw, 28.0)
+    s.prop_z.rect = engine.physics.Rect2.new(ix, iy + 72.0, iw, 28.0)
+    s.prop_s.rect = engine.physics.Rect2.new(ix, iy + 108.0, iw, 28.0)
+    s.chk_vis.rect = engine.physics.Rect2.new(ix, iy + 150.0, 20.0, 20.0)
+    s.chk_anim.rect = engine.physics.Rect2.new(ix, iy + 180.0, 20.0, 20.0)
+    s.dd_color.rect = engine.physics.Rect2.new(ix, iy + 216.0, iw, 28.0)
+}
+
+priv fn sync_tree_and_inspector(mut s: StudioState) {
+    s.tree.clear()
+    let has_kids = s.doc.nodes.len() > 1
+    for nd in s.doc.nodes {
+        let fold: engine_ui.editor.TreeFold = if nd.parent_id < 0 {
+            if has_kids { .Expanded } else { .Leaf }
+        } else { .Leaf }
+        let depth: u32 = if nd.parent_id < 0 { 0 } else { 1 }
+        s.tree.add_node(nd.id, nd.parent_id, depth, node_label(nd.kind), fold)
+    }
+    s.tree.select_id(s.selected_id)
+
+    let idx = find_node_idx(s.doc, s.selected_id)
+    if idx >= 0 {
+        let nd = s.doc.nodes[idx.to_u64()]
+        s.prop_x.value = nd.x
+        s.prop_y.value = nd.y
+        s.prop_z.value = nd.z
+        s.prop_s.value = nd.sx
+        s.chk_vis.checked = (nd.flags & engine.scene_fmt.NF_VISIBLE) != 0
+        s.chk_anim.checked = (nd.flags & engine.scene_fmt.NF_BOB_ANIM) != 0
+        s.dd_color.selected_idx = palette_idx(nd.color_rgba)
+    }
+}
+
+priv fn build_toolbar(mut s: StudioState) {
+    s.toolbar.clear()
+    let x: f32 = 12.0
+    let y: f32 = 7.0
+    let h: f32 = 28.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_PLAY, label_id: if s.playing { LBL_STOP } else { LBL_PLAY }, rect: engine.physics.Rect2.new(x, y, 76.0, h), accent_role: if s.playing { 3 } else { 2 }, active: s.playing }); x += 82.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_PAUSE, label_id: LBL_PAUSE, rect: engine.physics.Rect2.new(x, y, 70.0, h), accent_role: 1, active: s.paused }); x += 76.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_STEP, label_id: LBL_STEP, rect: engine.physics.Rect2.new(x, y, 64.0, h), accent_role: 0, active: false }); x += 80.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_ADD_BOX, label_id: LBL_ADD_BOX, rect: engine.physics.Rect2.new(x, y, 68.0, h), accent_role: 0, active: false }); x += 74.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_ADD_PINE, label_id: LBL_ADD_PINE, rect: engine.physics.Rect2.new(x, y, 80.0, h), accent_role: 0, active: false }); x += 86.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_ADD_ARCH, label_id: LBL_ADD_ARCH, rect: engine.physics.Rect2.new(x, y, 68.0, h), accent_role: 0, active: false }); x += 74.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_ADD_SPHERE, label_id: LBL_ADD_SPHERE, rect: engine.physics.Rect2.new(x, y, 74.0, h), accent_role: 0, active: false }); x += 80.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_DELETE, label_id: LBL_DELETE, rect: engine.physics.Rect2.new(x, y, 64.0, h), accent_role: 3, active: false }); x += 80.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_UNDO, label_id: LBL_UNDO, rect: engine.physics.Rect2.new(x, y, 64.0, h), accent_role: 0, active: s.undo.can_undo() }); x += 70.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_REDO, label_id: LBL_REDO, rect: engine.physics.Rect2.new(x, y, 64.0, h), accent_role: 0, active: s.undo.can_redo() }); x += 80.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_TOGGLE_FOG, label_id: LBL_FOG, rect: engine.physics.Rect2.new(x, y, 68.0, h), accent_role: 1, active: s.fog_enabled }); x += 74.0
+    s.toolbar.push(ToolbarBtn { action_id: ACT_TOGGLE_WIRE, label_id: LBL_WIRE, rect: engine.physics.Rect2.new(x, y, 74.0, h), accent_role: 1, active: s.wireframe })
+}
+
+priv fn tag_new_tris(mut s: StudioState, start_tc: u64, owner_id: u32) {
+    let end_tc = s.mesh.tri_colors.len()
+    if s.tri_owners.len() < end_tc {
+        s.tri_owners.reserve(end_tc - s.tri_owners.len())
+        while s.tri_owners.len() < end_tc {
+            s.tri_owners.push(owner_id)
+        }
+    }
+    let _ = start_tc
+}
+
+priv fn rebuild_scene_mesh(mut s: StudioState) {
+    s.mesh.clear()
+    s.tri_owners.clear()
+
+    // Checkered 6x6 dark ground pad (owner = 0, prevents painter-sort overlap!)
+    let gx: i32 = 0
+    while gx < 6 {
+        let gz: i32 = 0
+        while gz < 6 {
+            let x0 = -6.0 + gx.to_f32() * 2.0
+            let z0 = -6.0 + gz.to_f32() * 2.0
+            let col: u32 = if ((gx + gz) % 2) == 0 { 0x24302BFF } else { 0x1B2521FF }
+            let t0 = s.mesh.tri_colors.len()
+            s.mesh.add_flat_quad(
+                engine.math3d.Vec3.new(x0, 0.0, z0 + 2.0)
+                engine.math3d.Vec3.new(x0 + 2.0, 0.0, z0 + 2.0)
+                engine.math3d.Vec3.new(x0 + 2.0, 0.0, z0)
+                engine.math3d.Vec3.new(x0, 0.0, z0)
+                col
+            )
+            tag_new_tris(mut s, t0, 1)
+            gz += 1
+        }
+        gx += 1
+    }
+
+    for nd in s.doc.nodes {
+        if nd.kind == engine.scene_fmt.NODE_ROOT || nd.kind == engine.scene_fmt.NODE_GROUP { continue }
+        if (nd.flags & engine.scene_fmt.NF_VISIBLE) == 0 { continue }
+        let bob: f32 = if s.playing && (nd.flags & engine.scene_fmt.NF_BOB_ANIM) != 0 {
+            engine.fx.fast_sin(s.play_time * 3.1 + nd.id.to_f32()) * 0.42
+        } else { 0.0 }
+        let pos = engine.math3d.Vec3.new(nd.x, nd.y + bob, nd.z)
+        let sc = engine.fx.clamp_finite(nd.sx, 0.25, 6.0, 1.0)
+        let t0 = s.mesh.tri_colors.len()
+        if nd.kind == engine.scene_fmt.NODE_BOX_3D {
+            engine.procgen3d.build_box(mut s.mesh, pos, engine.math3d.Vec3.new(0.65 * sc, 0.65 * sc, 0.65 * sc), nd.color_rgba)
+        } else if nd.kind == engine.scene_fmt.NODE_PINE_3D {
+            engine.procgen3d.build_pine_tree(mut s.mesh, pos, 3.3 * sc, s.doc.seed + nd.param.to_u64() + nd.id.to_u64())
+        } else if nd.kind == engine.scene_fmt.NODE_ARCH_3D {
+            engine.procgen3d.build_archway(mut s.mesh, pos, 4.0 * sc, 3.6 * sc, 0.95 * sc, nd.color_rgba)
+        } else if nd.kind == engine.scene_fmt.NODE_SPHERE_3D {
+            engine.procgen3d.build_uv_sphere(mut s.mesh, pos, 0.56 * sc, 6, 10, nd.color_rgba)
+        } else if nd.kind == engine.scene_fmt.NODE_CYLINDER_3D {
+            engine.procgen3d.build_cylinder(mut s.mesh, pos, 0.56 * sc, 2.0 * sc, 8, nd.color_rgba)
+        }
+        tag_new_tris(mut s, t0, nd.id)
+
+        // Subtle selection beacon floating above selected node
+        if nd.id == s.selected_id && !s.playing {
+            let beacon_y = if nd.kind == engine.scene_fmt.NODE_PINE_3D || nd.kind == engine.scene_fmt.NODE_ARCH_3D {
+                pos.y + 4.15 * sc
+            } else {
+                pos.y + 1.35 * sc
+            }
+            let tb = s.mesh.tri_colors.len()
+            engine.procgen3d.build_box(mut s.mesh, engine.math3d.Vec3.new(pos.x, beacon_y, pos.z), engine.math3d.Vec3.new(0.22, 0.22, 0.22), 0xE2A03FFF)
+            tag_new_tris(mut s, tb, nd.id)
+        }
+    }
+}
+
+pub fn viewport_camera(s: StudioState) -> engine.math3d.Camera3D {
+    let target = engine.math3d.Vec3.new(0.0, 1.0, -0.5)
+    let vw = if s.vp_rect.w > 10.0 { s.vp_rect.w } else { 760.0 }
+    let vh = if s.vp_rect.h > 10.0 { s.vp_rect.h } else { 540.0 }
+    engine.math3d.Camera3D {
+        pos: engine.math3d.orbit_eye(target, s.yaw, s.pitch, s.dist)
+        target
+        fov_rad: 0.90
+        aspect: vw / vh
+        near: 0.25
+        far: 160.0
+    }
+}
+
+priv fn refresh_outputs(mut s: StudioState) {
+    build_toolbar(mut s)
+    let th = engine_ui.theme.theme_by_id(.Bsl4)
+    s.bui_cmds.clear()
+
+    // Top toolbar backdrop & buttons
+    s.bui_cmds.push(engine_ui.widgets.UiDrawCmd {
+        op: .FillRect, rect: engine.physics.Rect2.new(0.0, 0.0, STUDIO_W, TOOLBAR_H)
+        color_rgba: th.bg_panel.rgba, accent_rgba: th.border_edge.rgba
+        value: 0.0, aux_a: 0, aux_b: 0
+    })
+    s.bui_cmds.push(engine_ui.widgets.UiDrawCmd {
+        op: .FillRect, rect: engine.physics.Rect2.new(0.0, TOOLBAR_H - 1.0, STUDIO_W, 1.0)
+        color_rgba: th.border_edge.rgba, accent_rgba: th.border_edge.rgba
+        value: 0.0, aux_a: 0, aux_b: 0
+    })
+    for tb in s.toolbar {
+        let acc = match tb.accent_role {
+            1 => th.accent_primary.rgba
+            2 => th.accent_ok.rgba
+            3 => th.accent_danger.rgba
+            _ => th.border_edge.rgba
+        }
+        s.bui_cmds.push(engine_ui.widgets.UiDrawCmd {
+            op: .FillRect, rect: tb.rect
+            color_rgba: if tb.active { th.surface_3.rgba } else { th.bg_elevated.rgba }
+            accent_rgba: acc, value: 0.0, aux_a: tb.action_id, aux_b: 0
+        })
+        s.bui_cmds.push(engine_ui.widgets.UiDrawCmd {
+            op: .BorderRect, rect: tb.rect
+            color_rgba: if tb.active { acc } else { th.border_edge.rgba }
+            accent_rgba: acc, value: if tb.active { 1.6 } else { 1.0 }, aux_a: 0, aux_b: 0
+        })
+        s.bui_cmds.push(engine_ui.widgets.UiDrawCmd {
+            op: .TextLabel, rect: tb.rect
+            color_rgba: if tb.active { th.text_primary.rgba } else { th.text_secondary.rgba }
+            accent_rgba: acc, value: 0.0, aux_a: tb.label_id, aux_b: 1
+        })
+    }
+
+    // Left Dock (SceneTree)
+    s.bui_cmds.push(engine_ui.widgets.UiDrawCmd {
+        op: .PanelNineSlice, rect: s.left_rect
+        color_rgba: th.bg_panel.rgba, accent_rgba: th.border_edge.rgba
+        value: th.slice_px, aux_a: 0, aux_b: 0
+    })
+    s.bui_cmds.push(engine_ui.widgets.UiDrawCmd {
+        op: .TextLabel, rect: engine.physics.Rect2.new(s.left_rect.x + 6.0, s.left_rect.y + 6.0, s.left_rect.w - 12.0, 22.0)
+        color_rgba: th.accent_primary.rgba, accent_rgba: th.accent_primary.rgba
+        value: 0.0, aux_a: LBL_DOCK_TREE, aux_b: 0
+    })
+    s.tree.emit_draw_cmds(th, mut s.bui_cmds)
+
+    // Right Dock (Inspector)
+    s.bui_cmds.push(engine_ui.widgets.UiDrawCmd {
+        op: .PanelNineSlice, rect: s.right_rect
+        color_rgba: th.bg_panel.rgba, accent_rgba: th.border_edge.rgba
+        value: th.slice_px, aux_a: 0, aux_b: 0
+    })
+    s.bui_cmds.push(engine_ui.widgets.UiDrawCmd {
+        op: .TextLabel, rect: engine.physics.Rect2.new(s.right_rect.x + 6.0, s.right_rect.y + 6.0, s.right_rect.w - 12.0, 22.0)
+        color_rgba: th.accent_primary.rgba, accent_rgba: th.accent_primary.rgba
+        value: 0.0, aux_a: LBL_DOCK_INSP, aux_b: 0
+    })
+    s.prop_x.emit_draw_cmds(th, mut s.bui_cmds)
+    s.prop_y.emit_draw_cmds(th, mut s.bui_cmds)
+    s.prop_z.emit_draw_cmds(th, mut s.bui_cmds)
+    s.prop_s.emit_draw_cmds(th, mut s.bui_cmds)
+    s.chk_vis.emit_draw_cmds(th, mut s.bui_cmds)
+    s.chk_anim.emit_draw_cmds(th, mut s.bui_cmds)
+    s.dd_color.emit_draw_cmds(th, mut s.bui_cmds)
+
+    // Bottom Dock (Console / Profiler)
+    s.bui_cmds.push(engine_ui.widgets.UiDrawCmd {
+        op: .PanelNineSlice, rect: s.bottom_rect
+        color_rgba: th.bg_panel.rgba, accent_rgba: th.border_edge.rgba
+        value: th.slice_px, aux_a: 0, aux_b: 0
+    })
+    s.bui_cmds.push(engine_ui.widgets.UiDrawCmd {
+        op: .TextLabel, rect: engine.physics.Rect2.new(s.bottom_rect.x + 10.0, s.bottom_rect.y + 6.0, 240.0, 20.0)
+        color_rgba: th.accent_ok.rgba, accent_rgba: th.accent_ok.rgba
+        value: 0.0, aux_a: LBL_DOCK_CONS, aux_b: 0
+    })
+
+    // Split handles drawn on top for crisp hit feedback
+    s.bottom_split.emit_draw_cmds(th, mut s.bui_cmds)
+    s.left_split.emit_draw_cmds(th, mut s.bui_cmds)
+    s.right_split.emit_draw_cmds(th, mut s.bui_cmds)
+
+    // Render 3D viewport via pure M3D1 + Fog3D
+    let cam = viewport_camera(s)
+    let fog = if s.fog_enabled { engine.render3d.default_fog() } else { engine.render3d.no_fog() }
+    let vw = if s.vp_rect.w > 10.0 { s.vp_rect.w } else { 760.0 }
+    let vh = if s.vp_rect.h > 10.0 { s.vp_rect.h } else { 540.0 }
+    let _ = engine.render3d.project_mesh_fog(
+        s.mesh, engine.math3d.Mat4.identity(), cam, engine.render3d.default_light(), fog, vw, vh, mut s.proj_tris
+    )
+
+    // Update portable .bscn bytes & compact metadata words
+    engine.scene_fmt.encode_scene_bytes(s.doc, mut s.bscn_bytes)
+    let crc = checksum(s)
+    s.meta_buf[0] = if s.playing { 1 } else { 0 }
+    s.meta_buf[1] = if s.paused { 1 } else { 0 }
+    s.meta_buf[2] = s.selected_id
+    s.meta_buf[3] = s.doc.nodes.len().to_u32()
+    s.meta_buf[4] = s.undo.undo_len().to_u32()
+    s.meta_buf[5] = s.undo.redo_len().to_u32()
+    s.meta_buf[6] = if s.fog_enabled { 1 } else { 0 }
+    s.meta_buf[7] = if s.wireframe { 1 } else { 0 }
+    s.meta_buf[8] = std.f32.to_bits(s.vp_rect.x)
+    s.meta_buf[9] = std.f32.to_bits(s.vp_rect.y)
+    s.meta_buf[10] = std.f32.to_bits(s.vp_rect.w)
+    s.meta_buf[11] = std.f32.to_bits(s.vp_rect.h)
+    s.meta_buf[12] = (crc & 0xFFFF_FFFF).to_u32()
+    s.meta_buf[13] = ((crc >> 32) & 0xFFFF_FFFF).to_u32()
+    s.meta_buf[14] = s.last_msg
+    s.meta_buf[15] = s.mesh.tri_count()
+}
+
+pub fn new_state(seed: u64) -> StudioState {
+    let doc = make_starter_scene(seed)
+    let dd = engine_ui.editor.Dropdown.new(engine.physics.Rect2.new(0.0, 0.0, 180.0, 28.0), 6)
+    dd.add_option(LBL_COL_AMBER)
+    dd.add_option(LBL_COL_BIO)
+    dd.add_option(LBL_COL_STEEL)
+    dd.add_option(LBL_COL_DANGER)
+    dd.add_option(LBL_COL_BONE)
+
+    let meta_buf: Vec<u32> = Vec.with_capacity<u32>(16)
+    for _ in 0..16 { meta_buf.push(0) }
+
+    let s = StudioState {
+        doc: doc.clone_doc()
+        play_backup: doc
+        undo: engine.commands.UndoStack.new(64)
+        prof: engine.debug.ProfilerRing.new(32, 16.67)
+        selected_id: 7
+        next_id: 8
+        playing: false
+        paused: false
+        play_time: 0.0
+        fog_enabled: true
+        wireframe: true
+        yaw: 0.58
+        pitch: 0.48
+        dist: 17.0
+        last_msg: MSG_READY
+        bottom_split: engine_ui.editor.SplitPane.new(engine.physics.Rect2.new(0.0, TOOLBAR_H, STUDIO_W, STUDIO_H - TOOLBAR_H), 0.87, 68.0, 6.0, false)
+        left_split: engine_ui.editor.SplitPane.new(engine.physics.Rect2.new(0.0, TOOLBAR_H, STUDIO_W, 580.0), 0.19, 160.0, 6.0, true)
+        right_split: engine_ui.editor.SplitPane.new(engine.physics.Rect2.new(248.0, TOOLBAR_H, 1032.0, 580.0), 0.77, 196.0, 6.0, true)
+        tree: engine_ui.editor.TreeView.new(engine.physics.Rect2.new(8.0, 76.0, 224.0, 480.0), 26.0, 14.0, 64)
+        prop_x: engine_ui.editor.DragNumber.new(engine.physics.Rect2.new(0.0, 0.0, 180.0, 28.0), LBL_PROP_X, 0.0, -12.0, 12.0, 0.12)
+        prop_y: engine_ui.editor.DragNumber.new(engine.physics.Rect2.new(0.0, 0.0, 180.0, 28.0), LBL_PROP_Y, 0.0, -2.0, 12.0, 0.12)
+        prop_z: engine_ui.editor.DragNumber.new(engine.physics.Rect2.new(0.0, 0.0, 180.0, 28.0), LBL_PROP_Z, 0.0, -12.0, 12.0, 0.12)
+        prop_s: engine_ui.editor.DragNumber.new(engine.physics.Rect2.new(0.0, 0.0, 180.0, 28.0), LBL_PROP_SCALE, 1.0, 0.35, 3.0, 0.05)
+        chk_vis: engine_ui.editor.Checkbox.new(engine.physics.Rect2.new(0.0, 0.0, 20.0, 20.0), LBL_PROP_VIS, true)
+        chk_anim: engine_ui.editor.Checkbox.new(engine.physics.Rect2.new(0.0, 0.0, 20.0, 20.0), LBL_PROP_ANIM, false)
+        dd_color: dd
+        toolbar: Vec.with_capacity<ToolbarBtn>(16)
+        vp_rect: engine.physics.Rect2.new(248.0, TOOLBAR_H, 780.0, 580.0)
+        left_rect: engine.physics.Rect2.new(0.0, TOOLBAR_H, 242.0, 580.0)
+        right_rect: engine.physics.Rect2.new(1034.0, TOOLBAR_H, 246.0, 580.0)
+        bottom_rect: engine.physics.Rect2.new(0.0, 628.0, STUDIO_W, 92.0)
+        dragging_vp: false
+        drag_moved: false
+        down_x: 0.0, down_y: 0.0, last_x: 0.0, last_y: 0.0
+        drag_old_x: 0.0, drag_old_y: 0.0, drag_old_z: 0.0, drag_old_s: 1.0
+        drag_target_prop: 0
+        mesh: engine.mesh3d.Mesh3D.new(2600, 2600)
+        tri_owners: Vec.with_capacity<u32>(2600)
+        proj_tris: Vec.with_capacity<engine.render3d.ProjTri>(MAX_PROJ_TRIS)
+        bui_cmds: Vec.with_capacity<engine_ui.widgets.UiDrawCmd>(128)
+        bscn_bytes: Vec.with_capacity<u8>(1024)
+        meta_buf
+    }
+    layout_docks(mut s)
+    sync_tree_and_inspector(mut s)
+    rebuild_scene_mesh(mut s)
+    refresh_outputs(mut s)
+    s
+}
+
+priv fn add_node(mut s: StudioState, kind: u32) {
+    if s.playing || s.doc.nodes.len() >= engine.scene_fmt.MAX_SCENE_NODES { return }
+    let id = s.next_id; s.next_id += 1
+    let off_f = ((id % 5).to_f32() - 2.0) * 1.15
+    let ny: f32 = if kind == engine.scene_fmt.NODE_BOX_3D { 0.65 } else if kind == engine.scene_fmt.NODE_SPHERE_3D { 1.2 } else { 0.0 }
+    let col = if kind == engine.scene_fmt.NODE_BOX_3D { 0xE2A03FFF } else if kind == engine.scene_fmt.NODE_ARCH_3D { 0x55645EFF } else { 0x4BC48AFF }
+    let nd = engine.scene_fmt.SceneNodeRec {
+        id, parent_id: 1, kind
+        x: off_f, y: ny, z: 1.2, sx: 1.0, sy: 1.0, sz: 1.0
+        color_rgba: col, flags: engine.scene_fmt.NF_VISIBLE, param: id
+    }
+    s.doc.nodes.push(nd)
+    s.selected_id = id
+    s.undo.push(engine.commands.EditorCmd {
+        kind: engine.commands.CMD_ADD_NODE, node_id: id
+        old_a: nd.x, old_b: nd.y, old_c: nd.z, new_a: nd.sx, new_b: 0.0, new_c: 0.0
+        old_u32: nd.kind, new_u32: nd.color_rgba
+    })
+    s.last_msg = MSG_ADDED
+    sync_tree_and_inspector(mut s)
+    rebuild_scene_mesh(mut s)
+    refresh_outputs(mut s)
+}
+
+priv fn delete_selected(mut s: StudioState) {
+    if s.playing || s.selected_id <= 1 { return }
+    let idx = find_node_idx(s.doc, s.selected_id)
+    if idx < 0 { return }
+    let ui = idx.to_u64()
+    let nd = s.doc.nodes[ui]
+    s.undo.push(engine.commands.EditorCmd {
+        kind: engine.commands.CMD_DELETE_NODE, node_id: nd.id
+        old_a: nd.x, old_b: nd.y, old_c: nd.z, new_a: nd.sx, new_b: 0.0, new_c: 0.0
+        old_u32: nd.kind, new_u32: nd.color_rgba
+    })
+    for i in (ui + 1)..s.doc.nodes.len() {
+        s.doc.nodes[i - 1] = s.doc.nodes[i]
+    }
+    let _ = try { let _ = s.doc.nodes.pop()?; true } catch { std.NotFound { .. } => false }
+    s.selected_id = 1
+    s.last_msg = MSG_DELETED
+    sync_tree_and_inspector(mut s)
+    rebuild_scene_mesh(mut s)
+    refresh_outputs(mut s)
+}
+
+priv fn apply_cmd(mut s: StudioState, cmd: engine.commands.EditorCmd, is_redo: bool) {
+    if cmd.kind == engine.commands.CMD_MOVE {
+        let idx = find_node_idx(s.doc, cmd.node_id)
+        if idx >= 0 {
+            let ui = idx.to_u64()
+            s.doc.nodes[ui].x = if is_redo { cmd.new_a } else { cmd.old_a }
+            s.doc.nodes[ui].y = if is_redo { cmd.new_b } else { cmd.old_b }
+            s.doc.nodes[ui].z = if is_redo { cmd.new_c } else { cmd.old_c }
+        }
+    } else if cmd.kind == engine.commands.CMD_SCALE {
+        let idx = find_node_idx(s.doc, cmd.node_id)
+        if idx >= 0 {
+            let v = if is_redo { cmd.new_a } else { cmd.old_a }
+            s.doc.nodes[idx.to_u64()].sx = v
+            s.doc.nodes[idx.to_u64()].sy = v
+            s.doc.nodes[idx.to_u64()].sz = v
+        }
+    } else if cmd.kind == engine.commands.CMD_COLOR {
+        let idx = find_node_idx(s.doc, cmd.node_id)
+        if idx >= 0 {
+            s.doc.nodes[idx.to_u64()].color_rgba = if is_redo { cmd.new_u32 } else { cmd.old_u32 }
+        }
+    } else if cmd.kind == engine.commands.CMD_TOGGLE_VIS {
+        let idx = find_node_idx(s.doc, cmd.node_id)
+        if idx >= 0 {
+            s.doc.nodes[idx.to_u64()].flags = if is_redo { cmd.new_u32 } else { cmd.old_u32 }
+        }
+    } else if (cmd.kind == engine.commands.CMD_ADD_NODE && !is_redo) || (cmd.kind == engine.commands.CMD_DELETE_NODE && is_redo) {
+        let idx = find_node_idx(s.doc, cmd.node_id)
+        if idx >= 0 {
+            let ui = idx.to_u64()
+            for i in (ui + 1)..s.doc.nodes.len() { s.doc.nodes[i - 1] = s.doc.nodes[i] }
+            let _ = try { let _ = s.doc.nodes.pop()?; true } catch { std.NotFound { .. } => false }
+            if s.selected_id == cmd.node_id { s.selected_id = 1 }
+        }
+    } else if (cmd.kind == engine.commands.CMD_DELETE_NODE && !is_redo) || (cmd.kind == engine.commands.CMD_ADD_NODE && is_redo) {
+        s.doc.nodes.push(engine.scene_fmt.SceneNodeRec {
+            id: cmd.node_id, parent_id: 1, kind: cmd.old_u32
+            x: cmd.old_a, y: cmd.old_b, z: cmd.old_c
+            sx: cmd.new_a, sy: cmd.new_a, sz: cmd.new_a
+            color_rgba: cmd.new_u32, flags: engine.scene_fmt.NF_VISIBLE, param: cmd.node_id
+        })
+        s.selected_id = cmd.node_id
+    }
+}
+
+pub fn run_action(mut s: StudioState, action_id: u32) {
+    match action_id {
+        ACT_PLAY => {
+            if !s.playing {
+                s.play_backup = s.doc.clone_doc()
+                s.playing = true
+                s.paused = false
+                s.play_time = 0.0
+                s.last_msg = MSG_PLAY
+            } else {
+                // Stop restores exact pre-Play scene snapshot!
+                s.doc = s.play_backup.clone_doc()
+                s.playing = false
+                s.paused = false
+                s.play_time = 0.0
+                s.last_msg = MSG_STOP
+                sync_tree_and_inspector(mut s)
+            }
+            rebuild_scene_mesh(mut s)
+        }
+        ACT_PAUSE => {
+            if s.playing { s.paused = !s.paused }
+        }
+        ACT_STEP => {
+            if s.playing {
+                s.play_time += 0.05
+                rebuild_scene_mesh(mut s)
+            }
+        }
+        ACT_ADD_BOX => add_node(mut s, engine.scene_fmt.NODE_BOX_3D)
+        ACT_ADD_PINE => add_node(mut s, engine.scene_fmt.NODE_PINE_3D)
+        ACT_ADD_ARCH => add_node(mut s, engine.scene_fmt.NODE_ARCH_3D)
+        ACT_ADD_SPHERE => add_node(mut s, engine.scene_fmt.NODE_SPHERE_3D)
+        ACT_DELETE => delete_selected(mut s)
+        ACT_UNDO => {
+            if !s.playing {
+                if s.undo.undo() is .Some(cmd) {
+                    apply_cmd(mut s, cmd, false)
+                    s.last_msg = MSG_UNDO
+                    sync_tree_and_inspector(mut s)
+                    rebuild_scene_mesh(mut s)
+                }
+            }
+        }
+        ACT_REDO => {
+            if !s.playing {
+                if s.undo.redo() is .Some(cmd) {
+                    apply_cmd(mut s, cmd, true)
+                    s.last_msg = MSG_REDO
+                    sync_tree_and_inspector(mut s)
+                    rebuild_scene_mesh(mut s)
+                }
+            }
+        }
+        ACT_TOGGLE_FOG => { s.fog_enabled = !s.fog_enabled }
+        ACT_TOGGLE_WIRE => { s.wireframe = !s.wireframe }
+        _ => {}
+    }
+    refresh_outputs(mut s)
+}
+
+pub fn handle_pointer(mut s: StudioState, px: f32, py: f32, down: bool) -> u32 {
+    // 1. Toolbar buttons on pointer press
+    if down && py <= TOOLBAR_H && !s.dragging_vp && s.drag_target_prop == 0 {
+        for tb in s.toolbar {
+            if engine_ui.layout.rect_contains_point(tb.rect, px, py) {
+                run_action(mut s, tb.action_id)
+                return tb.action_id
+            }
+        }
+    }
+
+    // 2. Resizable SplitPanes
+    if s.bottom_split.pointer_event(px, py, down) || s.left_split.pointer_event(px, py, down) || s.right_split.pointer_event(px, py, down) {
+        layout_docks(mut s)
+        refresh_outputs(mut s)
+        return 1000
+    }
+
+    // 3. Dropdown (takes priority when open)
+    if s.dd_color.open || engine_ui.layout.rect_contains_point(s.dd_color.rect, px, py) {
+        if s.dd_color.pointer_event(px, py, down) is .Some(pi) {
+            let idx = find_node_idx(s.doc, s.selected_id)
+            if idx >= 0 && !s.playing {
+                let ui = idx.to_u64()
+                let old_c = s.doc.nodes[ui].color_rgba
+                let new_c = palette_color(pi)
+                if old_c != new_c {
+                    s.doc.nodes[ui].color_rgba = new_c
+                    s.undo.push(engine.commands.EditorCmd {
+                        kind: engine.commands.CMD_COLOR, node_id: s.selected_id
+                        old_a: 0.0, old_b: 0.0, old_c: 0.0, new_a: 0.0, new_b: 0.0, new_c: 0.0
+                        old_u32: old_c, new_u32: new_c
+                    })
+                    rebuild_scene_mesh(mut s)
+                }
+            }
+        }
+        refresh_outputs(mut s)
+        return 2000
+    }
+
+    // 4. SceneTree (TreeView)
+    if engine_ui.layout.rect_contains_point(s.left_rect, px, py) {
+        if s.tree.pointer_event(px, py, down) is .Some(id) {
+            s.selected_id = id
+            s.last_msg = MSG_SELECTED
+            sync_tree_and_inspector(mut s)
+            rebuild_scene_mesh(mut s)
+        }
+        refresh_outputs(mut s)
+        return 3000
+    }
+
+    // 5. Inspector DragNumbers & Checkboxes
+    if engine_ui.layout.rect_contains_point(s.right_rect, px, py) || s.drag_target_prop != 0 {
+        let idx = find_node_idx(s.doc, s.selected_id)
+        if idx >= 0 && !s.playing {
+            let ui = idx.to_u64()
+            if s.chk_vis.pointer_event(px, py, down) {
+                let old_f = s.doc.nodes[ui].flags
+                let new_f = old_f ^ engine.scene_fmt.NF_VISIBLE
+                s.doc.nodes[ui].flags = new_f
+                s.undo.push(engine.commands.EditorCmd {
+                    kind: engine.commands.CMD_TOGGLE_VIS, node_id: s.selected_id
+                    old_a: 0.0, old_b: 0.0, old_c: 0.0, new_a: 0.0, new_b: 0.0, new_c: 0.0
+                    old_u32: old_f, new_u32: new_f
+                })
+                rebuild_scene_mesh(mut s)
+            }
+            if s.chk_anim.pointer_event(px, py, down) {
+                let old_f = s.doc.nodes[ui].flags
+                let new_f = old_f ^ engine.scene_fmt.NF_BOB_ANIM
+                s.doc.nodes[ui].flags = new_f
+                s.undo.push(engine.commands.EditorCmd {
+                    kind: engine.commands.CMD_TOGGLE_VIS, node_id: s.selected_id
+                    old_a: 0.0, old_b: 0.0, old_c: 0.0, new_a: 0.0, new_b: 0.0, new_c: 0.0
+                    old_u32: old_f, new_u32: new_f
+                })
+            }
+
+            if down && s.drag_target_prop == 0 {
+                s.drag_old_x = s.doc.nodes[ui].x
+                s.drag_old_y = s.doc.nodes[ui].y
+                s.drag_old_z = s.doc.nodes[ui].z
+                s.drag_old_s = s.doc.nodes[ui].sx
+                if engine_ui.layout.rect_contains_point(s.prop_x.rect, px, py) { s.drag_target_prop = 1 }
+                else if engine_ui.layout.rect_contains_point(s.prop_y.rect, px, py) { s.drag_target_prop = 2 }
+                else if engine_ui.layout.rect_contains_point(s.prop_z.rect, px, py) { s.drag_target_prop = 3 }
+                else if engine_ui.layout.rect_contains_point(s.prop_s.rect, px, py) { s.drag_target_prop = 4 }
+            }
+            let _ = s.prop_x.pointer_event(px, py, down)
+            let _ = s.prop_y.pointer_event(px, py, down)
+            let _ = s.prop_z.pointer_event(px, py, down)
+            let _ = s.prop_s.pointer_event(px, py, down)
+            s.doc.nodes[ui].x = s.prop_x.value
+            s.doc.nodes[ui].y = s.prop_y.value
+            s.doc.nodes[ui].z = s.prop_z.value
+            s.doc.nodes[ui].sx = s.prop_s.value
+            s.doc.nodes[ui].sy = s.prop_s.value
+            s.doc.nodes[ui].sz = s.prop_s.value
+            if !down && s.drag_target_prop != 0 {
+                if s.drag_target_prop == 4 {
+                    if s.doc.nodes[ui].sx != s.drag_old_s {
+                        s.undo.push(engine.commands.EditorCmd {
+                            kind: engine.commands.CMD_SCALE, node_id: s.selected_id
+                            old_a: s.drag_old_s, old_b: s.drag_old_s, old_c: s.drag_old_s
+                            new_a: s.doc.nodes[ui].sx, new_b: s.doc.nodes[ui].sx, new_c: s.doc.nodes[ui].sx
+                            old_u32: 0, new_u32: 0
+                        })
+                    }
+                } else if s.doc.nodes[ui].x != s.drag_old_x || s.doc.nodes[ui].y != s.drag_old_y || s.doc.nodes[ui].z != s.drag_old_z {
+                    s.undo.push(engine.commands.EditorCmd {
+                        kind: engine.commands.CMD_MOVE, node_id: s.selected_id
+                        old_a: s.drag_old_x, old_b: s.drag_old_y, old_c: s.drag_old_z
+                        new_a: s.doc.nodes[ui].x, new_b: s.doc.nodes[ui].y, new_c: s.doc.nodes[ui].z
+                        old_u32: 0, new_u32: 0
+                    })
+                }
+                s.drag_target_prop = 0
+            }
+            rebuild_scene_mesh(mut s)
+        }
+        refresh_outputs(mut s)
+        return 4000
+    }
+
+    // 6. Center 3D Viewport: drag orbit or click ray-pick selection!
+    if down {
+        if !s.dragging_vp && engine_ui.layout.rect_contains_point(s.vp_rect, px, py) {
+            s.dragging_vp = true
+            s.drag_moved = false
+            s.down_x = px; s.down_y = py
+            s.last_x = px; s.last_y = py
+        } else if s.dragging_vp {
+            let dx = px - s.last_x
+            let dy = py - s.last_y
+            if std.f32.abs(px - s.down_x) + std.f32.abs(py - s.down_y) > 6.0 { s.drag_moved = true }
+            s.last_x = px; s.last_y = py
+            s.yaw -= dx * 0.008
+            s.pitch = engine.fx.clamp_finite(s.pitch + dy * 0.007, 0.14, 1.32, s.pitch)
+        }
+        refresh_outputs(mut s)
+        return 5000
+    }
+    if s.dragging_vp {
+        s.dragging_vp = false
+        if !s.drag_moved {
+            let cam = viewport_camera(s)
+            let ray = engine.physics3d.screen_to_ray(cam, px - s.vp_rect.x, py - s.vp_rect.y, s.vp_rect.w, s.vp_rect.h)
+            if engine.physics3d.raycast_mesh(ray, s.mesh, 120.0) is .Some(hit) {
+                let ti = hit.tri_idx.to_u64()
+                if ti < s.tri_owners.len() {
+                    s.selected_id = s.tri_owners[ti]
+                    s.last_msg = MSG_SELECTED
+                    sync_tree_and_inspector(mut s)
+                    rebuild_scene_mesh(mut s)
+                }
+            }
+        }
+        refresh_outputs(mut s)
+        return 5001
+    }
+    0
+}
+
+pub fn handle_wheel(mut s: StudioState, px: f32, py: f32, delta_y: f32) {
+    if engine_ui.layout.rect_contains_point(s.vp_rect, px, py) {
+        s.dist = engine.fx.clamp_finite(s.dist + delta_y * 0.015, 7.0, 48.0, s.dist)
+        refresh_outputs(mut s)
+    }
+}
+
+pub fn step(mut s: StudioState, dt_ms: u32) {
+    let dt = engine.fx.clamp_finite(dt_ms.to_f32() * 0.001, 0.001, 0.05, 0.016)
+    s.prof.push(engine.debug.FrameStats {
+        frame_ms: dt * 1000.0, entities: s.doc.nodes.len().to_u32()
+        bodies: 0, collision_pairs: 0, particles: 0, draw_cmds: s.bui_cmds.len().to_u32()
+    })
+    if s.playing && !s.paused {
+        s.play_time += dt
+        s.yaw += dt * 0.28
+        rebuild_scene_mesh(mut s)
+        refresh_outputs(mut s)
+    }
+}
+
+pub fn load_bscn(mut s: StudioState, raw: [u8]) -> bool {
+    match engine.scene_fmt.decode_scene_bytes(raw) {
+        .Some(doc) => {
+            s.doc = doc
+            s.playing = false
+            s.paused = false
+            s.undo.clear()
+            s.selected_id = if s.doc.nodes.len() > 1 { s.doc.nodes[1].id } else { 1 }
+            let max_id: u32 = 1
+            for nd in s.doc.nodes { if nd.id > max_id { max_id = nd.id } }
+            s.next_id = max_id + 1
+            s.fog_enabled = (s.doc.flags & 1) != 0
+            s.last_msg = MSG_LOADED
+            sync_tree_and_inspector(mut s)
+            rebuild_scene_mesh(mut s)
+            refresh_outputs(mut s)
+            true
+        }
+        .None => {
+            s.last_msg = MSG_BAD_BSCN
+            refresh_outputs(mut s)
+            false
+        }
+    }
+}
+
+pub fn checksum(s: StudioState) -> u64 {
+    let h = engine.rng.Hasher.new()
+    h.u64(s.doc.checksum())
+    h.u64(s.undo.checksum())
+    h.u32(s.selected_id)
+    h.u32(if s.playing { 1 } else { 0 })
+    h.finish()
+}
+
+pub fn encode_bui(s: StudioState, mut out: engine.snapshot.SnapshotBuf) {
+    engine_ui.widgets.encode_ui_snapshot(s.bui_cmds, .Bsl4, mut out)
+}
+
+pub fn encode_m3d(s: StudioState, mut out: engine.snapshot.SnapshotBuf) {
+    let flags: u32 = (if s.fog_enabled { 1 } else { 0 }) | (if s.wireframe { 4 } else { 0 })
+    engine.render3d.encode_3d_snapshot(
+        s.proj_tris.view_of(), MAX_PROJ_TRIS, if s.playing { 1 } else { 0 }
+        s.mesh.vertex_count(), s.mesh.tri_count(), s.mesh.tri_count()
+        s.doc.seed, s.mesh.checksum(), flags, mut out
+    )
+}

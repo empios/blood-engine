@@ -1028,6 +1028,45 @@ test "screen_to_ray aims through viewport center and Fog3D blends far colors smo
     assert r1 < r0
 }
 
+test "UndoStack pushes, undoes, redoes, and truncates redo tail on new edit" {
+    let st = engine.commands.UndoStack.new(8)
+    let c1 = engine.commands.EditorCmd { kind: engine.commands.CMD_MOVE, node_id: 2, old_a: 0.0, old_b: 0.0, old_c: 0.0, new_a: 3.0, new_b: 0.0, new_c: 0.0, old_u32: 0, new_u32: 0 }
+    let c2 = engine.commands.EditorCmd { kind: engine.commands.CMD_MOVE, node_id: 2, old_a: 3.0, old_b: 0.0, old_c: 0.0, new_a: 7.0, new_b: 1.0, new_c: 0.0, old_u32: 0, new_u32: 0 }
+    st.push(c1); st.push(c2)
+    assert st.undo_len() == 2 && st.redo_len() == 0
+    assert st.undo() is .Some(u1) && u1.new_a == 7.0
+    assert st.undo_len() == 1 && st.redo_len() == 1
+    assert st.redo() is .Some(r1) && r1.new_a == 7.0
+    let _ = st.undo()
+    let c3 = engine.commands.EditorCmd { kind: engine.commands.CMD_SCALE, node_id: 2, old_a: 1.0, old_b: 1.0, old_c: 1.0, new_a: 2.0, new_b: 2.0, new_c: 2.0, old_u32: 0, new_u32: 0 }
+    st.push(c3)
+    assert st.redo_len() == 0 && !st.can_redo()
+}
+
+test "BSCN v1 scene_fmt round-trips SceneDoc and rejects single-bit flip" {
+    let doc = engine.scene_fmt.SceneDoc.new(1337, true)
+    doc.nodes.push(engine.scene_fmt.SceneNodeRec {
+        id: 1, parent_id: -1, kind: engine.scene_fmt.NODE_ROOT
+        x: 0.0, y: 0.0, z: 0.0, sx: 1.0, sy: 1.0, sz: 1.0
+        color_rgba: 0xEBE6D6FF, flags: engine.scene_fmt.NF_VISIBLE, param: 0
+    })
+    doc.nodes.push(engine.scene_fmt.SceneNodeRec {
+        id: 2, parent_id: 1, kind: engine.scene_fmt.NODE_PINE_3D
+        x: -3.5, y: 0.0, z: 2.0, sx: 1.2, sy: 1.4, sz: 1.2
+        color_rgba: 0x2D5F46FF, flags: engine.scene_fmt.NF_VISIBLE, param: 7
+    })
+    let bytes: Vec<u8> = Vec.with_capacity<u8>(256)
+    engine.scene_fmt.encode_scene_bytes(doc, mut bytes)
+    assert bytes.len() == 32 + 2 * 48
+    match engine.scene_fmt.decode_scene_bytes(bytes.view_of()) {
+        .Some(rt) => assert rt.nodes.len() == 2 && rt.seed == 1337 && rt.checksum() == doc.checksum()
+        .None => assert false
+    }
+    bytes[40] = bytes[40] ^ 0x04
+    assert engine.scene_fmt.decode_scene_bytes(bytes.view_of()).is_none()
+}
+
+
 
 
 

@@ -1,0 +1,195 @@
+namespace engine.scene_fmt
+
+pub const BSCN_MAGIC: u32 = 0x4253434E // "BSCN"
+pub const BSCN_VERSION: u32 = 1
+pub const MAX_SCENE_NODES: u64 = 128
+
+pub const NODE_ROOT: u32 = 0
+pub const NODE_GROUP: u32 = 1
+pub const NODE_BOX_3D: u32 = 2
+pub const NODE_PINE_3D: u32 = 3
+pub const NODE_ARCH_3D: u32 = 4
+pub const NODE_SPHERE_3D: u32 = 5
+pub const NODE_CYLINDER_3D: u32 = 6
+
+pub const NF_VISIBLE: u32 = 1
+pub const NF_BOB_ANIM: u32 = 2
+
+/// Flat serializable 3D scene node record (48 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct SceneNodeRec {
+    id: u32
+    parent_id: i32 // -1 = root
+    kind: u32
+    x: f32
+    y: f32
+    z: f32
+    sx: f32
+    sy: f32
+    sz: f32
+    color_rgba: u32
+    flags: u32
+    param: u32
+}
+
+/// Complete portable `"BSCN"` v1 scene graph payload.
+pub struct SceneDoc {
+    seed: u64
+    flags: u32 // bit 0 = fog enabled
+    nodes: Vec<SceneNodeRec>
+}
+
+pub fn SceneDoc.new(seed: u64, fog_on: bool) -> SceneDoc {
+    SceneDoc {
+        seed
+        flags: if fog_on { 1 } else { 0 }
+        nodes: Vec.with_capacity<SceneNodeRec>(32)
+    }
+}
+
+pub fn SceneDoc.clone_doc(src: SceneDoc) -> SceneDoc {
+    let nodes: Vec<SceneNodeRec> = Vec.with_capacity<SceneNodeRec>(src.nodes.len())
+    for n in src.nodes { nodes.push(n) }
+    SceneDoc { seed: src.seed, flags: src.flags, nodes }
+}
+
+pub fn SceneDoc.checksum(doc: SceneDoc) -> u64 {
+    let h = engine.rng.Hasher.new()
+    h.u32(BSCN_MAGIC)
+    h.u32(BSCN_VERSION)
+    h.u64(doc.seed)
+    h.u32(doc.flags)
+    h.u32(doc.nodes.len().to_u32())
+    for n in doc.nodes {
+        h.u32(n.id)
+        h.u32(n.parent_id.to_u32())
+        h.u32(n.kind)
+        h.u32(std.f32.to_bits(n.x))
+        h.u32(std.f32.to_bits(n.y))
+        h.u32(std.f32.to_bits(n.z))
+        h.u32(std.f32.to_bits(n.sx))
+        h.u32(std.f32.to_bits(n.sy))
+        h.u32(std.f32.to_bits(n.sz))
+        h.u32(n.color_rgba)
+        h.u32(n.flags)
+        h.u32(n.param)
+    }
+    h.finish()
+}
+
+priv fn compute_bscn_hash(words: [u32], node_count: u32, seed_lo: u32, seed_hi: u32, flags: u32) -> u64 {
+    let h = engine.rng.Hasher.new()
+    h.u32(BSCN_MAGIC)
+    h.u32(BSCN_VERSION)
+    h.u32(node_count)
+    h.u32(seed_lo)
+    h.u32(seed_hi)
+    h.u32(flags)
+    for i in 8..words.len { h.u32(words[i]) }
+    h.finish()
+}
+
+/// Encodes `SceneDoc` into flat `u32` words:
+/// [0]=BSCN, [1]=version(1), [2]=node_count, [3]=seed_lo, [4]=seed_hi, [5]=flags, [6]=hash_lo, [7]=hash_hi,
+/// followed by `node_count * 12` node record words.
+pub fn encode_scene(doc: SceneDoc, mut out: Vec<u32>) {
+    out.clear()
+    let n = doc.nodes.len()
+    out.reserve(8 + n * 12)
+    let seed_lo = (doc.seed & 0xFFFF_FFFF).to_u32()
+    let seed_hi = ((doc.seed >> 32) & 0xFFFF_FFFF).to_u32()
+    out.push(BSCN_MAGIC)
+    out.push(BSCN_VERSION)
+    out.push(n.to_u32())
+    out.push(seed_lo)
+    out.push(seed_hi)
+    out.push(doc.flags)
+    out.push(0)
+    out.push(0)
+
+    for nd in doc.nodes {
+        out.push(nd.id)
+        out.push(nd.parent_id.to_u32())
+        out.push(nd.kind)
+        out.push(std.f32.to_bits(engine.fx.clamp_finite(nd.x, -500.0, 500.0, 0.0)))
+        out.push(std.f32.to_bits(engine.fx.clamp_finite(nd.y, -500.0, 500.0, 0.0)))
+        out.push(std.f32.to_bits(engine.fx.clamp_finite(nd.z, -500.0, 500.0, 0.0)))
+        out.push(std.f32.to_bits(engine.fx.clamp_finite(nd.sx, 0.1, 32.0, 1.0)))
+        out.push(std.f32.to_bits(engine.fx.clamp_finite(nd.sy, 0.1, 32.0, 1.0)))
+        out.push(std.f32.to_bits(engine.fx.clamp_finite(nd.sz, 0.1, 32.0, 1.0)))
+        out.push(nd.color_rgba)
+        out.push(nd.flags)
+        out.push(nd.param)
+    }
+
+    let digest = compute_bscn_hash(out.view_of(), n.to_u32(), seed_lo, seed_hi, doc.flags)
+    out[6] = (digest & 0xFFFF_FFFF).to_u32()
+    out[7] = ((digest >> 32) & 0xFFFF_FFFF).to_u32()
+}
+
+pub fn encode_scene_bytes(doc: SceneDoc, mut out: Vec<u8>) {
+    out.clear()
+    let words: Vec<u32> = Vec.with_capacity<u32>(64)
+    encode_scene(doc, mut words)
+    out.reserve(words.len() * 4)
+    for w in words {
+        out.push((w & 0xFF).to_u8())
+        out.push(((w >> 8) & 0xFF).to_u8())
+        out.push(((w >> 16) & 0xFF).to_u8())
+        out.push(((w >> 24) & 0xFF).to_u8())
+    }
+}
+
+pub fn decode_scene(words: [u32]) -> Option<SceneDoc> {
+    if words.len < 8 { return .None }
+    if words[0] != BSCN_MAGIC || words[1] != BSCN_VERSION { return .None }
+    let n = words[2].to_u64()
+    if n > MAX_SCENE_NODES { return .None }
+    if words.len != 8 + n * 12 { return .None }
+    let stored = words[6].to_u64() | (words[7].to_u64() << 32)
+    let actual = compute_bscn_hash(words, words[2], words[3], words[4], words[5])
+    if stored != actual { return .None }
+
+    let seed = words[3].to_u64() | (words[4].to_u64() << 32)
+    let doc = SceneDoc { seed, flags: words[5], nodes: Vec.with_capacity<SceneNodeRec>(n) }
+    for i in 0..n {
+        let o = 8 + i * 12
+        let x = std.f32.from_bits(words[o + 3])
+        let y = std.f32.from_bits(words[o + 4])
+        let z = std.f32.from_bits(words[o + 5])
+        let sx = std.f32.from_bits(words[o + 6])
+        let sy = std.f32.from_bits(words[o + 7])
+        let sz = std.f32.from_bits(words[o + 8])
+        if !std.f32.is_finite(x) || !std.f32.is_finite(y) || !std.f32.is_finite(z) ||
+           !std.f32.is_finite(sx) || !std.f32.is_finite(sy) || !std.f32.is_finite(sz) {
+            return .None
+        }
+        doc.nodes.push(SceneNodeRec {
+            id: words[o]
+            parent_id: words[o + 1].to_i32()
+            kind: words[o + 2]
+            x, y, z, sx, sy, sz
+            color_rgba: words[o + 9]
+            flags: words[o + 10]
+            param: words[o + 11]
+        })
+    }
+    .Some(doc)
+}
+
+pub fn decode_scene_bytes(bytes: [u8]) -> Option<SceneDoc> {
+    if bytes.len < 32 || (bytes.len % 4) != 0 { return .None }
+    let wc = bytes.len / 4
+    let words: Vec<u32> = Vec.with_capacity<u32>(wc)
+    words.reserve(wc)
+    for i in 0..wc {
+        let o = i * 4
+        words.push(
+            bytes[o].to_u32()
+            | (bytes[o + 1].to_u32() << 8)
+            | (bytes[o + 2].to_u32() << 16)
+            | (bytes[o + 3].to_u32() << 24)
+        )
+    }
+    decode_scene(words.view_of())
+}

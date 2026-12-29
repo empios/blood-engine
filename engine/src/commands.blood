@@ -1,0 +1,102 @@
+namespace engine.commands
+
+pub const MAX_UNDO_DEPTH: u64 = 128
+
+pub const CMD_MOVE: u32 = 1
+pub const CMD_SCALE: u32 = 2
+pub const CMD_COLOR: u32 = 3
+pub const CMD_ADD_NODE: u32 = 4
+pub const CMD_DELETE_NODE: u32 = 5
+pub const CMD_SET_KIND: u32 = 6
+pub const CMD_TOGGLE_VIS: u32 = 7
+
+/// Generic flat reversible editor command (40 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct EditorCmd {
+    kind: u32
+    node_id: u32
+    old_a: f32
+    old_b: f32
+    old_c: f32
+    new_a: f32
+    new_b: f32
+    new_c: f32
+    old_u32: u32
+    new_u32: u32
+}
+
+/// Deterministic bounded Undo/Redo stack that clears redo history on every new pushed edit.
+pub struct UndoStack {
+    items: Vec<EditorCmd>
+    cursor: u64 // number of applied commands (`items[0..cursor]` are undoable, `items[cursor..len]` are redoable)
+    max_depth: u64
+}
+
+pub fn UndoStack.new(max_depth: u64) -> UndoStack {
+    let cap = if max_depth == 0 { 16 } else if max_depth > MAX_UNDO_DEPTH { MAX_UNDO_DEPTH } else { max_depth }
+    UndoStack {
+        items: Vec.with_capacity<EditorCmd>(cap)
+        cursor: 0
+        max_depth: cap
+    }
+}
+
+pub fn UndoStack.clear(mut s: UndoStack) {
+    s.items.clear()
+    s.cursor = 0
+}
+
+pub fn UndoStack.undo_len(s: UndoStack) -> u64 { s.cursor }
+
+pub fn UndoStack.redo_len(s: UndoStack) -> u64 {
+    if s.items.len() > s.cursor { s.items.len() - s.cursor } else { 0 }
+}
+
+pub fn UndoStack.can_undo(s: UndoStack) -> bool { s.cursor > 0 }
+pub fn UndoStack.can_redo(s: UndoStack) -> bool { s.cursor < s.items.len() }
+
+pub fn UndoStack.push(mut s: UndoStack, cmd: EditorCmd) {
+    // Discard invalidated redo tail
+    while s.items.len() > s.cursor {
+        let _ = try { let _ = s.items.pop()?; true } catch { std.NotFound { .. } => false }
+    }
+    if s.items.len() >= s.max_depth {
+        // Drop oldest entry to keep bounded memory
+        for i in 1..s.items.len() {
+            s.items[i - 1] = s.items[i]
+        }
+        let _ = try { let _ = s.items.pop()?; true } catch { std.NotFound { .. } => false }
+        if s.cursor > 0 { s.cursor -= 1 }
+    }
+    s.items.push(cmd)
+    s.cursor += 1
+}
+
+pub fn UndoStack.undo(mut s: UndoStack) -> Option<EditorCmd> {
+    if s.cursor == 0 { return .None }
+    s.cursor -= 1
+    .Some(s.items[s.cursor])
+}
+
+pub fn UndoStack.redo(mut s: UndoStack) -> Option<EditorCmd> {
+    if s.cursor >= s.items.len() { return .None }
+    let cmd = s.items[s.cursor]
+    s.cursor += 1
+    .Some(cmd)
+}
+
+pub fn UndoStack.checksum(s: UndoStack) -> u64 {
+    let h = engine.rng.Hasher.new()
+    h.u32(s.cursor.to_u32())
+    h.u32(s.items.len().to_u32())
+    for i in 0..s.cursor {
+        let c = s.items[i]
+        h.u32(c.kind)
+        h.u32(c.node_id)
+        h.u32(std.f32.to_bits(c.new_a))
+        h.u32(std.f32.to_bits(c.new_b))
+        h.u32(std.f32.to_bits(c.new_c))
+        h.u32(c.new_u32)
+    }
+    h.finish()
+}

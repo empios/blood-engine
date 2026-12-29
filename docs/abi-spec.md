@@ -228,6 +228,27 @@ Bufor trafienia raycastu (`l3d_hit_ptr`, 10 słów `u32`):
 
 ---
 
+## 7. `BSCN` — Portable Scene Graph Format (v1)
+
+Magic: `0x4253434E` (`"BSCN"`), Wersja: `1`, źródło: [`engine/src/scene_fmt.blood`](../engine/src/scene_fmt.blood). Serializowany jako jawne bajty little-endian (`.bscn`, rozmiar `32 + node_count * 48` bajtów).
+
+### Nagłówek (8 słów `u32` = 32 bajty)
+
+| Offset (`u32`) | Typ | Pole | Ograniczenia |
+| --- | --- | --- | --- |
+| `0` | `u32` | `magic` | `0x4253434E` (`"BSCN"`) |
+| `1` | `u32` | `version` | `1` |
+| `2` | `u32` | `node_count` | `0..128` |
+| `3..4` | `u32` | `seed_lo`, `seed_hi` | 64-bitowy seed generatora |
+| `5` | `u32` | `flags` | `bit 0 = Fog3D enabled` |
+| `6..7` | `u32` | `hash_lo`, `hash_hi` | FNV-1a 64-bit po `[0..5]` i `[8..end]` |
+
+### Rekord węzła (`SceneNodeRec`, 12 słów `u32` = 48 bajtów/węzeł)
+
+`[0] id`, `[1] parent_id (i32, -1=root)`, `[2] kind` (`0=Root, 1=Group, 2=Box, 3=Pine, 4=Arch, 5=Sphere, 6=Cylinder`), `[3..5] x, y, z (f32)`, `[6..8] sx, sy, sz (f32)`, `[9] color_rgba`, `[10] flags` (`bit 0 = NF_VISIBLE`, `bit 1 = NF_BOB_ANIM`), `[11] param`.
+
+---
+
 ## Dodatek: `BLOD` — Legacy Horror Cards (ABI v1)
 
 Magic: `0x424C4F44`, ABI: `1`. Zachowany dla wstecznej kompatybilności z [`web/index.html`](../web/index.html).

@@ -1,20 +1,24 @@
 # blood-engine
 
-Lekki, deterministyczny silnik gier 2D/3D inspirowany **Godotem** (`SceneTree`, `Transform2D`, `PhysicsWorld2D`, `SpatialHash2D`, `FlowField`, `StateMachine`, `TimerPool`, `TriggerPool`, `ParticleSystem2D`, `CameraRig`, `AssetRegistry`, `InputMap`, `MenuBuilder`, `Mesh3D`, `Physics3D`, `Fog3D`), napisany od zera w czystym języku **[Blood](https://github.com/anomalyco/blood)** (`anomalyco/blood`) — z **pięcioma** grami/demami WASM (w tym **Lab 3D** z rzeźbieniem wokseli CSG) oraz natywnym hostem `pkg/ui`:
+Lekki, deterministyczny silnik gier 2D/3D inspirowany **Godotem** z **własnym UI (`engine_ui → BUI1`)** i **zintegrowanym edytorem (`games/engine-editor/`, `web/studio.html`)**, napisany od zera w czystym języku **[Blood](https://github.com/anomalyco/blood)** (`anomalyco/blood`) — **6 celów freestanding WASM** + natywny host **`pkg/ui`**:
 
-1. **PHYSICS LAB (`games/physics-lab/`, `web/physics.html`)** — platformówka i piaskownica fizyki **60 Hz** prezentująca systemy v0.7–v0.9 w działającym WASM: **`PhysicsWorld2D`** (`Static`/`Dynamic`/`Kinematic`, substeps, impulsy, tarcie Coulomba, `on_ground`), **`bake_tilemap_to_physics`** (zachłanne łączenie poziomych ścian: **129 kafelków → 43 boxy**), **`PlatformerFeel`** (`coyote time`, `jump buffer`, `double jump`), **`sweep_rect_rect`** (pociski plazmowe 1600 px/s nie tunelują przez cienką tarczę 12 px), **`ParticleSystem2D`** (`@derive(Copy, std.SoA)`, ogień/dym/iskry/wybuch), **`CameraRig`** (deadzone, lookahead, `trauma^2`, hitstop, **parallax**) oraz natywne menu pauzy i ustawień wygenerowane w Blood przez **`engine_ui.menu` → `BUI1`**.
-2. **BUNKIER 2D — Sector Runner (`games/sector-runner/`, `web/runner.html`)** — gra akcji **real-time 60 Hz** top-down survival horror: **`procgen.blood`** (proceduralne bunkry łączone BFS), **`FlowField`** (Dijkstra omijający kwas), **`StateMachine`** zombie (`Idle → Chase → Attack → Stun` ze staggerem po trafieniu), **`TimerPool`**, **`TriggerPool`** (`Area2D` na masce `u64`), **`lighting.blood`** (25-promieniowy raycastowany stożek cieni latarki), **`AnimPlayer`**, **`spatial.blood`** (audio stereo 2D + separacja roju), **`save.blood`** (`[F5]/[F9]` FNV-1a z odbudową mapy po seedzie) i **`ReplayTape`**.
-3. **PROTOKÓŁ KWARANTANNY — Stół Dowodzenia BSL-4 (`games/sektor-hs/`, `web/index.html`)** — taktyczna karcianka survival-horror (siatka `2×5` kolumn, ognioodporne **Bariery**, **Pacjent Zero**, `4 AP` + rezerwa `0–2` + **Overdrive**, **Hałas `0–10` → Wyłom**, chemia **`Bio × Ogień`**, odrzut kolizji, `SKANER / LOG` oraz podgląd obrażeń liczony w Blood).
-4. **SEKTOR ZERO: Kampania (`games/horror-cards/`, `web/classic.html`)** — survival-horrorowy roguelite deckbuilder (4 bossów, HP / Odporność na wirusa / Zapałki-Ammo, infekcje wrzucane do talii), zmigrowany do **`BloodUI v3.0`**.
-5. **LAB 3D (`games/lab-3d/`, `web/lab3d.html`)** — proceduralny pipeline 3D (`M3D1` + `Fog3D` + `physics3d` ray-picking): **Teren FBM**, **Woksele CSG** (live klik = krater, Shift+klik = blok), **Ekstruzja 2D→3D**, **Prymitywy**, **Ruiny + Flora**, mostek **`BLVL → 3D`** i eksport **Wavefront `.obj`**.
+1. **ENGINE STUDIO (`games/engine-editor/`, `web/studio.html`)** — zintegrowany edytor silnika w stylu Godota renderowany w 100% przez własny **`engine_ui` (`BUI1` `1..20`) + `M3D1` + `Fog3D`**: 3 przeciągane `SplitPane`, `SceneTree` (`TreeView`), `Inspector` (`DragNumber`, `Checkbox`, `Dropdown`), viewport 3D z orbitem i ray-pickingiem, **`PLAY / PAUSE / STEP / STOP`** z bitowym przywracaniem sceny (`1:1 CRC`), stos **`Undo/Redo`** i zapis/odczyt **`.bscn` v1** (`FNV-1a`).
+2. **PHYSICS LAB (`games/physics-lab/`, `web/physics.html`)** — platformówka i piaskownica fizyki **60 Hz** (`PhysicsWorld2D`, zachłanne łączenie ścian **129 → 43**, `PlatformerFeel`, pociski `sweep_rect_rect`, `ParticleSystem2D`, `CameraRig`, menu `BUI1` z suwakiem audio).
+3. **BUNKIER 2D — Sector Runner (`games/sector-runner/`, `web/runner.html`)** — top-down survival horror **60 Hz** (`procgen`, `FlowField`, `StateMachine` zombie, `TimerPool`, `TriggerPool`, 25-ray latarka, `AnimPlayer`, audio stereo, zapis `[F5]/[F9]` i `ReplayTape`).
+4. **PROTOKÓŁ KWARANTANNY — Stół Dowodzenia BSL-4 (`games/sektor-hs/`, `web/index.html`)** — taktyczna karcianka survival-horror (`2×5` kolumn, `4 AP`, Overdrive, Hałas `0–10`, chemia `Bio × Ogień`, podgląd obrażeń w Blood).
+5. **SEKTOR ZERO: Kampania (`games/horror-cards/`, `web/classic.html`)** — survival-horrorowy roguelite deckbuilder zmigrowany do **`BloodUI v3.0`**.
+6. **LAB 3D (`games/lab-3d/`, `web/lab3d.html`)** — proceduralny pipeline 3D (`M3D1` + `Fog3D` + `physics3d` ray-picking): **Teren FBM**, **Woksele CSG** (live klik = krater, Shift+klik = blok), **Ekstruzja 2D→3D**, **Prymitywy**, **Ruiny + Flora**, mostek **`BLVL → 3D`** i eksport **`.obj`**.
 
-> **Dedykowana biblioteka UI (`BloodUI v3.0`):** **`web/ui-kit.html`** prezentuje dwuwarstwowy system UI silnika: czysty pakiet Blood `ui/` (`engine_ui`, `caps: []` — kotwice, `hbox`/`vbox`/`grid`, hit-testing, fokus, **`MenuBuilder`**, presety `title_menu`/`pause_menu`/`settings_menu`/`confirm_dialog` i bufor **`BUI1`**) oraz `web/ui/` (`blood-ui.css` + `blood-ui.js`: 8 proceduralnych tekstur WebP 9-slice, 4 motywy z kontrastem WCAG AA, 20 ikon SVG/Canvas, oscyloskop EKG, minimapa z radarem). Portal **`web/hub.html`** zbiera bibliotekę i wszystkie dema.
+> **Dedykowana biblioteka UI (`BloodUI v3.0`):** **`web/ui-kit.html`** prezentuje dwuwarstwowy system UI silnika: czysty pakiet Blood `ui/` (`engine_ui`, `caps: []`, 7 modułów, `BUI1` `1..20`) oraz `web/ui/` (`blood-ui.css` + `blood-ui.js`: `renderBuiStream`, 8 tekstur WebP 9-slice, 4 motywy WCAG AA, 20 ikon SVG/Canvas). Ta sama warstwa `BUI1` działa też natywnie przez adapter `BUI1 → pkg/ui` w [`games/native-host/`](games/native-host/src/bui_adapter.blood).
 
-> **Blood to NIE jest język webowy.** To kompilowany język systemowy (LLVM) z własnym stosem natywnym (`pkg/ui`, `pkg/gpu`, `pkg/shader`, `pkg/audio`). Freestanding WebAssembly to tu jeden z backendów pod wygodny podgląd w przeglądarce — zobacz [`docs/godot-architecture.md`](docs/godot-architecture.md) i [`docs/native-host.md`](docs/native-host.md).
+> **Blood to NIE jest język webowy.** To kompilowany język systemowy (LLVM) z własnym stosem natywnym (`pkg/ui`, `pkg/gpu`, `pkg/shader`, `pkg/audio`). Zobacz [`docs/godot-architecture.md`](docs/godot-architecture.md) i [`docs/native-host.md`](docs/native-host.md).
 
-> **Uwaga (pre-alpha):** Toolchain **Blood `0.0.26 (#9278c48e, store vintage #33f2e756)`** jest w fazie **pre-alpha** (brak gwarancji wstecznej kompatybilności przed `1.0`). Projekt nie używa `std.crypto`, `pkg/tls` ani nieaudytowanych zależności.
+> **Uwaga (pre-alpha):** Toolchain **Blood `0.0.26 (#9278c48e, store vintage #33f2e756)`** jest w fazie **pre-alpha**. Projekt nie używa `std.crypto`, `pkg/tls` ani nieaudytowanych zależności.
 
 ## Galeria (zrzuty ekranu `1280×800`)
+
+### Engine Studio — zintegrowany edytor na własnym `engine_ui` (`web/studio.html`)
+![blood-engine Studio BUI1 + M3D1 + BSCN](docs/screenshots/engine-studio.png)
 
 ### Portal `blood-engine` (`web/hub.html`)
 ![Portal blood-engine](docs/screenshots/hub.png)
@@ -50,25 +54,28 @@ Lekki, deterministyczny silnik gier 2D/3D inspirowany **Godotem** (`SceneTree`, 
 | Metryka | Wartość |
 |---|---|
 | Kompilator Blood | `blood 0.0.26 (#9278c48e, store vintage #33f2e756)` |
-| Moduły rdzenia (`caps: []`, zero `libm`) | **43 engine · 7 UI** (50 modułów: 2D + 3D + UI Kernel 2.0) |
-| Importy hosta WASM | **0** (`IMPORTS: []`) we wszystkich 5 celach |
+| Moduły rdzenia (`caps: []`, zero `libm`) | **45 engine · 7 UI** (52 moduły: 2D + 3D + UI Kernel 2.0 + Studio) |
+| Importy hosta WASM | **0** (`IMPORTS: []`) we wszystkich 6 celach |
+| `engine_editor.wasm` (Studio: `BUI1` `1..20` + `M3D1` + `BSCN`) | **75 451 B (73.7 KiB raw)** / **29 475 B (28.8 KiB gzip)** |
 | `lab3d.wasm` (`M3D1` + `Fog3D` + live CSG + Raycast + `BLVL → 3D`) | **60 045 B (58.6 KiB raw)** / **25 447 B (24.9 KiB gzip)** |
 | `physics_lab.wasm` (`PHY1` ABI v1 + `BUI1` Slider) | **76 155 B (74.4 KiB raw)** / **29 703 B (29.0 KiB gzip)** |
 | `sector_runner.wasm` (`RUN4` ABI v3) | **80 458 B (78.6 KiB raw)** / **31 904 B (31.2 KiB gzip)** |
 | `sektor_hs.wasm` (`BSL4` ABI v2) | **69 886 B (68.2 KiB raw)** / **25 979 B (25.4 KiB gzip)** |
 | `blood_engine.wasm` (Kampania / Deckbuilder) | **46 386 B (45.3 KiB raw)** / **18 042 B (17.6 KiB gzip)** |
-| Łączny rozmiar 5 celów WASM | **332 930 B (325.1 KiB raw)** / **131 075 B (128.0 KiB gzip)** |
+| Łączny rozmiar 6 celów WASM | **408 381 B (398.8 KiB raw)** / **160 550 B (156.8 KiB gzip)** |
 | Natywny host (`games/native-host/`, `BUI1 → pkg/ui`) | **1017K** stripped ELF x86-64 (`libc.so.6` w trybie headless) |
-| Testy Blood (`blood test`) | **127/127** (`engine` + `engine_ui` + 5 dem + `native_host` + `std.Tape` + `pkg/verify`) |
+| Testy Blood (`blood test`) | **132/132** (`engine` + `engine_ui` + 6 celów + `native_host` + `std.Tape` + `pkg/verify`) |
 | Lint (`blood lint`) | **0 findings** (zero błędów, ostrzeżeń i porad `advice`) |
-| Smoke testy WASM / JS (Node.js) | `smoke.mjs` · `smoke-hs.mjs` · `smoke-runner.mjs` · `smoke-physics.mjs` · `smoke-3d.mjs` (5 trybów + `BLVL` + `Fog3D`/Raycast/CSG) · `editor.js` |
+| Smoke testy WASM / JS (Node.js) | `smoke.mjs` · `smoke-hs.mjs` · `smoke-runner.mjs` · `smoke-physics.mjs` · `smoke-3d.mjs` · `smoke-editor.mjs` · `editor.js` |
 
 ## Struktura
 
 ```text
 blood-engine/
-  workspace.blood          # przypięty toolchain: "0.0.26", 8 pakietów
-  engine/                  # pure, deterministyczny rdzeń 2D/3D w stylu Godota (caps: [], 43 moduły)
+  workspace.blood          # przypięty toolchain: "0.0.26", 9 pakietów
+  engine/                  # pure, deterministyczny rdzeń 2D/3D w stylu Godota (caps: [], 45 modułów)
+    src/commands.blood     # UndoStack (Command Pattern, max_depth, ucinanie ogona redo)
+    src/scene_fmt.blood    # binarny format scen "BSCN" v1 (SceneNodeRec, LE bytes, FNV-1a)
     src/scene.blood        # SceneTree (z-sort, rotacja, reparent, subtree despawn) + Camera2D
     src/camera_rig.blood   # CameraRig (deadzone, lookahead, trauma^2, hitstop) + ParallaxLayer
     src/physics.blood      # Rect2, Circle, slab raycast_rect, ColliderPool (layer/mask)
@@ -122,6 +129,7 @@ blood-engine/
     src/font.blood         # metryki UTF-8 i glify bitmapowe 5x7 bez DOM / libm
     src/editor.blood       # kontrolki edytorowe: SplitPane, Checkbox, TreeView, Dropdown, DragNumber
     src/ui_tests.blood & ui_prop_tests.blood # AA, focus/click-release, UTF-8, clip balance i std.Tape
+  games/engine-editor/     # Engine Studio: pełny edytor na własnym engine_ui (BUI1 1..20) + M3D1 + BSCN
   games/lab-3d/            # Demo 3D: Teren FBM, Woksele CSG, Ekstruzja, Prymitywy, Ruiny + Flora, BLVL→3D
   games/native-host/       # Natywny host desktop/headless: M3D1 + adapter BUI1 -> pkg/ui (View.tris)
   games/physics-lab/       # Gra 1: Platformówka / piaskownica fizyki 2D + menu BUI1 z suwakiem audio
@@ -129,18 +137,18 @@ blood-engine/
   games/sektor-hs/         # Gra 3: Protokół Kwarantanny BSL-4 (2×5 kolumn)
   games/horror-cards/      # Gra 4: Kampania roguelite deckbuilder
   web/                     # backend przeglądarkowy (zero bundlerów, zero node_modules)
-    ui/                    # blood-ui.css, blood-ui.js (slider/9-slice/ikony), fonts.css
-    hub.html, lab3d.html, lab3d.js, editor.html, editor.js, ui-kit.html, physics.html, runner.html, index.html, classic.html
-    smoke.mjs, smoke-hs.mjs, smoke-runner.mjs, smoke-physics.mjs, smoke-3d.mjs
-  scripts/build-wasm*.sh   # build 5 celów freestanding WASM + pomiar raw/gzip
+    ui/                    # blood-ui.css, blood-ui.js (renderBuiStream 1..20, 9-slice, ikony), fonts.css
+    hub.html, studio.html, studio.js, lab3d.html, lab3d.js, editor.html, editor.js, ui-kit.html, physics.html, runner.html, index.html, classic.html
+    smoke.mjs, smoke-hs.mjs, smoke-runner.mjs, smoke-physics.mjs, smoke-3d.mjs, smoke-editor.mjs
+  scripts/build-wasm*.sh   # build 6 celów freestanding WASM + pomiar raw/gzip
   docs/
-    screenshots/           # zrzuty ekranu 1280×800 wszystkich dem, Lab 3D, Ruin, edytora BLVL i UI Kit
-    abi-spec.md            # pełna specyfikacja binarnych ABI (PHY1, RUN4, BSL4, BUI1, BLVL, M3D1, BLOD)
+    screenshots/           # zrzuty ekranu 1280×800 Studio, Lab 3D, Ruin, CSG, edytora BLVL i UI Kit
+    abi-spec.md            # pełna specyfikacja binarnych ABI (PHY1, RUN4, BSL4, BUI1, BLVL, M3D1, BSCN, BLOD)
     native-host.md         # budowanie i uruchamianie natywnego hosta pkg/ui
-    roadmap.md             # roadmapa pre-1.0 (v0.11–v0.16)
+    roadmap.md             # roadmapa pre-1.0 (v0.11–v0.19)
     godot-architecture.md  # Blood (natywny vs WASM) i mapowanie na koncepty Godota
     blood-notes.md         # szczere notatki z pracy z Blood 0.0.26
-  .github/workflows/ci.yml # CI: check, lint, test, 5× .wasm, 5× smoke, native_host ELF + GitHub Pages deploy
+  .github/workflows/ci.yml # CI: check, lint, test, 6× .wasm, 6× smoke, native_host ELF + GitHub Pages deploy
 ```
 
 ## Szybki start
@@ -159,14 +167,16 @@ blood test --show-output
 ./scripts/build-wasm-runner.sh
 ./scripts/build-wasm-physics.sh
 ./scripts/build-wasm-3d.sh
+./scripts/build-wasm-editor.sh
 node web/smoke.mjs
 node web/smoke-hs.mjs
 node web/smoke-runner.mjs
 node web/smoke-physics.mjs
 node web/smoke-3d.mjs
+node web/smoke-editor.mjs
 blood build native_host.main --opt 2 -o games/native-host/native_host
 python3 -m http.server 8787 --directory web
-# otwórz http://localhost:8787/hub.html (lub /lab3d.html, /editor.html, /physics.html, /runner.html, /index.html, /classic.html, /ui-kit.html)
+# otwórz http://localhost:8787/studio.html (lub /hub.html, /lab3d.html, /editor.html, /physics.html, /runner.html, /index.html, /classic.html, /ui-kit.html)
 ```
 
 ## Licencja

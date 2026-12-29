@@ -1,0 +1,8 @@
+{
+  "bloodVersion": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+  "game": "engine_editor",
+  "target": "wasm32-unknown-unknown",
+  "opt": "z",
+  "rawBytes": 75451,
+  "gzipBytes": 29475
+}

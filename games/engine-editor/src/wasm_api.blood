@@ -1,0 +1,144 @@
+namespace engine_editor.wasm
+
+pub struct StudioSession {
+    state: engine_editor.studio.StudioState
+    bui_buf: engine.snapshot.SnapshotBuf
+    m3d_buf: engine.snapshot.SnapshotBuf
+}
+
+priv fn sync_bufs(mut s: StudioSession) {
+    engine_editor.studio.encode_bui(s.state, mut s.bui_buf)
+    engine_editor.studio.encode_m3d(s.state, mut s.m3d_buf)
+}
+
+@export("ed_abi_version")
+pub fn ed_abi_version() -> u32 { engine_editor.studio.ABI_VERSION }
+
+@export("ed_init")
+pub fn ed_init(seed_lo: u32, seed_hi: u32) -> u64 {
+    let seed = seed_lo.to_u64() | (seed_hi.to_u64() << 32)
+    let sess = StudioSession {
+        state: engine_editor.studio.new_state(seed)
+        bui_buf: engine.snapshot.SnapshotBuf.new(2048)
+        m3d_buf: engine.snapshot.SnapshotBuf.new(12650)
+    }
+    sync_bufs(mut sess)
+    match std.hot.try_box_new<StudioSession>(move sess) {
+        .Ok(h) => h
+        .Err(_) => 0
+    }
+}
+
+@export("ed_destroy")
+pub fn ed_destroy(handle: u64) -> u32 {
+    if std.hot.try_box_drop<StudioSession>(handle) { 1 } else { 0 }
+}
+
+@export("ed_pointer")
+pub fn ed_pointer(handle: u64, x_px: u32, y_px: u32, down: u32) -> u32 {
+    std.hot.try_with_box_mut<StudioSession, u32>(handle) { mut s =>
+        let r = engine_editor.studio.handle_pointer(mut s.state, x_px.to_f32(), y_px.to_f32(), down != 0)
+        sync_bufs(mut s)
+        r
+    } ?? 0
+}
+
+@export("ed_wheel")
+pub fn ed_wheel(handle: u64, x_px: u32, y_px: u32, delta_i: i32) -> u32 {
+    std.hot.try_with_box_mut<StudioSession, u32>(handle) { mut s =>
+        engine_editor.studio.handle_wheel(mut s.state, x_px.to_f32(), y_px.to_f32(), delta_i.to_f32())
+        sync_bufs(mut s)
+        1
+    } ?? 0
+}
+
+@export("ed_action")
+pub fn ed_action(handle: u64, action_id: u32, _arg: u32) -> u32 {
+    std.hot.try_with_box_mut<StudioSession, u32>(handle) { mut s =>
+        engine_editor.studio.run_action(mut s.state, action_id)
+        sync_bufs(mut s)
+        s.state.doc.nodes.len().to_u32()
+    } ?? 0
+}
+
+@export("ed_step")
+pub fn ed_step(handle: u64, dt_ms: u32) -> u32 {
+    std.hot.try_with_box_mut<StudioSession, u32>(handle) { mut s =>
+        engine_editor.studio.step(mut s.state, dt_ms)
+        sync_bufs(mut s)
+        if s.state.playing { 1 } else { 0 }
+    } ?? 0
+}
+
+@export("ed_bui_len")
+pub fn ed_bui_len(handle: u64) -> u32 {
+    std.hot.try_with_box<StudioSession, u32>(handle) { s => s.bui_buf.len().to_u32() } ?? 0
+}
+
+@export("ed_bui_ptr")
+pub fn ed_bui_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<StudioSession, u32>(handle) { s =>
+        let need = s.bui_buf.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.bui_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("ed_m3d_len")
+pub fn ed_m3d_len(handle: u64) -> u32 {
+    std.hot.try_with_box<StudioSession, u32>(handle) { s => s.m3d_buf.len().to_u32() } ?? 0
+}
+
+@export("ed_m3d_ptr")
+pub fn ed_m3d_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<StudioSession, u32>(handle) { s =>
+        let need = s.m3d_buf.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.m3d_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("ed_meta_ptr")
+pub fn ed_meta_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<StudioSession, u32>(handle) { s =>
+        let need: u64 = 16
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.state.meta_buf[i] }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("ed_bscn_len")
+pub fn ed_bscn_len(handle: u64) -> u32 {
+    std.hot.try_with_box<StudioSession, u32>(handle) { s => s.state.bscn_bytes.len().to_u32() } ?? 0
+}
+
+@export("ed_bscn_ptr")
+pub fn ed_bscn_ptr(handle: u64, mut dst: [u8]) -> u32 {
+    std.hot.try_with_box<StudioSession, u32>(handle) { s =>
+        let need = s.state.bscn_bytes.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.state.bscn_bytes[i] }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("ed_load_bscn")
+pub fn ed_load_bscn(handle: u64, src: [u8]) -> u32 {
+    std.hot.try_with_box_mut<StudioSession, u32>(handle) { mut s =>
+        if engine_editor.studio.load_bscn(mut s.state, src) {
+            sync_bufs(mut s)
+            s.state.doc.nodes.len().to_u32()
+        } else {
+            sync_bufs(mut s)
+            0
+        }
+    } ?? 0
+}
+
+@export("ed_checksum")
+pub fn ed_checksum(handle: u64) -> u64 {
+    std.hot.try_with_box<StudioSession, u64>(handle) { s => engine_editor.studio.checksum(s.state) } ?? 0
+}

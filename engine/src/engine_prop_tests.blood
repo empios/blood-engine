@@ -655,6 +655,59 @@ test "prop: voxel CSG carve_sphere strictly conserves solid_count - removed" (_s
     assert vg.solid_count() + removed == before
 }
 
+test "prop: UndoStack stays bounded by max_depth and clears redo on push" (_seed: u64, mut t: std.Tape) {
+    let cap = 4 + t.pick(12)
+    let st = engine.commands.UndoStack.new(cap)
+    for i in 0..30 {
+        let op = t.pick(4)
+        if op <= 1 {
+            let cmd = engine.commands.EditorCmd {
+                kind: engine.commands.CMD_MOVE, node_id: (i + 1).to_u32()
+                old_a: 0.0, old_b: 0.0, old_c: 0.0
+                new_a: t.pick(100).to_f32(), new_b: 0.0, new_c: 0.0
+                old_u32: 0, new_u32: 0
+            }
+            st.push(cmd)
+            assert st.redo_len() == 0
+        } else if op == 2 {
+            let _ = st.undo()
+        } else {
+            let _ = st.redo()
+        }
+        assert st.undo_len() <= cap
+        assert st.undo_len() + st.redo_len() <= cap
+    }
+}
+
+test "prop: BSCN scene_fmt round-trips arbitrary scenes and rejects any single-bit flip" (_seed: u64, mut t: std.Tape) {
+    let doc = engine.scene_fmt.SceneDoc.new(t.pick(100000), t.pick(2) == 1)
+    let n = t.pick(10) + 1
+    for i in 0..n {
+        doc.nodes.push(engine.scene_fmt.SceneNodeRec {
+            id: (i + 1).to_u32()
+            parent_id: if i == 0 { -1 } else { 1 }
+            kind: (t.pick(6) + 1).to_u32()
+            x: t.pick(20).to_f32() - 10.0
+            y: t.pick(10).to_f32()
+            z: t.pick(20).to_f32() - 10.0
+            sx: 0.5 + t.pick(4).to_f32() * 0.5
+            sy: 0.5 + t.pick(4).to_f32() * 0.5
+            sz: 0.5 + t.pick(4).to_f32() * 0.5
+            color_rgba: 0x4BC48AFF
+            flags: 1, param: i.to_u32()
+        })
+    }
+    let words: Vec<u32> = Vec.with_capacity<u32>(256)
+    engine.scene_fmt.encode_scene(doc, mut words)
+    match engine.scene_fmt.decode_scene(words.view_of()) {
+        .Some(rt) => assert rt.nodes.len() == n && rt.checksum() == doc.checksum()
+        .None => assert false
+    }
+    let idx = 8 + t.pick(words.len() - 8)
+    words[idx] = words[idx] ^ 0x0000_0001
+    assert engine.scene_fmt.decode_scene(words.view_of()).is_none()
+}
+
 
 
 

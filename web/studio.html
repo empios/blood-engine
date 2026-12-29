@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pl" data-ui-theme="bsl4">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ENGINE STUDIO — Edytor Silnika (BUI1 + M3D1 + BSCN) | blood-engine</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='20' height='20' rx='2' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpath d='M2 8h20M8 8v14M16 8v14' stroke='%234bc48a' stroke-width='1.3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./ui/fonts.css">
+  <link rel="stylesheet" href="./ui/blood-ui.css">
+  <link rel="stylesheet" href="./bsl4.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      height: 100vh;
+      background: #070b09;
+    }
+    .st-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .st-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      background: #050807;
+    }
+    #studio-canvas {
+      width: auto;
+      height: 100%;
+      max-width: 100%;
+      max-height: calc(100vh - 58px);
+      aspect-ratio: 16 / 9;
+      border: 1px solid var(--bui-border-hi);
+      background: #080c0a;
+      touch-action: none;
+      cursor: default;
+    }
+    .st-size {
+      font-family: var(--bui-font-mono);
+      font-size: 0.72rem;
+      color: var(--bui-text-muted);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body class="bui-body">
+  <div class="st-shell">
+    <header class="bsl-topbar" style="min-height:44px;padding:6px 14px" aria-label="Pasek Engine Studio">
+      <div class="bsl-brand">
+        <a class="bui-brand" href="./hub.html">
+          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
+          <span class="bui-brand-name">blood-engine</span>
+        </a>
+        <span class="bui-divider" aria-hidden="true"></span>
+        <h1>STUDIO</h1>
+        <span class="bsl-turn-pill" data-phase="player">BUI1 + M3D1 + BSCN</span>
+        <span id="st-wasm" class="st-size">ładuję…</span>
+      </div>
+      <div class="bsl-controls">
+        <a class="bui-btn bui-btn-ghost" href="./hub.html">Hub</a>
+        <a class="bui-btn bui-btn-ghost" href="./lab3d.html">Lab 3D</a>
+        <a class="bui-btn bui-btn-ghost" href="./editor.html">Edytor 2D</a>
+        <button id="btn-load-bscn" type="button" class="bui-btn">Wczytaj .bscn</button>
+        <input id="file-bscn" type="file" accept=".bscn,application/octet-stream" hidden aria-label="Wczytaj plik sceny .bscn">
+        <button id="btn-save-bscn" type="button" class="bui-btn bui-btn-primary">Zapisz .bscn</button>
+      </div>
+    </header>
+
+    <main class="st-stage">
+      <canvas id="studio-canvas" width="1280" height="720" aria-label="Zintegrowany edytor silnika blood-engine renderowany przez BUI1 i M3D1"></canvas>
+    </main>
+  </div>
+
+  <script type="module" src="./studio.js"></script>
+</body>
+</html>
