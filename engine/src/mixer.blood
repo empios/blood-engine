@@ -1,0 +1,165 @@
+namespace engine.mixer
+
+pub const BUS_MASTER: u32 = 0
+pub const BUS_MUSIC: u32 = 1
+pub const BUS_SFX: u32 = 2
+pub const BUS_UI: u32 = 3
+pub const BUS_AMBIENT: u32 = 4
+pub const BUS_COUNT: u64 = 5
+
+@derive(Copy, std.Eq, std.Show)
+pub struct BusState {
+    volume: f32
+    muted: bool
+}
+
+/// Per-cue rate limit entry preventing audio clipping when dozens of impacts happen in one frame.
+@derive(Copy, std.Eq, std.Show)
+pub struct CueLimiter {
+    cue_id: u32
+    cooldown: f32
+    remaining: f32
+}
+
+/// Resolved play command emitted by the mixer after bus gain, mute, ducking, and polyphony limits.
+@derive(Copy, std.Eq, std.Show)
+pub struct PlayCmd {
+    cue_id: u32
+    bus: u32
+    gain: f32
+    pan: f32
+}
+
+/// Deterministic multi-bus Audio Mixer with ducking envelope, per-cue cooldowns, and voice cap.
+/// Host backends (Web Audio or native pkg/audio) simply play the resulting `PlayCmd` queue.
+pub struct AudioMixer {
+    buses: Vec<BusState>
+    limiters: Vec<CueLimiter>
+    out_cmds: Vec<PlayCmd>
+    max_voices_per_tick: u32
+    voices_this_tick: u32
+    duck_level: f32      // 0.0 = no duck, 1.0 = full duck
+    duck_target: f32
+    duck_ratio: f32      // attenuated music/ambient multiplier when fully ducked
+}
+
+pub fn AudioMixer.new(max_voices_per_tick: u32) -> AudioMixer {
+    let buses = Vec.with_capacity<BusState>(BUS_COUNT)
+    buses.push(BusState { volume: 1.0, muted: false }) // Master
+    buses.push(BusState { volume: 0.7, muted: false }) // Music
+    buses.push(BusState { volume: 0.85, muted: false }) // SFX
+    buses.push(BusState { volume: 0.8, muted: false }) // UI
+    buses.push(BusState { volume: 0.5, muted: false }) // Ambient
+    AudioMixer {
+        buses
+        limiters: Vec.with_capacity<CueLimiter>(32)
+        out_cmds: Vec.with_capacity<PlayCmd>(24)
+        max_voices_per_tick: if max_voices_per_tick == 0 { 8 } else { max_voices_per_tick }
+        voices_this_tick: 0
+        duck_level: 0.0
+        duck_target: 0.0
+        duck_ratio: 0.35
+    }
+}
+
+pub fn AudioMixer.set_bus_volume(mut m: AudioMixer, bus: u32, vol: f32) {
+    let idx = bus.to_u64()
+    if idx < m.buses.len() {
+        m.buses[idx].volume = engine.fx.clamp_finite(vol, 0.0, 1.5, 1.0)
+    }
+}
+
+pub fn AudioMixer.set_bus_muted(mut m: AudioMixer, bus: u32, muted: bool) {
+    let idx = bus.to_u64()
+    if idx < m.buses.len() {
+        m.buses[idx].muted = muted
+    }
+}
+
+pub fn AudioMixer.effective_bus_gain(m: AudioMixer, bus: u32) -> f32 {
+    let idx = bus.to_u64()
+    if idx >= m.buses.len() { return 0.0 }
+    let master = m.buses[BUS_MASTER.to_u64()]
+    if master.muted { return 0.0 }
+    let b = m.buses[idx]
+    if b.muted { return 0.0 }
+    let duck_mul: f32 = if bus == BUS_MUSIC || bus == BUS_AMBIENT {
+        1.0 - m.duck_level * (1.0 - m.duck_ratio)
+    } else {
+        1.0
+    }
+    engine.fx.clamp_finite(master.volume * b.volume * duck_mul, 0.0, 1.5, 0.0)
+}
+
+/// Registers a minimum cooldown between plays of the same `cue_id` (prevents crate-bounce spam).
+pub fn AudioMixer.set_cue_cooldown(mut m: AudioMixer, cue_id: u32, cooldown_sec: f32) {
+    let cd = engine.fx.clamp_finite(cooldown_sec, 0.0, 10.0, 0.0)
+    for i in 0..m.limiters.len() {
+        if m.limiters[i].cue_id == cue_id {
+            m.limiters[i].cooldown = cd
+            return
+        }
+    }
+    m.limiters.push(CueLimiter { cue_id, cooldown: cd, remaining: 0.0 })
+}
+
+pub fn AudioMixer.set_ducking(mut m: AudioMixer, active: bool) {
+    m.duck_target = if active { 1.0 } else { 0.0 }
+}
+
+pub fn AudioMixer.begin_tick(mut m: AudioMixer, dt_raw: f32) {
+    let dt = engine.fx.clamp_finite(dt_raw, 0.0, 0.25, 0.0)
+    m.out_cmds.clear()
+    m.voices_this_tick = 0
+    for i in 0..m.limiters.len() {
+        let lim = m.limiters[i]
+        if lim.remaining > 0.0 {
+            let next_r = lim.remaining - dt
+            lim.remaining = if next_r > 0.0 { next_r } else { 0.0 }
+            m.limiters[i] = lim
+        }
+    }
+    let alpha = engine.fx.clamp_finite(dt * 8.0, 0.0, 1.0, 0.2)
+    m.duck_level = engine.fx.clamp_finite(m.duck_level + (m.duck_target - m.duck_level) * alpha, 0.0, 1.0, 0.0)
+}
+
+/// Submits a sound request. Returns `true` if accepted after mute, cooldown, and voice-cap checks.
+pub fn AudioMixer.request(mut m: AudioMixer, cue_id: u32, bus: u32, intensity: f32, pan: f32) -> bool {
+    if m.voices_this_tick >= m.max_voices_per_tick { return false }
+    let bgain = m.effective_bus_gain(bus)
+    if bgain <= 0.001 { return false }
+    let raw_i = engine.fx.clamp_finite(intensity, 0.0, 2.0, 1.0)
+    if raw_i <= 0.001 { return false }
+
+    // Check & arm per-cue cooldown
+    for i in 0..m.limiters.len() {
+        if m.limiters[i].cue_id == cue_id {
+            if m.limiters[i].remaining > 0.0 { return false }
+            m.limiters[i].remaining = m.limiters[i].cooldown
+            break
+        }
+    }
+
+    let final_gain = engine.fx.clamp_finite(bgain * raw_i, 0.0, 1.5, 0.0)
+    let safe_pan = engine.fx.clamp_finite(pan, -1.0, 1.0, 0.0)
+    m.out_cmds.push(PlayCmd { cue_id, bus, gain: final_gain, pan: safe_pan })
+    m.voices_this_tick += 1
+    true
+}
+
+pub fn AudioMixer.command_count(m: AudioMixer) -> u64 { m.out_cmds.len() }
+
+pub fn AudioMixer.command_at(m: AudioMixer, idx: u64) -> Option<PlayCmd> {
+    if idx < m.out_cmds.len() { .Some(m.out_cmds[idx]) } else { .None }
+}
+
+pub fn AudioMixer.all_finite(m: AudioMixer) -> bool {
+    if !std.f32.is_finite(m.duck_level) { return false }
+    for b in m.buses {
+        if !std.f32.is_finite(b.volume) { return false }
+    }
+    for c in m.out_cmds {
+        if !std.f32.is_finite(c.gain) || !std.f32.is_finite(c.pan) { return false }
+    }
+    true
+}

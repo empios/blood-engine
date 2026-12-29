@@ -618,6 +618,113 @@ test "world bake greedily merges solid runs and PlatformerFeel grants coyote and
     assert !pf.should_jump(engine.world_bake.JumpInput { on_ground: false, jump_pressed: true }, 0.016) // exhausted until grounded
 }
 
+test "sparse-set ECS spawns entities, packs components, rejects stale handles, and tracks tags" {
+    let ep = engine.ecs.EntityPool.new(16)
+    let pos = engine.ecs.SparseSet.new<engine.ecs.TransformComp>(16, 16)
+    let hp = engine.ecs.SparseSet.new<engine.ecs.HealthComp>(16, 16)
+
+    let e0 = ep.spawn()
+    let e1 = ep.spawn()
+    let e2 = ep.spawn()
+    assert ep.alive_count() == 3
+    assert ep.set_tag(e1, 3, true)
+    assert ep.has_tags(e1, 8)
+
+    pos.insert(e0, engine.ecs.TransformComp { x: 10.0, y: 20.0, rot: 0.0 })
+    pos.insert(e1, engine.ecs.TransformComp { x: 30.0, y: 40.0, rot: 1.0 })
+    pos.insert(e2, engine.ecs.TransformComp { x: 50.0, y: 60.0, rot: 2.0 })
+    hp.insert(e1, engine.ecs.HealthComp { hp: 80, max_hp: 100 })
+
+    // Removing e0 swap-removes e2 into slot 0 while preserving e2's value!
+    assert pos.remove(e0)
+    assert pos.len() == 2
+    assert !pos.has(e0)
+    assert pos.get(e2) is .Some(t2) && t2.x == 50.0
+
+    // Despawned handle never aliases a newly spawned entity at the same slot
+    assert ep.despawn(e0)
+    let e3 = ep.spawn()
+    assert !ep.is_alive(e0)
+    assert ep.is_alive(e3)
+    assert !pos.has(e0)
+    assert !pos.has(e3)
+    assert hp.get(e1) is .Some(h1) && h1.hp == 80
+}
+
+test "audio mixer applies bus gains, mute, ducking, cue cooldowns, and voice cap" {
+    let mx = engine.mixer.AudioMixer.new(2)
+    mx.set_bus_volume(engine.mixer.BUS_MASTER, 0.8)
+    mx.set_bus_volume(engine.mixer.BUS_MUSIC, 0.5)
+    mx.set_cue_cooldown(7, 0.25)
+
+    // Music gain starts at 0.8 * 0.5 = 0.40
+    assert std.f32.abs(mx.effective_bus_gain(engine.mixer.BUS_MUSIC) - 0.4) < 0.01
+    mx.set_ducking(true)
+    mx.begin_tick(0.1)
+    assert mx.effective_bus_gain(engine.mixer.BUS_MUSIC) < 0.35
+
+    // Cooldown rejects rapid repeat of cue 7; voice cap rejects 3rd cue in same tick!
+    assert mx.request(7, engine.mixer.BUS_SFX, 1.0, 0.0)
+    assert !mx.request(7, engine.mixer.BUS_SFX, 1.0, 0.0)
+    assert mx.request(8, engine.mixer.BUS_UI, 0.9, -0.5)
+    assert !mx.request(9, engine.mixer.BUS_SFX, 1.0, 0.5) // voice cap == 2
+    assert mx.command_count() == 2
+
+    // Master mute silences every bus cleanly
+    mx.set_bus_muted(engine.mixer.BUS_MASTER, true)
+    mx.begin_tick(0.3)
+    assert !mx.request(7, engine.mixer.BUS_SFX, 1.0, 0.0)
+    assert mx.all_finite()
+}
+
+test "inventory merges stacks, refuses partial removal, conserves moves, and rolls loot" {
+    let inv = engine.inventory.Inventory.new(3, 1)
+    inv.register_item(engine.inventory.ItemDef { id: 10, max_stack: 5, equip_slot: 0, rarity: 0 })
+    inv.register_item(engine.inventory.ItemDef { id: 20, max_stack: 1, equip_slot: 1, rarity: 2 })
+
+    assert inv.add(10, 7) == 0 // slot0=5, slot1=2
+    assert inv.add(20, 2) == 1 // slot2=1, leftover=1 (inventory full!)
+    assert inv.total_items() == 8
+    assert !inv.remove(10, 9)  // insufficient -> zero mutation!
+    assert inv.count_of(10) == 7
+    assert inv.remove(10, 3)
+    assert inv.count_of(10) == 4
+    assert inv.move_slot(1, 0) // merges/swaps strictly conserving count
+    assert inv.count_of(10) == 4
+
+    let lt = engine.inventory.LootTable.new(4)
+    lt.add(10, 3, 2, 4)
+    lt.add(20, 1, 1, 1)
+    let rng = engine.rng.StreamRng.seeded(999)
+    let drop = lt.roll(mut rng)
+    assert drop.item_id == 10 || drop.item_id == 20
+    assert drop.count >= 1
+}
+
+test "dialogue runner gates choices on story flags and emits events deterministically" {
+    let dr = engine.dialogue.DialogueRunner.new(8, 8)
+    dr.add_node(engine.dialogue.DialogueNode { node_id: 1, speaker_id: 10, text_id: 100, auto_next: engine.dialogue.NODE_END })
+    dr.add_node(engine.dialogue.DialogueNode { node_id: 2, speaker_id: 11, text_id: 101, auto_next: engine.dialogue.NODE_END })
+    dr.add_node(engine.dialogue.DialogueNode { node_id: 3, speaker_id: 10, text_id: 102, auto_next: engine.dialogue.NODE_END })
+    // Choice 0 always open (sets flag 2 + event 77 -> node 2); choice 1 requires flag 2 -> node 3
+    dr.add_choice(engine.dialogue.DialogueChoice { from_node: 1, text_id: 200, next_node: 2, req_flag: -1, set_flag: 2, event_id: 77 })
+    dr.add_choice(engine.dialogue.DialogueChoice { from_node: 1, text_id: 201, next_node: 3, req_flag: 2, set_flag: -1, event_id: 88 })
+
+    let avail: Vec<engine.dialogue.DialogueChoice> = Vec.with_capacity<engine.dialogue.DialogueChoice>(4)
+    assert dr.start(1)
+    assert dr.available_choices(mut avail) == 1
+    assert dr.choose(0) == .Some(2)
+    assert dr.has_flag(2)
+    assert dr.last_event == 77
+
+    // Restart node 1 -> flag 2 is now set so both choices are unlocked!
+    assert dr.start(1)
+    assert dr.available_choices(mut avail) == 2
+    assert dr.choose(1) == .Some(3)
+    assert dr.last_event == 88
+}
+
+
 
 
 

@@ -1,0 +1,223 @@
+namespace engine.ecs
+
+/// Generational entity identifier (0..N slot index + non-zero generation tag).
+@derive(Copy, std.Eq, std.Show)
+pub struct Entity {
+    handle: engine.handles.Handle
+}
+
+pub fn Entity.invalid() -> Entity {
+    Entity { handle: engine.handles.Handle.invalid() }
+}
+
+pub fn Entity.is_valid(e: Entity) -> bool {
+    e.handle.is_valid()
+}
+
+pub fn Entity.index(e: Entity) -> u32 {
+    e.handle.idx
+}
+
+/// Entity registry wrapping `engine.handles.SlotPool` with tag mask tracking.
+pub struct EntityPool {
+    handles: engine.handles.SlotPool
+    tags: Vec<u64> // 64-bit component/archetype bitmask per entity slot
+}
+
+pub fn EntityPool.new(capacity: u64) -> EntityPool {
+    let cap = if capacity < 4 { 4 } else { capacity }
+    EntityPool {
+        handles: engine.handles.SlotPool.new(cap)
+        tags: Vec.with_capacity<u64>(cap)
+    }
+}
+
+pub fn EntityPool.spawn(mut ep: EntityPool) -> Entity {
+    let h = ep.handles.alloc()
+    let idx = h.idx.to_u64()
+    if idx < ep.tags.len() {
+        ep.tags[idx] = 0
+    } else {
+        ep.tags.push(0)
+    }
+    Entity { handle: h }
+}
+
+pub fn EntityPool.is_alive(ep: EntityPool, e: Entity) -> bool {
+    ep.handles.is_alive(e.handle)
+}
+
+pub fn EntityPool.despawn(mut ep: EntityPool, e: Entity) -> bool {
+    let r = ep.handles.resolve(e.handle)
+    if r is .Some(idx) {
+        if idx < ep.tags.len() {
+            ep.tags[idx] = 0
+        }
+    }
+    ep.handles.free(e.handle)
+}
+
+pub fn EntityPool.set_tag(mut ep: EntityPool, e: Entity, bit: u32, enabled: bool) -> bool {
+    if bit >= 64 { return false }
+    let r = ep.handles.resolve(e.handle)
+    if r is .Some(idx) {
+        if idx < ep.tags.len() {
+            let mask: u64 = 1 << bit.to_u64()
+            let cur = ep.tags[idx]
+            ep.tags[idx] = if enabled { cur | mask } else { cur & (cur ^ mask) }
+            return true
+        }
+    }
+    false
+}
+
+pub fn EntityPool.has_tags(ep: EntityPool, e: Entity, required_mask: u64) -> bool {
+    let r = ep.handles.resolve(e.handle)
+    if r is .Some(idx) {
+        if idx < ep.tags.len() {
+            return (ep.tags[idx] & required_mask) == required_mask
+        }
+    }
+    false
+}
+
+pub fn EntityPool.alive_count(ep: EntityPool) -> u32 {
+    ep.handles.alive_count
+}
+
+/// Cache-friendly O(1) sparse-set component storage keyed by entity slot index.
+/// Keeps dense component arrays packed contiguously for fast linear iteration.
+pub struct SparseSet<T> {
+    sparse: Vec<i32>       // entity slot -> dense index (-1 if absent)
+    dense_entities: Vec<Entity>
+    dense_values: Vec<T>
+}
+
+pub fn SparseSet.new<T>(max_entities: u64, initial_cap: u64) -> SparseSet<T> {
+    let cap = if max_entities < 4 { 4 } else { max_entities }
+    let sparse = Vec.with_capacity<i32>(cap)
+    for _ in 0..cap {
+        sparse.push(-1)
+    }
+    SparseSet {
+        sparse
+        dense_entities: Vec.with_capacity<Entity>(initial_cap)
+        dense_values: Vec.with_capacity<T>(initial_cap)
+    }
+}
+
+priv fn ensure_sparse<T>(mut ss: SparseSet<T>, idx: u64) {
+    let need = idx + 1
+    if ss.sparse.len() < need {
+        ss.sparse.reserve(need - ss.sparse.len())
+        while ss.sparse.len() < need {
+            ss.sparse.push(-1)
+        }
+    }
+}
+
+pub fn SparseSet.insert<T>(mut ss: SparseSet<T>, e: Entity, move val: T) {
+    if !e.is_valid() { return }
+    let idx = e.handle.idx.to_u64()
+    ensure_sparse(mut ss, idx)
+    let cur = ss.sparse[idx]
+    if cur >= 0 {
+        let di = cur.to_u64()
+        ss.dense_entities[di] = e
+        ss.dense_values[di] = move val
+    } else {
+        let di = ss.dense_values.len().to_i32()
+        ss.sparse[idx] = di
+        ss.dense_entities.push(e)
+        ss.dense_values.push(move val)
+    }
+}
+
+pub fn SparseSet.has<T>(ss: SparseSet<T>, e: Entity) -> bool {
+    if !e.is_valid() { return false }
+    let idx = e.handle.idx.to_u64()
+    if idx >= ss.sparse.len() { return false }
+    let di = ss.sparse[idx]
+    if di < 0 { return false }
+    let d = di.to_u64()
+    d < ss.dense_entities.len() && ss.dense_entities[d] == e
+}
+
+pub fn SparseSet.get<T: std.Clone>(ss: SparseSet<T>, e: Entity) -> Option<T> {
+    if !ss.has(e) { return .None }
+    let di = ss.sparse[e.handle.idx.to_u64()].to_u64()
+    .Some(ss.dense_values[di].clone())
+}
+
+/// Removes component in O(1) via swap-remove, keeping dense storage tightly packed.
+pub fn SparseSet.remove<T>(mut ss: SparseSet<T>, e: Entity) -> bool {
+    if !ss.has(e) { return false }
+    let idx = e.handle.idx.to_u64()
+    let di = ss.sparse[idx].to_u64()
+    let last = ss.dense_entities.len() - 1
+    ss.sparse[idx] = -1
+    if di != last {
+        let moved_e = ss.dense_entities[last]
+        ss.dense_entities[di] = moved_e
+        ss.sparse[moved_e.handle.idx.to_u64()] = di.to_i32()
+    }
+    ss.dense_entities.truncate(last)
+    try { let _ = ss.dense_values.swap_remove(di)?; true } catch { std.NotFound { .. } => false }
+}
+
+pub fn SparseSet.len<T>(ss: SparseSet<T>) -> u64 {
+    ss.dense_values.len()
+}
+
+pub fn SparseSet.clear<T>(mut ss: SparseSet<T>) {
+    for i in 0..ss.dense_entities.len() {
+        let idx = ss.dense_entities[i].handle.idx.to_u64()
+        if idx < ss.sparse.len() {
+            ss.sparse[idx] = -1
+        }
+    }
+    ss.dense_entities.clear()
+    ss.dense_values.clear()
+}
+
+pub fn SparseSet.entity_at<T>(ss: SparseSet<T>, dense_idx: u64) -> Option<Entity> {
+    if dense_idx < ss.dense_entities.len() {
+        .Some(ss.dense_entities[dense_idx])
+    } else {
+        .None
+    }
+}
+
+pub fn SparseSet.value_at<T: std.Clone>(ss: SparseSet<T>, dense_idx: u64) -> Option<T> {
+    if dense_idx < ss.dense_values.len() {
+        .Some(ss.dense_values[dense_idx].clone())
+    } else {
+        .None
+    }
+}
+
+/// Standard reusable ECS component records (Copy, <= 32 B) for rapid game prototyping.
+@derive(Copy, std.Eq, std.Show)
+pub struct TransformComp {
+    x: f32
+    y: f32
+    rot: f32
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct VelocityComp {
+    vx: f32
+    vy: f32
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct HealthComp {
+    hp: u32
+    max_hp: u32
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct FactionComp {
+    team: u32
+    hostile_mask: u32
+}

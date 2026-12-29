@@ -1,0 +1,138 @@
+namespace engine.dialogue
+
+pub const NODE_END: u32 = 0xFFFF_FFFF
+
+/// Narrative choice referencing a target node, optional required story flag, and side effects.
+@derive(Copy, std.Eq, std.Show)
+pub struct DialogueChoice {
+    from_node: u32
+    text_id: u32
+    next_node: u32
+    req_flag: i32   // -1 = always available, 0..63 = requires flag bit set
+    set_flag: i32   // -1 = none, 0..63 = sets flag bit when chosen
+    event_id: u32   // 0 = none, non-zero = notifies quest/audio/cutscene host
+}
+
+/// Flat dialogue node record (zero string allocs; host resolves speaker_id & text_id via locale table).
+@derive(Copy, std.Eq, std.Show)
+pub struct DialogueNode {
+    node_id: u32
+    speaker_id: u32
+    text_id: u32
+    auto_next: u32 // NODE_END if waits for choice, otherwise instant jump target
+}
+
+/// Deterministic branching narrative & quest graph backed by a 64-flag story bitmask.
+pub struct DialogueRunner {
+    nodes: Vec<DialogueNode>
+    choices: Vec<DialogueChoice>
+    flags: u64
+    current_node: u32
+    active: bool
+    last_event: u32
+}
+
+pub fn DialogueRunner.new(node_cap: u64, choice_cap: u64) -> DialogueRunner {
+    DialogueRunner {
+        nodes: Vec.with_capacity<DialogueNode>(node_cap)
+        choices: Vec.with_capacity<DialogueChoice>(choice_cap)
+        flags: 0
+        current_node: NODE_END
+        active: false
+        last_event: 0
+    }
+}
+
+pub fn DialogueRunner.add_node(mut dr: DialogueRunner, node: DialogueNode) {
+    dr.nodes.push(node)
+}
+
+pub fn DialogueRunner.add_choice(mut dr: DialogueRunner, choice: DialogueChoice) {
+    dr.choices.push(choice)
+}
+
+pub fn DialogueRunner.set_flag(mut dr: DialogueRunner, flag_bit: u32, val: bool) {
+    if flag_bit >= 64 { return }
+    let mask: u64 = 1 << flag_bit.to_u64()
+    dr.flags = if val { dr.flags | mask } else { dr.flags & (dr.flags ^ mask) }
+}
+
+pub fn DialogueRunner.has_flag(dr: DialogueRunner, flag_bit: u32) -> bool {
+    if flag_bit >= 64 { return false }
+    let mask: u64 = 1 << flag_bit.to_u64()
+    (dr.flags & mask) != 0
+}
+
+priv fn find_node_idx(dr: DialogueRunner, node_id: u32) -> i32 {
+    for i in 0..dr.nodes.len() {
+        if dr.nodes[i].node_id == node_id { return i.to_i32() }
+    }
+    -1
+}
+
+pub fn DialogueRunner.start(mut dr: DialogueRunner, start_node_id: u32) -> bool {
+    if find_node_idx(dr, start_node_id) < 0 {
+        dr.active = false
+        dr.current_node = NODE_END
+        return false
+    }
+    dr.current_node = start_node_id
+    dr.active = true
+    dr.last_event = 0
+    true
+}
+
+pub fn DialogueRunner.is_active(dr: DialogueRunner) -> bool { dr.active }
+
+pub fn DialogueRunner.current(dr: DialogueRunner) -> Option<DialogueNode> {
+    if !dr.active { return .None }
+    let idx = find_node_idx(dr, dr.current_node)
+    if idx < 0 { .None } else { .Some(dr.nodes[idx.to_u64()]) }
+}
+
+/// Fills `out` with all currently available (flag-gated) choices from the active node.
+pub fn DialogueRunner.available_choices(dr: DialogueRunner, mut out: Vec<DialogueChoice>) -> u32 {
+    out.clear()
+    if !dr.active { return 0 }
+    for c in dr.choices {
+        if c.from_node != dr.current_node { continue }
+        if c.req_flag >= 0 && !dr.has_flag(c.req_flag.to_u32()) { continue }
+        out.push(c)
+    }
+    out.len().to_u32()
+}
+
+/// Selects choice index `choice_idx` among available choices; applies flag & event side effects.
+pub fn DialogueRunner.choose(mut dr: DialogueRunner, choice_idx: u64) -> Option<u32> {
+    if !dr.active { return .None }
+    let avail: Vec<DialogueChoice> = Vec.with_capacity<DialogueChoice>(8)
+    let _ = dr.available_choices(mut avail)
+    if choice_idx >= avail.len() { return .None }
+    let ch = avail[choice_idx]
+    if ch.set_flag >= 0 {
+        dr.set_flag(ch.set_flag.to_u32(), true)
+    }
+    dr.last_event = ch.event_id
+    if ch.next_node == NODE_END || find_node_idx(dr, ch.next_node) < 0 {
+        dr.active = false
+        dr.current_node = NODE_END
+        return .Some(NODE_END)
+    }
+    dr.current_node = ch.next_node
+    .Some(ch.next_node)
+}
+
+/// Advances linear auto-next node when there are no choices waiting.
+pub fn DialogueRunner.advance(mut dr: DialogueRunner) -> Option<u32> {
+    let cur = dr.current()
+    if cur is .Some(n) {
+        if n.auto_next == NODE_END || find_node_idx(dr, n.auto_next) < 0 {
+            dr.active = false
+            dr.current_node = NODE_END
+            return .Some(NODE_END)
+        }
+        dr.current_node = n.auto_next
+        return .Some(n.auto_next)
+    }
+    .None
+}

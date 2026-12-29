@@ -1,0 +1,210 @@
+namespace engine.inventory
+
+pub const ITEM_NONE: u32 = 0
+
+@derive(Copy, std.Eq, std.Show)
+pub struct ItemDef {
+    id: u32
+    max_stack: u32
+    equip_slot: u32 // 0=consumable/misc, 1=weapon, 2=armor, 3=relic
+    rarity: u8      // 0=common, 1=uncommon, 2=rare, 3=legendary
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct ItemStack {
+    item_id: u32
+    count: u32
+}
+
+pub fn ItemStack.empty() -> ItemStack {
+    ItemStack { item_id: ITEM_NONE, count: 0 }
+}
+
+pub fn ItemStack.is_empty(s: ItemStack) -> bool {
+    s.item_id == ITEM_NONE || s.count == 0
+}
+
+/// Fixed-capacity data-oriented Inventory with stack merging, safe removal, slot swaps,
+/// and strict item-count conservation (zero duplicated or lost items on overflow/rejected moves).
+pub struct Inventory {
+    defs: Vec<ItemDef>
+    slots: Vec<ItemStack>
+    equipped: Vec<ItemStack>
+}
+
+pub fn Inventory.new(slot_count: u64, equip_slots: u64) -> Inventory {
+    let sc = if slot_count == 0 { 1 } else { slot_count }
+    let slots = Vec.with_capacity<ItemStack>(sc)
+    for _ in 0..sc { slots.push(ItemStack.empty()) }
+    let equipped = Vec.with_capacity<ItemStack>(if equip_slots == 0 { 1 } else { equip_slots })
+    for _ in 0..equip_slots { equipped.push(ItemStack.empty()) }
+    Inventory {
+        defs: Vec.with_capacity<ItemDef>(32)
+        slots
+        equipped
+    }
+}
+
+pub fn Inventory.register_item(mut inv: Inventory, def: ItemDef) {
+    let safe_max = if def.max_stack == 0 { 1 } else { def.max_stack }
+    for i in 0..inv.defs.len() {
+        if inv.defs[i].id == def.id {
+            inv.defs[i] = ItemDef { id: def.id, max_stack: safe_max, equip_slot: def.equip_slot, rarity: def.rarity }
+            return
+        }
+    }
+    inv.defs.push(ItemDef { id: def.id, max_stack: safe_max, equip_slot: def.equip_slot, rarity: def.rarity })
+}
+
+priv fn max_stack_for(inv: Inventory, item_id: u32) -> u32 {
+    for d in inv.defs {
+        if d.id == item_id { return d.max_stack }
+    }
+    1
+}
+
+/// Adds up to `amount` items, merging into existing stacks first. Returns leftover that didn't fit.
+pub fn Inventory.add(mut inv: Inventory, item_id: u32, amount: u32) -> u32 {
+    if item_id == ITEM_NONE || amount == 0 { return amount }
+    let cap = max_stack_for(inv, item_id)
+    let rem = amount
+
+    // Pass 1: fill partial matching stacks
+    for i in 0..inv.slots.len() {
+        if rem == 0 { break }
+        let s = inv.slots[i]
+        if s.item_id == item_id && s.count < cap {
+            let space = cap - s.count
+            let take = if rem < space { rem } else { space }
+            inv.slots[i] = ItemStack { item_id, count: s.count + take }
+            rem -= take
+        }
+    }
+
+    // Pass 2: occupy empty slots
+    for i in 0..inv.slots.len() {
+        if rem == 0 { break }
+        if inv.slots[i].is_empty() {
+            let take = if rem < cap { rem } else { cap }
+            inv.slots[i] = ItemStack { item_id, count: take }
+            rem -= take
+        }
+    }
+    rem
+}
+
+/// Removes `amount` items strictly atomically: returns `false` without mutating if insufficient count.
+pub fn Inventory.remove(mut inv: Inventory, item_id: u32, amount: u32) -> bool {
+    if item_id == ITEM_NONE || amount == 0 { return true }
+    if inv.count_of(item_id) < amount { return false }
+    let rem = amount
+    for i in 0..inv.slots.len() {
+        if rem == 0 { break }
+        let s = inv.slots[i]
+        if s.item_id == item_id {
+            if s.count <= rem {
+                rem -= s.count
+                inv.slots[i] = ItemStack.empty()
+            } else {
+                inv.slots[i] = ItemStack { item_id, count: s.count - rem }
+                rem = 0
+            }
+        }
+    }
+    true
+}
+
+/// Swaps or merges slot `from` into slot `to` while conserving total item counts strictly.
+pub fn Inventory.move_slot(mut inv: Inventory, from: u64, to: u64) -> bool {
+    if from >= inv.slots.len() || to >= inv.slots.len() || from == to { return false }
+    let a = inv.slots[from]
+    let b = inv.slots[to]
+    if a.is_empty() { return false }
+    if !b.is_empty() && a.item_id == b.item_id {
+        let cap = max_stack_for(inv, a.item_id)
+        if b.count < cap {
+            let space = cap - b.count
+            let take = if a.count < space { a.count } else { space }
+            inv.slots[to] = ItemStack { item_id: a.item_id, count: b.count + take }
+            let left = a.count - take
+            inv.slots[from] = if left == 0 { ItemStack.empty() } else { ItemStack { item_id: a.item_id, count: left } }
+            return true
+        }
+    }
+    inv.slots[to] = a
+    inv.slots[from] = b
+    true
+}
+
+pub fn Inventory.count_of(inv: Inventory, item_id: u32) -> u32 {
+    let total: u32 = 0
+    for s in inv.slots {
+        if s.item_id == item_id { total += s.count }
+    }
+    for e in inv.equipped {
+        if e.item_id == item_id { total += e.count }
+    }
+    total
+}
+
+pub fn Inventory.total_items(inv: Inventory) -> u32 {
+    let total: u32 = 0
+    for s in inv.slots {
+        if !s.is_empty() { total += s.count }
+    }
+    for e in inv.equipped {
+        if !e.is_empty() { total += e.count }
+    }
+    total
+}
+
+pub fn Inventory.slot_at(inv: Inventory, idx: u64) -> ItemStack {
+    if idx < inv.slots.len() { inv.slots[idx] } else { ItemStack.empty() }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct LootEntry {
+    item_id: u32
+    weight: u32
+    min_qty: u32
+    max_qty: u32
+}
+
+/// Deterministic weighted drop table using `engine.rng.StreamRng`.
+pub struct LootTable {
+    entries: Vec<LootEntry>
+    total_weight: u32
+}
+
+pub fn LootTable.new(capacity: u64) -> LootTable {
+    LootTable {
+        entries: Vec.with_capacity<LootEntry>(capacity)
+        total_weight: 0
+    }
+}
+
+pub fn LootTable.add(mut lt: LootTable, item_id: u32, weight: u32, min_qty: u32, max_qty: u32) {
+    if weight == 0 { return }
+    let lo = if min_qty == 0 { 1 } else { min_qty }
+    let hi = if max_qty < lo { lo } else { max_qty }
+    lt.entries.push(LootEntry { item_id, weight, min_qty: lo, max_qty: hi })
+    lt.total_weight += weight
+}
+
+pub fn LootTable.roll(lt: LootTable, mut rng: engine.rng.StreamRng) -> ItemStack {
+    if lt.total_weight == 0 || lt.entries.len() == 0 {
+        return ItemStack.empty()
+    }
+    let pick = rng.below(lt.total_weight.to_u64()).to_u32()
+    let acc: u32 = 0
+    for e in lt.entries {
+        acc += e.weight
+        if pick < acc {
+            let span = e.max_qty - e.min_qty + 1
+            let qty = e.min_qty + rng.below(span.to_u64()).to_u32()
+            return ItemStack { item_id: e.item_id, count: qty }
+        }
+    }
+    let last = lt.entries[lt.entries.len() - 1]
+    ItemStack { item_id: last.item_id, count: last.min_qty }
+}

@@ -36,6 +36,10 @@ Rdzeń `engine/` (`caps: []`) oddziela symulację i scenę od konkretnego backen
 | `AnimationTree` / StateMachine | [`engine/src/fsm.blood`](../engine/src/fsm.blood) | Płaska maszyna stanów `StateMachine` z tabelą przejść `(from, event -> to)`, blokadą `min_time` przed zbyt wczesną zmianą stanu i jawnym `force_state`. |
 | `NavigationAgent2D` / Weighted Flow Field | [`engine/src/path.blood`](../engine/src/path.blood) | `FlowField` z kolejką binarną min-heap (Dijkstra) na `TileMap2D`: unika `TF_HAZARD` przez `hazard_cost` i blokuje ściskanie narożników na przekątnych. |
 | `Area2D` (enter/exit signals) | [`engine/src/triggers.blood`](../engine/src/triggers.blood) | `TriggerPool` z maską bitową `u64` (do 64 aktorów `0..63` bez alokacji per klatka) i ściśle naprzemiennymi zdarzeniami krawędziowymi `Entered`/`Exited`. |
+| `Entity` / Sparse-Set ECS | [`engine/src/ecs.blood`](../engine/src/ecs.blood) | Generational `EntityPool` + generyczny O(1) `SparseSet<T>` (`swap_remove`, gęsta iteracja, maski tagów 64-bit) i komponenty `TransformComp`, `VelocityComp`, `HealthComp`, `FactionComp`. |
+| `AudioServer` / Bus Mixer | [`engine/src/mixer.blood`](../engine/src/mixer.blood) | 5 szyn audio (`Master`/`Music`/`SFX`/`UI`/`Ambient`), mute, ducking envelope, per-cue cooldown i limit polifonii na tick. |
+| Inventory / Equipment / LootTable | [`engine/src/inventory.blood`](../engine/src/inventory.blood) | Stackowalny `Inventory` z atomowym `remove`, ścisłą konserwacją liczby przedmiotów oraz deterministycznym `LootTable`. |
+| Dialogue / Quest Graph | [`engine/src/dialogue.blood`](../engine/src/dialogue.blood) | Płaski `DialogueRunner` z 64 flagami fabularnymi (`u64`), warunkowymi wyborami i zdarzeniami questów bez alokacji stringów. |
 | `RandomNumberGenerator` | [`engine/src/rng.blood`](../engine/src/rng.blood) | Deterministyczny SplitMix64, Fisher-Yates, efekt `RngSource` i hasher FNV-1a pod replaye. |
 
 ## Dwa backendy — jedna gra

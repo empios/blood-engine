@@ -359,6 +359,104 @@ test "prop: greedy tilemap bake never exceeds individual solid tile count and st
     assert world.body(ball) is .Some(b) && b.y < 230.0
 }
 
+test "prop: SparseSet ECS never loses components or mismatches entities across random ops" (_seed: u64, mut t: std.Tape) {
+    let ep = engine.ecs.EntityPool.new(16)
+    let ss = engine.ecs.SparseSet.new<u32>(16, 16)
+    let ents: Vec<engine.ecs.Entity> = Vec.with_capacity<engine.ecs.Entity>(8)
+    let vals: Vec<u32> = Vec.with_capacity<u32>(8)
+    let present: Vec<bool> = Vec.with_capacity<bool>(8)
+    for i in 0..8 {
+        ents.push(ep.spawn())
+        vals.push((i + 1).to_u32() * 100)
+        present.push(false)
+    }
+    let ops = t.pick(24) + 6
+    for _ in 0..ops {
+        let idx = t.pick(8)
+        if t.pick(2) == 0 {
+            let v = t.pick(999).to_u32()
+            ss.insert(ents[idx], v)
+            vals[idx] = v
+            present[idx] = true
+        } else {
+            let removed = ss.remove(ents[idx])
+            assert removed == present[idx]
+            present[idx] = false
+        }
+    }
+    let expected: u64 = 0
+    for i in 0..8 {
+        if present[i] {
+            expected += 1
+            assert ss.get(ents[i]) == .Some(vals[i])
+        } else {
+            assert !ss.has(ents[i])
+        }
+    }
+    assert ss.len() == expected
+}
+
+test "prop: AudioMixer never exceeds voice cap and always produces finite gains" (_seed: u64, mut t: std.Tape) {
+    let cap = (t.pick(4) + 1).to_u32()
+    let mx = engine.mixer.AudioMixer.new(cap)
+    mx.set_bus_volume(engine.mixer.BUS_MASTER, t.pick(12).to_f32() * 0.1)
+    mx.set_ducking(t.pick(2) == 1)
+    mx.begin_tick(0.016)
+    let reqs = t.pick(12) + 3
+    for i in 0..reqs {
+        let _ = mx.request((i + 1).to_u32(), (t.pick(5)).to_u32(), t.pick(20).to_f32() * 0.1, t.pick(21).to_f32() * 0.1 - 1.0)
+    }
+    assert mx.command_count() <= cap.to_u64()
+    assert mx.all_finite()
+}
+
+test "prop: Inventory strictly conserves total item count across random add, remove, and swap ops" (_seed: u64, mut t: std.Tape) {
+    let inv = engine.inventory.Inventory.new(5, 1)
+    inv.register_item(engine.inventory.ItemDef { id: 1, max_stack: 4, equip_slot: 0, rarity: 0 })
+    inv.register_item(engine.inventory.ItemDef { id: 2, max_stack: 3, equip_slot: 0, rarity: 1 })
+    let expected: u32 = 0
+    let ops = t.pick(20) + 5
+    for _ in 0..ops {
+        let op = t.pick(3)
+        if op == 0 {
+            let item = (t.pick(2) + 1).to_u32()
+            let amt = (t.pick(5) + 1).to_u32()
+            let left = inv.add(item, amt)
+            expected += amt - left
+        } else if op == 1 {
+            let item = (t.pick(2) + 1).to_u32()
+            let amt = (t.pick(4) + 1).to_u32()
+            if inv.remove(item, amt) {
+                expected -= amt
+            }
+        } else {
+            let a = t.pick(5)
+            let b = t.pick(5)
+            let _ = inv.move_slot(a, b)
+        }
+        assert inv.total_items() == expected
+    }
+}
+
+test "prop: DialogueRunner never accepts out-of-bounds or locked choices" (_seed: u64, mut t: std.Tape) {
+    let dr = engine.dialogue.DialogueRunner.new(4, 4)
+    dr.add_node(engine.dialogue.DialogueNode { node_id: 1, speaker_id: 1, text_id: 1, auto_next: engine.dialogue.NODE_END })
+    dr.add_node(engine.dialogue.DialogueNode { node_id: 2, speaker_id: 1, text_id: 2, auto_next: engine.dialogue.NODE_END })
+    dr.add_choice(engine.dialogue.DialogueChoice { from_node: 1, text_id: 10, next_node: 2, req_flag: 5, set_flag: -1, event_id: 1 })
+    let unlock = t.pick(2) == 1
+    dr.set_flag(5, unlock)
+    assert dr.start(1)
+    let bad = dr.choose(t.pick(4) + 1)
+    assert bad.is_none()
+    let first = dr.choose(0)
+    if unlock {
+        assert first == .Some(2)
+    } else {
+        assert first.is_none()
+    }
+}
+
+
 
 
 
