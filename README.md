@@ -50,16 +50,16 @@ Lekki, deterministyczny silnik gier 2D/3D inspirowany **Godotem** (`SceneTree`, 
 | Metryka | Wartość |
 |---|---|
 | Kompilator Blood | `blood 0.0.26 (#9278c48e, store vintage #33f2e756)` |
-| Moduły rdzenia (`caps: []`, zero `libm`) | **43 engine · 5 UI** (48 modułów: 2D + 3D) |
+| Moduły rdzenia (`caps: []`, zero `libm`) | **43 engine · 7 UI** (50 modułów: 2D + 3D + UI Kernel 2.0) |
 | Importy hosta WASM | **0** (`IMPORTS: []`) we wszystkich 5 celach |
 | `lab3d.wasm` (`M3D1` + `Fog3D` + live CSG + Raycast + `BLVL → 3D`) | **60 045 B (58.6 KiB raw)** / **25 447 B (24.9 KiB gzip)** |
-| `physics_lab.wasm` (`PHY1` ABI v1 + `BUI1` Slider) | **76 155 B (74.4 KiB raw)** / **29 715 B (29.0 KiB gzip)** |
+| `physics_lab.wasm` (`PHY1` ABI v1 + `BUI1` Slider) | **76 155 B (74.4 KiB raw)** / **29 703 B (29.0 KiB gzip)** |
 | `sector_runner.wasm` (`RUN4` ABI v3) | **80 458 B (78.6 KiB raw)** / **31 904 B (31.2 KiB gzip)** |
 | `sektor_hs.wasm` (`BSL4` ABI v2) | **69 886 B (68.2 KiB raw)** / **25 979 B (25.4 KiB gzip)** |
 | `blood_engine.wasm` (Kampania / Deckbuilder) | **46 386 B (45.3 KiB raw)** / **18 042 B (17.6 KiB gzip)** |
-| Łączny rozmiar 5 celów WASM | **332 930 B (325.1 KiB raw)** / **131 087 B (128.0 KiB gzip)** |
-| Natywny host (`games/native-host/`, `pkg/ui`) | **1004K** stripped ELF x86-64 (`libc.so.6` w trybie headless) |
-| Testy Blood (`blood test`) | **122/122** (`engine` + `engine_ui` + 5 dem + `native_host` + `std.Tape` + `pkg/verify`) |
+| Łączny rozmiar 5 celów WASM | **332 930 B (325.1 KiB raw)** / **131 075 B (128.0 KiB gzip)** |
+| Natywny host (`games/native-host/`, `BUI1 → pkg/ui`) | **1017K** stripped ELF x86-64 (`libc.so.6` w trybie headless) |
+| Testy Blood (`blood test`) | **127/127** (`engine` + `engine_ui` + 5 dem + `native_host` + `std.Tape` + `pkg/verify`) |
 | Lint (`blood lint`) | **0 findings** (zero błędów, ostrzeżeń i porad `advice`) |
 | Smoke testy WASM / JS (Node.js) | `smoke.mjs` · `smoke-hs.mjs` · `smoke-runner.mjs` · `smoke-physics.mjs` · `smoke-3d.mjs` (5 trybów + `BLVL` + `Fog3D`/Raycast/CSG) · `editor.js` |
 
@@ -113,15 +113,17 @@ blood-engine/
     src/fx.blood           # drgania, światło, mgła, trygonometria fast_sin/fast_cos
     src/snapshot.blood     # płaski bufor u32 pod pamięć liniową WASM
     src/engine_tests.blood & engine_prop_tests.blood # testy jednostkowe i std.Tape
-  ui/                      # dedykowana pure biblioteka UI (engine_ui, caps: [], 5 modułów)
+  ui/                      # dedykowana pure biblioteka UI (engine_ui, caps: [], 7 modułów)
     src/theme.blood        # 4 diegetyczne motywy (Bsl4, Amber, Signal, Paper) + kontrast WCAG AA
     src/layout.blood       # AnchorPreset, hbox/vbox/grid, split_*, clamp_rect_inside
-    src/widgets.blood      # płaski UiTree, interaktywny Slider, hit_test, fokus, BUI1 (1..15)
+    src/widgets.blood      # płaski UiTree, interaktywny Slider, hit_test, fokus, BUI1 (1..20)
     src/menu.blood         # deklaratywny MenuBuilder, 5 presetów menu, SliderRow / ValueChanged
     src/controls.blood     # ScrollList (PushClip/PopClip), TabBar, place_tooltip, UTF-8 TextInput
-    src/ui_tests.blood & ui_prop_tests.blood # AA, focus/click-release, UTF-8 i std.Tape
+    src/font.blood         # metryki UTF-8 i glify bitmapowe 5x7 bez DOM / libm
+    src/editor.blood       # kontrolki edytorowe: SplitPane, Checkbox, TreeView, Dropdown, DragNumber
+    src/ui_tests.blood & ui_prop_tests.blood # AA, focus/click-release, UTF-8, clip balance i std.Tape
   games/lab-3d/            # Demo 3D: Teren FBM, Woksele CSG, Ekstruzja, Prymitywy, Ruiny + Flora, BLVL→3D
-  games/native-host/       # Natywny host desktop/headless na oficjalnym stosie Blood pkg/ui + ui.app (View.tris)
+  games/native-host/       # Natywny host desktop/headless: M3D1 + adapter BUI1 -> pkg/ui (View.tris)
   games/physics-lab/       # Gra 1: Platformówka / piaskownica fizyki 2D + menu BUI1 z suwakiem audio
   games/sector-runner/     # Gra 2: Bunkier 2D real-time top-down (FlowField + FSM + F5/F9)
   games/sektor-hs/         # Gra 3: Protokół Kwarantanny BSL-4 (2×5 kolumn)

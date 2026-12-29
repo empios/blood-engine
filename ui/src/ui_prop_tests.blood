@@ -183,3 +183,51 @@ test "prop: TextInput preserves valid UTF-8 and max_bytes across random edits" (
         assert ti.is_valid_utf8()
     }
 }
+
+test "prop: SplitPane panes never overlap and stay strictly inside bounds" (_seed: u64, mut t: std.Tape) {
+    let bw = 220.0 + t.pick(1060).to_f32()
+    let bh = 180.0 + t.pick(620).to_f32()
+    let b = engine.physics.Rect2.new(t.pick(40).to_f32(), t.pick(40).to_f32(), bw, bh)
+    let ratio = (t.pick(101).to_f32()) * 0.01
+    let sp = engine_ui.editor.SplitPane.new(b, ratio, 48.0, 6.0, t.pick(2) == 1)
+    let (r1, rh, r2) = sp.rects()
+    assert engine_ui.layout.rect_inside(r1, b) && engine_ui.layout.rect_inside(rh, b) && engine_ui.layout.rect_inside(r2, b)
+    assert !engine_ui.layout.rects_overlap_strict(r1, r2)
+    assert !engine_ui.layout.rects_overlap_strict(r1, rh)
+    assert !engine_ui.layout.rects_overlap_strict(rh, r2)
+}
+
+test "prop: TreeView balances PushClip/PopClip and hides collapsed subtrees" (_seed: u64, mut t: std.Tape) {
+    let tv = engine_ui.editor.TreeView.new(engine.physics.Rect2.new(0.0, 0.0, 260.0, 220.0), 22.0, 14.0, 16)
+    let root_exp = t.pick(2) == 1
+    let root_fold: engine_ui.editor.TreeFold = if root_exp { .Expanded } else { .Collapsed }
+    tv.add_node(1, -1, 0, 1, root_fold)
+    let kids = t.pick(6) + 1
+    for i in 0..kids {
+        tv.add_node((i + 2).to_u32(), 1, 1, (i + 2).to_u32(), .Leaf)
+    }
+    let vis: Vec<u64> = Vec.with_capacity<u64>(16)
+    tv.visible_indices(mut vis)
+    if root_exp { assert vis.len() == 1 + kids } else { assert vis.len() == 1 }
+    let cmds: Vec<engine_ui.widgets.UiDrawCmd> = Vec.with_capacity<engine_ui.widgets.UiDrawCmd>(32)
+    tv.emit_draw_cmds(engine_ui.theme.theme_by_id(.Bsl4), mut cmds)
+    let depth: i32 = 0
+    for c in cmds {
+        if c.op == .PushClip { depth += 1 } else if c.op == .PopClip { depth -= 1 }
+        assert depth >= 0
+    }
+    assert depth == 0
+}
+
+test "prop: DragNumber stays finite and clamped within [min_val, max_val]" (_seed: u64, mut t: std.Tape) {
+    let lo = -50.0 + t.pick(20).to_f32()
+    let hi = lo + 5.0 + t.pick(100).to_f32()
+    let dn = engine_ui.editor.DragNumber.new(engine.physics.Rect2.new(10.0, 10.0, 120.0, 26.0), 1, (lo + hi) * 0.5, lo, hi, 0.5)
+    let _ = dn.pointer_event(60.0, 20.0, true)
+    for _ in 0..6 {
+        let px = -500.0 + t.pick(1200).to_f32()
+        let _ = dn.pointer_event(px, 20.0, true)
+        assert std.f32.is_finite(dn.value) && dn.value >= lo && dn.value <= hi
+    }
+}
+

@@ -1,0 +1,153 @@
+namespace native_host.bui
+
+priv fn rgba_to_ui_color(rgba: u32) -> ui.Color {
+    let r = ((rgba >> 24) & 0xFF).to_u8()
+    let g = ((rgba >> 16) & 0xFF).to_u8()
+    let b = ((rgba >> 8) & 0xFF).to_u8()
+    let a = (rgba & 0xFF).to_f32() / 255.0
+    ui.Color.srgb(r, g, b, a)
+}
+
+priv fn push_quad(mut out: Vec<ui.engine.TriInst>, x: f32, y: f32, w: f32, h: f32, ink: ui.Color) {
+    if w <= 0.0 || h <= 0.0 { return }
+    let x1 = x + w
+    let y1 = y + h
+    out.push(ui.engine.tri_inst(x, y, x1, y, x1, y1, ink, ink, ink, 1.0, ui.engine.NO_CLIP, 0u32))
+    out.push(ui.engine.tri_inst(x, y, x1, y1, x, y1, ink, ink, ink, 1.0, ui.engine.NO_CLIP, 0u32))
+}
+
+priv fn push_border(mut out: Vec<ui.engine.TriInst>, x: f32, y: f32, w: f32, h: f32, t: f32, ink: ui.Color) {
+    if w <= 0.0 || h <= 0.0 || t <= 0.0 { return }
+    push_quad(mut out, x, y, w, t, ink)
+    push_quad(mut out, x, y + h - t, w, t, ink)
+    push_quad(mut out, x, y + t, t, h - t * 2.0, ink)
+    push_quad(mut out, x + w - t, y + t, t, h - t * 2.0, ink)
+}
+
+/// Decodes a `"BUI1"` binary snapshot buffer (ABI v1, op codes `1..20`) directly into native `pkg/ui` GPU triangles.
+/// Lets the exact same `engine_ui` draw stream run on both Canvas 2D (WASM) and native `pkg/ui` windows.
+pub fn decode_bui_to_tris(snap: engine.snapshot.SnapshotBuf, mut out: Vec<ui.engine.TriInst>) -> u32 {
+    if snap.len() < 4 { return 0 }
+    if snap.get(0) != engine_ui.widgets.UI_SNAP_MAGIC { return 0 }
+    if snap.get(1) != engine_ui.widgets.UI_ABI_VERSION { return 0 }
+
+    let count = snap.get(3).to_u64()
+    if snap.len() < 4 + count * 10 { return 0 }
+
+    let emitted: u32 = 0
+    let clip_depth: i32 = 0
+    let clip_x: f32 = 0.0
+    let clip_y: f32 = 0.0
+    let clip_w: f32 = 4096.0
+    let clip_h: f32 = 4096.0
+
+    for i in 0..count {
+        let base = 4 + i * 10
+        let op = snap.get(base)
+        let x = std.f32.from_bits(snap.get(base + 1))
+        let y = std.f32.from_bits(snap.get(base + 2))
+        let w = std.f32.from_bits(snap.get(base + 3))
+        let h = std.f32.from_bits(snap.get(base + 4))
+        let col = rgba_to_ui_color(snap.get(base + 5))
+        let acc = rgba_to_ui_color(snap.get(base + 6))
+        let val = std.f32.from_bits(snap.get(base + 7))
+        let aux_a = snap.get(base + 8)
+        let aux_b = snap.get(base + 9)
+
+        if op == 12 { // PushClip
+            clip_depth += 1
+            clip_x = x; clip_y = y; clip_w = w; clip_h = h
+            continue
+        }
+        if op == 13 { // PopClip
+            if clip_depth > 0 { clip_depth -= 1 }
+            if clip_depth == 0 { clip_x = 0.0; clip_y = 0.0; clip_w = 4096.0; clip_h = 4096.0 }
+            continue
+        }
+
+        // Software clip guard for clipped ScrollList / TreeView rows
+        if clip_depth > 0 {
+            if y + h < clip_y || y > clip_y + clip_h || x + w < clip_x || x > clip_x + clip_w {
+                continue
+            }
+        }
+
+        match op {
+            1 => { // PanelNineSlice
+                push_quad(mut out, x, y, w, h, col)
+                push_border(mut out, x, y, w, h, 1.5, acc)
+            }
+            2 | 10 | 15 => { // FillRect | ModalBackdrop | TextCaret
+                push_quad(mut out, x, y, w, h, col)
+            }
+            3 => { // BorderRect
+                let bw = if val > 1.5 { 2.0 } else { 1.0 }
+                push_border(mut out, x, y, w, h, bw, col)
+            }
+            4 => { // ProgressBar
+                push_quad(mut out, x, y, w, h, col)
+                let fill_w = w * engine.fx.clamp_finite(val, 0.0, 1.0, 0.0)
+                push_quad(mut out, x + 1.0, y + 1.0, fill_w - 2.0, h - 2.0, acc)
+                push_border(mut out, x, y, w, h, 1.0, acc)
+            }
+            5 => { // LedPip
+                push_quad(mut out, x, y + 4.0, w, h - 8.0, col)
+            }
+            6 | 7 => { // SlotBezel | BadgePill
+                push_quad(mut out, x, y, w, h, col)
+                push_border(mut out, x, y, w, h, 1.0, acc)
+            }
+            11 => { // SliderTrack
+                push_quad(mut out, x, y + h * 0.4, w, 6.0, col)
+                let r = engine.fx.clamp_finite(val, 0.0, 1.0, 0.0)
+                push_quad(mut out, x, y + h * 0.4, w * r, 6.0, acc)
+                let kx = x + w * r - 4.0
+                push_quad(mut out, kx, y + h * 0.25, 8.0, h * 0.5, acc)
+            }
+            14 => { // TabPill
+                push_quad(mut out, x, y, w, h, col)
+                push_border(mut out, x, y, w, h, 1.0, acc)
+                if val > 0.5 { push_quad(mut out, x, y + h - 3.0, w, 3.0, acc) }
+            }
+            16 => { // SplitHandle
+                push_quad(mut out, x, y, w, h, col)
+                if aux_a == 0 {
+                    push_quad(mut out, x + w * 0.5 - 1.0, y + h * 0.35, 2.0, h * 0.3, acc)
+                } else {
+                    push_quad(mut out, x + w * 0.35, y + h * 0.5 - 1.0, w * 0.3, 2.0, acc)
+                }
+            }
+            17 => { // CheckboxBox
+                push_quad(mut out, x, y, w, h, ui.Color.srgb(0x0D, 0x13, 0x11, 1.0))
+                push_border(mut out, x, y, w, h, 1.5, acc)
+                if (aux_b & 1) != 0 {
+                    push_quad(mut out, x + 5.0, y + 5.0, w - 10.0, h - 10.0, col)
+                }
+            }
+            18 => { // TreeRow
+                push_quad(mut out, x, y, w, h, col)
+                if (aux_b & 1) != 0 {
+                    push_quad(mut out, x, y, 3.0, h, acc) // selection indicator strip
+                }
+                if (aux_b & 2) != 0 {
+                    let gx = x + val + 6.0
+                    let gy = y + h * 0.5 - 3.0
+                    push_quad(mut out, gx, gy, 6.0, 6.0, acc)
+                }
+            }
+            19 => { // DropdownBox
+                push_quad(mut out, x, y, w, h, col)
+                push_border(mut out, x, y, w, h, 1.2, acc)
+                push_quad(mut out, x + w - 14.0, y + h * 0.42, 8.0, 4.0, acc)
+            }
+            20 => { // DragField
+                push_quad(mut out, x, y, w, h, col)
+                push_border(mut out, x, y, w, h, 1.2, acc)
+                push_quad(mut out, x, y + h - 2.0, w, 2.0, acc)
+            }
+            _ => {}
+        }
+        emitted += 1
+    }
+    emitted
+}

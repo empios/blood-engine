@@ -155,13 +155,15 @@ Magic: `0x42554931`, ABI: `1`.
 
 | Kod | `DrawOp` | Kod | `DrawOp` | Kod | `DrawOp` |
 | --- | --- | --- | --- | --- | --- |
-| `1` | `PanelNineSlice` | `6` | `SlotBezel` | `11` | `SliderTrack` |
-| `2` | `FillRect` | `7` | `BadgePill` | `12` | `PushClip` |
-| `3` | `BorderRect` | `8` | `TextLabel` | `13` | `PopClip` |
-| `4` | `ProgressBar` | `9` | `IconGlyph` | `14` | `TabPill` |
-| `5` | `LedPip` | `10` | `ModalBackdrop` | `15` | `TextCaret` |
+| `1` | `PanelNineSlice` | `8` | `TextLabel` | `15` | `TextCaret` |
+| `2` | `FillRect` | `9` | `IconGlyph` | `16` | `SplitHandle` |
+| `3` | `BorderRect` | `10` | `ModalBackdrop` | `17` | `CheckboxBox` |
+| `4` | `ProgressBar` | `11` | `SliderTrack` | `18` | `TreeRow` |
+| `5` | `LedPip` | `12` | `PushClip` | `19` | `DropdownBox` |
+| `6` | `SlotBezel` | `13` | `PopClip` | `20` | `DragField` |
+| `7` | `BadgePill` | `14` | `TabPill` | — | — |
 
-> Dla `ScrollList` polecenia `PushClip (12)` i `PopClip (13)` są zawsze zbalansowane (weryfikowane przez `std.Tape`).
+> Dla `ScrollList` i `TreeView` polecenia `PushClip (12)` i `PopClip (13)` są zawsze zbalansowane (weryfikowane przez `std.Tape`). Kody `16..20` tłumaczone są zarówno przez [`web/ui/blood-ui.js`](../web/ui/blood-ui.js) (`renderBuiStream`), jak i przez natywny adapter [`games/native-host/src/bui_adapter.blood`](../games/native-host/src/bui_adapter.blood) (`BUI1 → pkg/ui`).
 
 ---
 

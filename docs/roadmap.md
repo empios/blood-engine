@@ -45,6 +45,12 @@ Ten dokument uczciwie oddziela to, co **już działa w czystym Blood (`caps: []`
 - [x] **Mgła odległościowa `Fog3D`** (`default_fog`, `blend_fog`, `project_mesh_fog`) w [`engine/src/render3d.blood`](../engine/src/render3d.blood) z przełącznikiem `Mgła [F]`.
 - [x] **Żywy `VoxelGrid3D` i rzeźbienie CSG w czasie rzeczywistym** (`l3d_raycast`, `l3d_hit_ptr`, `l3d_sculpt_at`, `l3d_set_fog`): celownik raycast HUD, klik = krater sferyczny, Shift+klik = postawienie bursztynowego bloku (testowane w `blood test`, `smoke-3d.mjs`, `native_host` i przeglądarce).
 
+### `v0.18` — Własny UI Kernel 2.0 i mostek `BUI1 → pkg/ui` *(zrobione)*
+- [x] **Metryki i glify bitmapowe bez DOM** ([`ui/src/font.blood`](../ui/src/font.blood)): `measure_text_px` (UTF-8 aware), `measure_line_height`, `glyph_row` (5×7), `emit_glyph_rects`.
+- [x] **Kontrolki edytorowe `engine_ui`** ([`ui/src/editor.blood`](../ui/src/editor.blood)): `SplitPane` (`16`), `Checkbox` (`17`), `TreeView` + `TreeFold` (`18`, zbalansowane `PushClip`/`PopClip`), `Dropdown` (`19`), `DragNumber` (`20`).
+- [x] **Jedna warstwa UI na WASM i Desktop:** `decodeBuiSnapshot` + `renderBuiStream` (`1..20`) w [`web/ui/blood-ui.js`](../web/ui/blood-ui.js) oraz natywny adapter [`games/native-host/src/bui_adapter.blood`](../games/native-host/src/bui_adapter.blood) (`BUI1 → pkg/ui` `View.tris`, `1017K` stripped ELF).
+
 ## Przed `1.0`
-- [ ] **Natywne okno GUI na desktopie Linux/macOS/Windows** z nagłówkami Wayland/XCB/xkbcommon/Vulkan + podpięcie natywnego audio (`pkg/audio`) i obsługi myszy/orbity kamery w `games/native-host/`.
-- [ ] **Tekstury/UV + sprzętowy rasteryzer GPU** (`pkg/gpu` / WebGL2) jako opcjonalny backend obok obecnego software `M3D1`.
+- [ ] **`v0.19` — Zintegrowany Edytor Silnika (`games/engine-editor/`) na własnym `engine_ui`:** `SceneTree` (`TreeView`), `Inspector` (`PropertyGrid`), viewport 2D/3D z `Play/Pause/Step`, `Undo/Redo` i formatem scen `.bscn`.
+- [ ] **`v0.20` — Backend GPU + tekstury/UV + audio pipeline** (`WebGL2` / `pkg/gpu` + `AssetRegistry` + `AudioMixer`).
+- [ ] **`v1.0` — Natywne okno desktopowe (Wayland/XCB/Vulkan + `pkg/audio`) + gra pokazowa zapisana w edytorze.**

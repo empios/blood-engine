@@ -253,3 +253,82 @@ test "TextInput supports ASCII, multi-byte UTF-8 Polish chars, cursor moves, and
     assert ti.len_bytes() == 1
     assert ti.is_valid_utf8()
 }
+
+test "bitmap font measures UTF-8 Polish width deterministically and emits glyph quads" {
+    let txt: Vec<u8> = Vec.with_capacity<u8>(6)
+    txt.push(65); txt.push(0xC5); txt.push(0x81); txt.push(66) // "AŁB" = 3 glyphs, 4 UTF-8 bytes
+    assert engine_ui.font.measure_text_px(txt.view_of(), 2) == 34.0
+    assert engine_ui.font.measure_line_height(2) == 20.0
+    assert engine_ui.font.max_chars_for_width(36.0, 2) >= 3
+    assert engine_ui.font.glyph_row(65, 0) == 0b01110 // 'A' top row
+
+    let cmds: Vec<engine_ui.widgets.UiDrawCmd> = Vec.with_capacity<engine_ui.widgets.UiDrawCmd>(32)
+    engine_ui.font.emit_glyph_rects(65, 10.0, 20.0, 2, 0xEBE6D6FF, mut cmds)
+    assert cmds.len() > 10
+}
+
+test "editor controls (SplitPane, Checkbox, TreeView, Dropdown, DragNumber) emit BUI1 ops 16..20" {
+    let th = engine_ui.theme.theme_by_id(.Bsl4)
+    let cmds: Vec<engine_ui.widgets.UiDrawCmd> = Vec.with_capacity<engine_ui.widgets.UiDrawCmd>(64)
+
+    // SplitPane (op 16)
+    let sp = engine_ui.editor.SplitPane.new(engine.physics.Rect2.new(0.0, 0.0, 1000.0, 600.0), 0.25, 120.0, 6.0, true)
+    let (r1, rh, r2) = sp.rects()
+    assert !engine_ui.layout.rects_overlap_strict(r1, r2) && !engine_ui.layout.rects_overlap_strict(r1, rh)
+    assert sp.pointer_event(rh.x + 2.0, 100.0, true)
+    assert sp.pointer_event(350.0, 100.0, true)
+    let _ = sp.pointer_event(350.0, 100.0, false)
+    assert sp.ratio > 0.30
+    sp.emit_draw_cmds(th, mut cmds)
+
+    // Checkbox (op 17)
+    let cb = engine_ui.editor.Checkbox.new(engine.physics.Rect2.new(10.0, 10.0, 24.0, 24.0), 5, false)
+    assert !cb.pointer_event(18.0, 18.0, true)
+    assert cb.pointer_event(18.0, 18.0, false) && cb.checked
+    cb.emit_draw_cmds(th, mut cmds)
+
+    // TreeView (PushClip, op 18, PopClip) with collapse hiding child
+    let tv = engine_ui.editor.TreeView.new(engine.physics.Rect2.new(0.0, 40.0, 220.0, 200.0), 24.0, 14.0, 8)
+    tv.add_node(1, -1, 0, 10, .Expanded)
+    tv.add_node(2, 1, 1, 11, .Leaf)
+    let vis: Vec<u64> = Vec.with_capacity<u64>(4)
+    tv.visible_indices(mut vis)
+    assert vis.len() == 2
+    assert tv.toggle_expand(1)
+    tv.visible_indices(mut vis)
+    assert vis.len() == 1
+    tv.emit_draw_cmds(th, mut cmds)
+
+    // Dropdown (op 19)
+    let dd = engine_ui.editor.Dropdown.new(engine.physics.Rect2.new(20.0, 260.0, 160.0, 28.0), 4)
+    dd.add_option(20); dd.add_option(21)
+    let _ = dd.pointer_event(50.0, 270.0, true)
+    assert dd.open
+    assert dd.pointer_event(50.0, 326.0, true) == .Some(1)
+    assert !dd.open && dd.selected_idx == 1
+    dd.emit_draw_cmds(th, mut cmds)
+
+    // DragNumber (op 20)
+    let dn = engine_ui.editor.DragNumber.new(engine.physics.Rect2.new(20.0, 320.0, 120.0, 26.0), 30, 5.0, 0.0, 10.0, 1.0)
+    let _ = dn.pointer_event(60.0, 330.0, true)
+    assert dn.pointer_event(140.0, 330.0, true)
+    assert dn.value > 5.0 && dn.value <= 10.0
+    let _ = dn.pointer_event(140.0, 330.0, false)
+    dn.emit_draw_cmds(th, mut cmds)
+
+    let snap = engine.snapshot.SnapshotBuf.new(128)
+    engine_ui.widgets.encode_ui_snapshot(cmds, .Bsl4, mut snap)
+    assert snap.get(0) == engine_ui.widgets.UI_SNAP_MAGIC
+    // Verify op codes 16..20 are emitted inside the BUI1 stream
+    let seen16 = false; let seen17 = false; let seen18 = false; let seen19 = false; let seen20 = false
+    for i in 0..snap.get(3).to_u64() {
+        let op = snap.get(4 + i * 10)
+        if op == 16 { seen16 = true }
+        if op == 17 { seen17 = true }
+        if op == 18 { seen18 = true }
+        if op == 19 { seen19 = true }
+        if op == 20 { seen20 = true }
+    }
+    assert seen16 && seen17 && seen18 && seen19 && seen20
+}
+

@@ -56,6 +56,11 @@ pub enum DrawOp {
     PopClip
     TabPill
     TextCaret
+    SplitHandle
+    CheckboxBox
+    TreeRow
+    DropdownBox
+    DragField
 }
 
 @derive(Copy, std.Eq, std.Show)
@@ -477,6 +482,11 @@ priv fn draw_op_code(op: DrawOp) -> u32 {
         .PopClip => 13
         .TabPill => 14
         .TextCaret => 15
+        .SplitHandle => 16
+        .CheckboxBox => 17
+        .TreeRow => 18
+        .DropdownBox => 19
+        .DragField => 20
     }
 }
 

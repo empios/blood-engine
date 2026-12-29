@@ -5,6 +5,7 @@ Package {
     caps: []
     deps: [
         Dep { name: "engine", source: .Path { path: "../../engine" }, caps: [] }
+        Dep { name: "engine_ui", source: .Path { path: "../../ui" }, caps: [] }
         Dep { name: "lab_3d", source: .Path { path: "../lab-3d" }, caps: [] }
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
         Dep { name: "ui.app", source: .Blood, allow_ffi: true }

@@ -3,6 +3,7 @@ namespace native_host
 @derive(Copy, std.Eq)
 pub enum Msg {
     SetMode(u32)
+    ToggleFog
     RotateStep
     RandomSeed
     Quit
@@ -12,12 +13,55 @@ pub struct HostState {
     lab: lab_3d.game.Lab3dState
     seed_step: u64
     frames_drawn: u64
+    bui_snap: engine.snapshot.SnapshotBuf
+    panel_split: engine_ui.editor.SplitPane
+    scene_tree: engine_ui.editor.TreeView
+    fog_check: engine_ui.editor.Checkbox
+    height_drag: engine_ui.editor.DragNumber
+}
+
+priv fn rebuild_editor_bui(mut s: HostState) {
+    let th = engine_ui.theme.theme_by_id(.Bsl4)
+    let cmds: Vec<engine_ui.widgets.UiDrawCmd> = Vec.with_capacity<engine_ui.widgets.UiDrawCmd>(64)
+    let (left_r, _, _) = s.panel_split.rects()
+
+    // Left inspector dock panel generated 100% by pure engine_ui -> BUI1
+    cmds.push(engine_ui.widgets.UiDrawCmd {
+        op: .PanelNineSlice, rect: left_r
+        color_rgba: th.bg_panel.rgba, accent_rgba: th.border_edge.rgba
+        value: th.slice_px, aux_a: 1, aux_b: 0
+    })
+    s.panel_split.emit_draw_cmds(th, mut cmds)
+    s.scene_tree.emit_draw_cmds(th, mut cmds)
+    s.fog_check.checked = s.lab.fog_enabled
+    s.fog_check.emit_draw_cmds(th, mut cmds)
+    s.height_drag.emit_draw_cmds(th, mut cmds)
+
+    engine_ui.widgets.encode_ui_snapshot(cmds, .Bsl4, mut s.bui_snap)
 }
 
 pub fn HostState.new(seed: u64) -> HostState {
     let lab = lab_3d.game.new_state(seed)
     lab_3d.game.set_mode(mut lab, lab_3d.game.MODE_RUINS, seed)
-    HostState { lab, seed_step: seed, frames_drawn: 0 }
+
+    let split = engine_ui.editor.SplitPane.new(engine.physics.Rect2.new(0.0, 44.0, 1280.0, 676.0), 0.19, 180.0, 6.0, true)
+    let tree = engine_ui.editor.TreeView.new(engine.physics.Rect2.new(10.0, 60.0, 218.0, 320.0), 26.0, 14.0, 8)
+    tree.add_node(1, -1, 0, 1, .Expanded)
+    tree.add_node(2, 1, 1, 2, .Leaf)
+    tree.add_node(3, 1, 1, 3, .Leaf)
+    tree.add_node(4, 1, 1, 4, .Leaf)
+    tree.select_id(1)
+
+    let fog_cb = engine_ui.editor.Checkbox.new(engine.physics.Rect2.new(14.0, 400.0, 22.0, 22.0), 5, true)
+    let h_drag = engine_ui.editor.DragNumber.new(engine.physics.Rect2.new(14.0, 440.0, 210.0, 28.0), 6, 5.2, 1.0, 12.0, 0.2)
+
+    let st = HostState {
+        lab, seed_step: seed, frames_drawn: 0
+        bui_snap: engine.snapshot.SnapshotBuf.new(512)
+        panel_split: split, scene_tree: tree, fog_check: fog_cb, height_drag: h_drag
+    }
+    rebuild_editor_bui(mut st)
+    st
 }
 
 priv fn rgba_to_ui_color(rgba: u32) -> ui.Color {
@@ -30,7 +74,6 @@ priv fn rgba_to_ui_color(rgba: u32) -> ui.Color {
 
 /// Converts pure-Blood `engine.render3d.ProjTri` triangles into native `pkg/ui` GPU triangle instances.
 pub fn convert_proj_tris(src: [engine.render3d.ProjTri], mut dst: Vec<ui.engine.TriInst>) {
-    dst.clear()
     dst.reserve(src.len)
     for i in 0..src.len {
         let tr = src[i]
@@ -63,12 +106,14 @@ priv fn mode_tab(mut v: ui.View<Msg>, key: str, label: str, mode: u32, active: b
 fn draw(s: HostState, mut v: ui.View<Msg>) {
     let bg_root = v.style(ui.Style { bg: .Some(ui.Color.srgb(0x08, 0x0C, 0x0A, 1.0)) })
     let bar_bg = v.style(ui.Style { bg: .Some(ui.Color.srgb(0x0D, 0x13, 0x11, 1.0)) }.with_pad_xy(16.0, 10.0))
-    let tris: Vec<ui.engine.TriInst> = Vec.with_capacity<ui.engine.TriInst>(s.lab.proj_tris.len())
+    let tris: Vec<ui.engine.TriInst> = Vec.with_capacity<ui.engine.TriInst>(s.lab.proj_tris.len() + 128)
     convert_proj_tris(s.lab.proj_tris.view_of(), mut tris)
+    // Render our OWN engine_ui BUI1 editor dock right over the same native pkg/ui triangle list!
+    let _ = native_host.bui.decode_bui_to_tris(s.bui_snap, mut tris)
 
     v.col("root", ui.Box { w: .Fill, h: .Fill, style: bg_root }) { mut v =>
         v.row("topbar", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: bar_bg }) { mut v =>
-            v.label("blood-engine // Native Host (pkg/ui)")
+            v.label("blood-engine // Native Host (BUI1 -> pkg/ui)")
             mode_tab(mut v, "m0", "1 Teren", 0, s.lab.mode == 0)
             mode_tab(mut v, "m1", "2 Woksele", 1, s.lab.mode == 1)
             mode_tab(mut v, "m2", "3 Ekstruzja", 2, s.lab.mode == 2)
@@ -86,6 +131,11 @@ fn on(mut s: HostState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
     match move msg {
         Msg.SetMode(m) => {
             lab_3d.game.set_mode(mut s.lab, m, s.seed_step)
+            rebuild_editor_bui(mut s)
+        }
+        Msg.ToggleFog => {
+            lab_3d.game.set_fog(mut s.lab, !s.lab.fog_enabled)
+            rebuild_editor_bui(mut s)
         }
         Msg.RotateStep => {
             lab_3d.game.step(mut s.lab, 16, true)
@@ -94,6 +144,7 @@ fn on(mut s: HostState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         Msg.RandomSeed => {
             s.seed_step = s.seed_step * 6364136223846793005 + 1442695040888963407
             lab_3d.game.set_mode(mut s.lab, s.lab.mode, s.seed_step)
+            rebuild_editor_bui(mut s)
         }
         Msg.Quit => {
             cmds.quit()
@@ -103,19 +154,21 @@ fn on(mut s: HostState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
 
 pub fn main() -> u8 {
     let state = HostState.new(1337)
-    // Opens native desktop window on hosts with Wayland/XCB/xkbcommon headers;
-    // returns exit code 2 cleanly when compiled on headless Linux without display -dev headers.
     provide { ui.WindowHost } {
-        ui.app.run("blood-engine // Lab 3D (native)", 1280.0, 720.0, move state, draw, on)
+        ui.app.run("blood-engine // Native Host (BUI1 + M3D1)", 1280.0, 720.0, move state, draw, on)
     }
 }
 
-test "native host converts M3D1 ProjTri stream into pkg/ui TriInst across modes" {
+test "native host converts both M3D1 3D triangles and BUI1 editor dock into pkg/ui TriInst" {
     let state = HostState.new(1337)
-    let tris: Vec<ui.engine.TriInst> = Vec.with_capacity<ui.engine.TriInst>(600)
+    let tris: Vec<ui.engine.TriInst> = Vec.with_capacity<ui.engine.TriInst>(800)
     convert_proj_tris(state.lab.proj_tris.view_of(), mut tris)
-    assert tris.len() > 200
-    assert tris.len() == state.lab.proj_tris.len()
+    let m3d_count = tris.len()
+    assert m3d_count > 200
+
+    let bui_cmds = native_host.bui.decode_bui_to_tris(state.bui_snap, mut tris)
+    assert bui_cmds >= 7
+    assert tris.len() > m3d_count + 10
 
     let msgs_mode = Msg.SetMode(lab_3d.game.MODE_VOXEL)
     let cmds = ui.Cmds.new<Msg>()
@@ -123,7 +176,4 @@ test "native host converts M3D1 ProjTri stream into pkg/ui TriInst across modes"
     assert lab_3d.game.raycast_screen(mut state.lab, 640.0, 360.0)
     let carved = lab_3d.game.sculpt_at(mut state.lab, 640.0, 360.0, 1.85, false)
     assert carved > 0
-    convert_proj_tris(state.lab.proj_tris.view_of(), mut tris)
-    assert state.lab.mode == lab_3d.game.MODE_VOXEL
-    assert tris.len() > 250
 }

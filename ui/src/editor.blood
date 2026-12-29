@@ -1,0 +1,431 @@
+namespace engine_ui.editor
+
+/// Draggable panel divider supporting horizontal (`vertical_split=false`) or vertical (`true`) docking layouts.
+@derive(Copy, std.Eq, std.Show)
+pub struct SplitPane {
+    bounds: engine.physics.Rect2
+    ratio: f32
+    min_px: f32
+    handle_px: f32
+    vertical_split: bool // true => left | right; false => top / bottom
+    hovered: bool
+    dragging: bool
+}
+
+pub fn SplitPane.new(bounds: engine.physics.Rect2, ratio: f32, min_px: f32, handle_px: f32, vertical_split: bool) -> SplitPane {
+    SplitPane {
+        bounds
+        ratio: engine.fx.clamp_finite(ratio, 0.08, 0.92, 0.25)
+        min_px: engine.fx.clamp_finite(min_px, 24.0, 480.0, 100.0)
+        handle_px: engine.fx.clamp_finite(handle_px, 2.0, 20.0, 6.0)
+        vertical_split
+        hovered: false
+        dragging: false
+    }
+}
+
+/// Computes exact non-overlapping `(first, handle, second)` rects inside `sp.bounds`.
+pub fn SplitPane.rects(sp: SplitPane) -> (engine.physics.Rect2, engine.physics.Rect2, engine.physics.Rect2) {
+    let b = sp.bounds
+    let span = if sp.vertical_split { b.w } else { b.h }
+    let avail = if span > sp.handle_px { span - sp.handle_px } else { 0.0 }
+    let max_first = if avail > sp.min_px { avail - sp.min_px } else { avail * 0.5 }
+    let min_first = if sp.min_px < max_first { sp.min_px } else { avail * 0.5 }
+    let first_sz = engine.fx.clamp_finite(avail * sp.ratio, min_first, max_first, avail * 0.5)
+    let second_sz = if avail > first_sz { avail - first_sz } else { 0.0 }
+    if sp.vertical_split {
+        let r1 = engine.physics.Rect2.new(b.x, b.y, first_sz, b.h)
+        let rh = engine.physics.Rect2.new(b.x + first_sz, b.y, sp.handle_px, b.h)
+        let r2 = engine.physics.Rect2.new(b.x + first_sz + sp.handle_px, b.y, second_sz, b.h)
+        (r1, rh, r2)
+    } else {
+        let r1 = engine.physics.Rect2.new(b.x, b.y, b.w, first_sz)
+        let rh = engine.physics.Rect2.new(b.x, b.y + first_sz, b.w, sp.handle_px)
+        let r2 = engine.physics.Rect2.new(b.x, b.y + first_sz + sp.handle_px, b.w, second_sz)
+        (r1, rh, r2)
+    }
+}
+
+pub fn SplitPane.pointer_event(mut sp: SplitPane, px: f32, py: f32, down: bool) -> bool {
+    let (_, rh, _) = sp.rects()
+    let hit = engine_ui.layout.rect_contains_point(rh, px, py)
+    sp.hovered = hit
+    if !down {
+        let was_drag = sp.dragging
+        sp.dragging = false
+        return was_drag
+    }
+    if hit && !sp.dragging {
+        sp.dragging = true
+    }
+    if sp.dragging {
+        let span = if sp.vertical_split { sp.bounds.w } else { sp.bounds.h }
+        let avail = if span > sp.handle_px { span - sp.handle_px } else { 1.0 }
+        let rel = if sp.vertical_split { px - sp.bounds.x } else { py - sp.bounds.y }
+        sp.ratio = engine.fx.clamp_finite(rel / avail, 0.08, 0.92, sp.ratio)
+        return true
+    }
+    false
+}
+
+pub fn SplitPane.emit_draw_cmds(sp: SplitPane, theme: engine_ui.theme.UiTheme, mut out: Vec<engine_ui.widgets.UiDrawCmd>) {
+    let (_, rh, _) = sp.rects()
+    let flags: u32 = (if sp.hovered { 1 } else { 0 }) | (if sp.dragging { 2 } else { 0 })
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .SplitHandle
+        rect: rh
+        color_rgba: if sp.dragging || sp.hovered { theme.bg_elevated.rgba } else { theme.border_edge.rgba }
+        accent_rgba: if sp.dragging { theme.accent_primary.rgba } else { theme.border_accent.rgba }
+        value: sp.ratio
+        aux_a: if sp.vertical_split { 0 } else { 1 }
+        aux_b: flags
+    })
+}
+
+/// Toggle / checkbox control emitting `DrawOp.CheckboxBox` (op 17).
+@derive(Copy, std.Eq, std.Show)
+pub struct Checkbox {
+    rect: engine.physics.Rect2
+    label_id: u32
+    checked: bool
+    hovered: bool
+    pressed: bool
+    enabled: bool
+}
+
+pub fn Checkbox.new(rect: engine.physics.Rect2, label_id: u32, checked: bool) -> Checkbox {
+    Checkbox { rect, label_id, checked, hovered: false, pressed: false, enabled: true }
+}
+
+pub fn Checkbox.pointer_event(mut cb: Checkbox, px: f32, py: f32, down: bool) -> bool {
+    if !cb.enabled { cb.hovered = false; cb.pressed = false; return false }
+    let hit = engine_ui.layout.rect_contains_point(cb.rect, px, py)
+    cb.hovered = hit
+    if down {
+        if hit && !cb.pressed { cb.pressed = true }
+        return false
+    }
+    let clicked = cb.pressed && hit
+    cb.pressed = false
+    if clicked { cb.checked = !cb.checked }
+    clicked
+}
+
+pub fn Checkbox.emit_draw_cmds(cb: Checkbox, theme: engine_ui.theme.UiTheme, mut out: Vec<engine_ui.widgets.UiDrawCmd>) {
+    let flags: u32 = (if cb.checked { 1 } else { 0 }) | (if cb.hovered { 2 } else { 0 }) | (if cb.enabled { 4 } else { 0 })
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .CheckboxBox
+        rect: cb.rect
+        color_rgba: if cb.checked { theme.accent_ok.rgba } else { theme.bg_void.rgba }
+        accent_rgba: if cb.hovered { theme.accent_primary.rgba } else { theme.border_edge.rgba }
+        value: if cb.checked { 1.0 } else { 0.0 }
+        aux_a: cb.label_id
+        aux_b: flags
+    })
+}
+
+/// Flat `TreeView` node suitable for mirroring `engine.scene.SceneTree` without nested pointers.
+@derive(Copy, std.Eq, std.Show)
+pub struct TreeNode {
+    id: u32
+    parent_id: i32 // -1 = root
+    depth: u32
+    label_id: u32
+    has_children: bool
+    expanded: bool
+    selected: bool
+}
+
+/// Clipped hierarchical `TreeView` emitting balanced `PushClip` / `PopClip` and `DrawOp.TreeRow` (op 18).
+pub struct TreeView {
+    viewport: engine.physics.Rect2
+    row_h: f32
+    indent_px: f32
+    scroll_y: f32
+    nodes: Vec<TreeNode>
+    hovered_id: i32
+}
+
+pub fn TreeView.new(viewport: engine.physics.Rect2, row_h: f32, indent_px: f32, capacity: u64) -> TreeView {
+    TreeView {
+        viewport
+        row_h: engine.fx.clamp_finite(row_h, 16.0, 48.0, 24.0)
+        indent_px: engine.fx.clamp_finite(indent_px, 8.0, 32.0, 14.0)
+        scroll_y: 0.0
+        nodes: Vec.with_capacity<TreeNode>(capacity)
+        hovered_id: -1
+    }
+}
+
+pub fn TreeView.clear(mut tv: TreeView) {
+    tv.nodes.clear()
+    tv.scroll_y = 0.0
+    tv.hovered_id = -1
+}
+
+/// Folding state for a `TreeView` node (avoids transposed boolean flags).
+@derive(Copy, std.Eq, std.Show)
+pub enum TreeFold {
+    Leaf
+    Expanded
+    Collapsed
+}
+
+pub fn TreeView.add_node(mut tv: TreeView, id: u32, parent_id: i32, depth: u32, label_id: u32, fold: TreeFold) {
+    let has_children = fold != .Leaf
+    let expanded = fold != .Collapsed
+    tv.nodes.push(TreeNode { id, parent_id, depth, label_id, has_children, expanded, selected: false })
+}
+
+priv fn node_expanded(tv: TreeView, target_id: i32) -> bool {
+    if target_id < 0 { return true }
+    let uid = target_id.to_u32()
+    for n in tv.nodes {
+        if n.id == uid { return n.expanded }
+    }
+    true
+}
+
+priv fn ancestor_collapsed(tv: TreeView, idx: u64) -> bool {
+    let cur = tv.nodes[idx].parent_id
+    let guard: u32 = 0
+    while cur >= 0 && guard < 16 {
+        let uid = cur.to_u32()
+        let found = for n in tv.nodes {
+            if n.id == uid {
+                if !n.expanded { return true }
+                cur = n.parent_id
+                break true
+            }
+        } else {
+            false
+        }
+        if !found { return false }
+        guard += 1
+    }
+    false
+}
+
+pub fn TreeView.visible_indices(tv: TreeView, mut out: Vec<u64>) {
+    out.clear()
+    for i in 0..tv.nodes.len() {
+        if !ancestor_collapsed(tv, i) {
+            out.push(i)
+        }
+    }
+}
+
+pub fn TreeView.toggle_expand(mut tv: TreeView, id: u32) -> bool {
+    for i in 0..tv.nodes.len() {
+        if tv.nodes[i].id == id && tv.nodes[i].has_children {
+            tv.nodes[i].expanded = !tv.nodes[i].expanded
+            return true
+        }
+    }
+    false
+}
+
+pub fn TreeView.select_id(mut tv: TreeView, id: u32) {
+    for i in 0..tv.nodes.len() {
+        tv.nodes[i].selected = tv.nodes[i].id == id
+    }
+}
+
+pub fn TreeView.pointer_event(mut tv: TreeView, px: f32, py: f32, down: bool) -> Option<u32> {
+    if !engine_ui.layout.rect_contains_point(tv.viewport, px, py) {
+        tv.hovered_id = -1
+        return .None
+    }
+    let vis: Vec<u64> = Vec.with_capacity<u64>(tv.nodes.len())
+    tv.visible_indices(mut vis)
+    let rel_y = (py - tv.viewport.y) + tv.scroll_y
+    if rel_y < 0.0 { return .None }
+    let row_i = (rel_y / tv.row_h).to_u64()
+    if row_i >= vis.len() { return .None }
+    let ni = vis[row_i]
+    let node = tv.nodes[ni]
+    tv.hovered_id = node.id.to_i32()
+    if !down { return .None }
+    let arrow_end = tv.viewport.x + node.depth.to_f32() * tv.indent_px + 18.0
+    if node.has_children && px <= arrow_end {
+        tv.nodes[ni].expanded = !tv.nodes[ni].expanded
+        return .None
+    }
+    tv.select_id(node.id)
+    .Some(node.id)
+}
+
+pub fn TreeView.emit_draw_cmds(tv: TreeView, theme: engine_ui.theme.UiTheme, mut out: Vec<engine_ui.widgets.UiDrawCmd>) {
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .PushClip, rect: tv.viewport
+        color_rgba: 0, accent_rgba: 0, value: 0.0, aux_a: 0, aux_b: 0
+    })
+    let vis: Vec<u64> = Vec.with_capacity<u64>(tv.nodes.len())
+    tv.visible_indices(mut vis)
+    for row_i in 0..vis.len() {
+        let n = tv.nodes[vis[row_i]]
+        let ry = tv.viewport.y + row_i.to_f32() * tv.row_h - tv.scroll_y
+        if ry + tv.row_h < tv.viewport.y || ry > tv.viewport.y + tv.viewport.h { continue }
+        let hovered = tv.hovered_id >= 0 && tv.hovered_id.to_u32() == n.id
+        let flags: u32 = (if n.selected { 1 } else { 0 })
+            | (if n.has_children { 2 } else { 0 })
+            | (if n.expanded { 4 } else { 0 })
+            | (if hovered { 8 } else { 0 })
+        out.push(engine_ui.widgets.UiDrawCmd {
+            op: .TreeRow
+            rect: engine.physics.Rect2.new(tv.viewport.x, ry, tv.viewport.w, tv.row_h)
+            color_rgba: if n.selected { theme.surface_3.rgba } else if hovered { theme.bg_elevated.rgba } else { theme.bg_panel.rgba }
+            accent_rgba: if n.selected { theme.accent_primary.rgba } else { theme.text_secondary.rgba }
+            value: n.depth.to_f32() * tv.indent_px
+            aux_a: n.label_id
+            aux_b: flags
+        })
+    }
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .PopClip, rect: tv.viewport
+        color_rgba: 0, accent_rgba: 0, value: 0.0, aux_a: 0, aux_b: 0
+    })
+}
+
+/// Compact select/dropdown control emitting `DrawOp.DropdownBox` (op 19).
+pub struct Dropdown {
+    rect: engine.physics.Rect2
+    option_labels: Vec<u32>
+    selected_idx: u32
+    open: bool
+    hovered: bool
+    focused: bool
+}
+
+pub fn Dropdown.new(rect: engine.physics.Rect2, capacity: u64) -> Dropdown {
+    Dropdown {
+        rect
+        option_labels: Vec.with_capacity<u32>(capacity)
+        selected_idx: 0
+        open: false
+        hovered: false
+        focused: false
+    }
+}
+
+pub fn Dropdown.add_option(mut dd: Dropdown, label_id: u32) {
+    dd.option_labels.push(label_id)
+}
+
+pub fn Dropdown.pointer_event(mut dd: Dropdown, px: f32, py: f32, down: bool) -> Option<u32> {
+    let head_hit = engine_ui.layout.rect_contains_point(dd.rect, px, py)
+    dd.hovered = head_hit
+    if !down { return .None }
+    if head_hit {
+        dd.open = !dd.open
+        return .None
+    }
+    if dd.open {
+        let opt_h = dd.rect.h
+        for i in 0..dd.option_labels.len() {
+            let oy = dd.rect.y + dd.rect.h + i.to_f32() * opt_h
+            let r = engine.physics.Rect2.new(dd.rect.x, oy, dd.rect.w, opt_h)
+            if engine_ui.layout.rect_contains_point(r, px, py) {
+                dd.selected_idx = i.to_u32()
+                dd.open = false
+                return .Some(dd.selected_idx)
+            }
+        }
+        dd.open = false
+    }
+    .None
+}
+
+pub fn Dropdown.emit_draw_cmds(dd: Dropdown, theme: engine_ui.theme.UiTheme, mut out: Vec<engine_ui.widgets.UiDrawCmd>) {
+    let flags: u32 = (if dd.open { 1 } else { 0 }) | (if dd.hovered { 2 } else { 0 }) | (if dd.focused { 4 } else { 0 })
+    let cur_lbl: u32 = if dd.selected_idx.to_u64() < dd.option_labels.len() { dd.option_labels[dd.selected_idx.to_u64()] } else { 0 }
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .DropdownBox, rect: dd.rect
+        color_rgba: theme.bg_elevated.rgba
+        accent_rgba: if dd.open || dd.focused { theme.accent_primary.rgba } else { theme.border_edge.rgba }
+        value: dd.selected_idx.to_f32()
+        aux_a: cur_lbl
+        aux_b: flags
+    })
+    if dd.open {
+        for i in 0..dd.option_labels.len() {
+            let oy = dd.rect.y + dd.rect.h + i.to_f32() * dd.rect.h
+            let sel = i.to_u32() == dd.selected_idx
+            out.push(engine_ui.widgets.UiDrawCmd {
+                op: .FillRect
+                rect: engine.physics.Rect2.new(dd.rect.x, oy, dd.rect.w, dd.rect.h)
+                color_rgba: if sel { theme.surface_3.rgba } else { theme.bg_panel.rgba }
+                accent_rgba: theme.accent_primary.rgba
+                value: if sel { 1.0 } else { 0.0 }
+                aux_a: dd.option_labels[i]
+                aux_b: 0
+            })
+        }
+    }
+}
+
+/// Godot-style scrubbable numeric inspector field emitting `DrawOp.DragField` (op 20).
+@derive(Copy, std.Eq, std.Show)
+pub struct DragNumber {
+    rect: engine.physics.Rect2
+    label_id: u32
+    value: f32
+    min_val: f32
+    max_val: f32
+    step: f32
+    dragging: bool
+    hovered: bool
+    focused: bool
+    start_x: f32
+    start_val: f32
+}
+
+pub fn DragNumber.new(rect: engine.physics.Rect2, label_id: u32, value: f32, min_val: f32, max_val: f32, step: f32) -> DragNumber {
+    let lo = if std.f32.is_finite(min_val) { min_val } else { -1000.0 }
+    let hi = if std.f32.is_finite(max_val) && max_val >= lo { max_val } else { lo + 100.0 }
+    let st = engine.fx.clamp_finite(step, 0.001, 1000.0, 0.1)
+    DragNumber {
+        rect, label_id
+        value: engine.fx.clamp_finite(value, lo, hi, lo)
+        min_val: lo, max_val: hi, step: st
+        dragging: false, hovered: false, focused: false
+        start_x: 0.0, start_val: engine.fx.clamp_finite(value, lo, hi, lo)
+    }
+}
+
+pub fn DragNumber.pointer_event(mut dn: DragNumber, px: f32, py: f32, down: bool) -> bool {
+    let hit = engine_ui.layout.rect_contains_point(dn.rect, px, py)
+    dn.hovered = hit
+    if !down {
+        let was_drag = dn.dragging
+        dn.dragging = false
+        return was_drag
+    }
+    if !dn.dragging && hit {
+        dn.dragging = true
+        dn.start_x = if std.f32.is_finite(px) { px } else { 0.0 }
+        dn.start_val = dn.value
+        return false
+    }
+    if dn.dragging && std.f32.is_finite(px) {
+        let delta = (px - dn.start_x) * dn.step * 0.25
+        let next = engine.fx.clamp_finite(dn.start_val + delta, dn.min_val, dn.max_val, dn.value)
+        let changed = next != dn.value
+        dn.value = next
+        return changed
+    }
+    false
+}
+
+pub fn DragNumber.emit_draw_cmds(dn: DragNumber, theme: engine_ui.theme.UiTheme, mut out: Vec<engine_ui.widgets.UiDrawCmd>) {
+    let flags: u32 = (if dn.dragging { 1 } else { 0 }) | (if dn.hovered { 2 } else { 0 }) | (if dn.focused { 4 } else { 0 })
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .DragField
+        rect: dn.rect
+        color_rgba: if dn.dragging { theme.surface_3.rgba } else { theme.bg_void.rgba }
+        accent_rgba: if dn.dragging || dn.hovered { theme.accent_primary.rgba } else { theme.border_edge.rgba }
+        value: engine.fx.clamp_finite(dn.value, dn.min_val, dn.max_val, dn.min_val)
+        aux_a: dn.label_id
+        aux_b: flags
+    })
+}
