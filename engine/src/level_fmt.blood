@@ -1,0 +1,217 @@
+namespace engine.level_fmt
+
+pub const LEVEL_MAGIC: u32 = 0x424C564C // "BLVL"
+pub const LEVEL_VERSION: u32 = 1
+pub const MAX_LEVEL_OBJECTS: u64 = 512
+
+// Canonical object kinds serialized inside "BLVL" payloads
+pub const OBJ_PLAYER: u32 = 1
+pub const OBJ_EXIT: u32 = 2
+pub const OBJ_CRATE: u32 = 3
+pub const OBJ_ORB: u32 = 4
+pub const OBJ_ENEMY_SPAWN: u32 = 5
+pub const OBJ_TRIGGER: u32 = 6
+pub const OBJ_TARGET: u32 = 7
+
+/// Placed entity/spawner/trigger entry inside a serialized `"BLVL"` level (24 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct LevelObject {
+    kind: u32
+    x: f32
+    y: f32
+    w: f32
+    h: f32
+    param: u32
+}
+
+/// Complete serializable level containing a `TileMap2D` grid and flat object list.
+pub struct LevelData {
+    map: engine.tilemap.TileMap2D
+    objects: Vec<LevelObject>
+}
+
+pub fn LevelData.new(width: u32, height: u32, tile_size: f32) -> LevelData {
+    LevelData {
+        map: engine.tilemap.TileMap2D.new(width, height, tile_size)
+        objects: Vec.with_capacity<LevelObject>(32)
+    }
+}
+
+pub fn LevelData.add_object(mut lvl: LevelData, obj: LevelObject) -> bool {
+    if lvl.objects.len() >= MAX_LEVEL_OBJECTS { return false }
+    let safe = LevelObject {
+        kind: obj.kind
+        x: engine.fx.clamp_finite(obj.x, -100000.0, 100000.0, 0.0)
+        y: engine.fx.clamp_finite(obj.y, -100000.0, 100000.0, 0.0)
+        w: engine.fx.clamp_finite(obj.w, 0.0, 10000.0, 0.0)
+        h: engine.fx.clamp_finite(obj.h, 0.0, 10000.0, 0.0)
+        param: obj.param
+    }
+    lvl.objects.push(safe)
+    true
+}
+
+pub fn LevelData.find_first(lvl: LevelData, kind: u32) -> Option<LevelObject> {
+    for obj in lvl.objects {
+        if obj.kind == kind { return .Some(obj) }
+    }
+    .None
+}
+
+pub fn LevelData.count_kind(lvl: LevelData, kind: u32) -> u32 {
+    let c: u32 = 0
+    for obj in lvl.objects {
+        if obj.kind == kind { c += 1 }
+    }
+    c
+}
+
+priv fn pack_cell(tile_id: u32, flags: u8) -> u32 {
+    (tile_id & 0x00FF_FFFF) | (flags.to_u32() << 24)
+}
+
+priv fn unpack_tile_id(word: u32) -> u32 {
+    word & 0x00FF_FFFF
+}
+
+priv fn unpack_flags(word: u32) -> u8 {
+    ((word >> 24) & 0xFF).to_u8()
+}
+
+priv fn compute_blvl_hash(words: [u32], width: u32, height: u32, tile_size_bits: u32, obj_count: u32) -> u64 {
+    let h = engine.rng.Hasher.new()
+    h.u32(LEVEL_MAGIC)
+    h.u32(LEVEL_VERSION)
+    h.u32(width)
+    h.u32(height)
+    h.u32(tile_size_bits)
+    h.u32(obj_count)
+    for i in 8..words.len {
+        h.u32(words[i])
+    }
+    h.finish()
+}
+
+/// Encodes `LevelData` into flat `u32` words:
+/// [0]=BLVL, [1]=version, [2]=w, [3]=h, [4]=tile_size_bits, [5]=obj_count, [6]=hash_lo, [7]=hash_hi,
+/// followed by `w*h` packed cell words and `obj_count * 6` object words.
+pub fn encode_level(lvl: LevelData, mut out: Vec<u32>) {
+    out.clear()
+    let w = lvl.map.width
+    let h = lvl.map.height
+    let cell_n = w.to_u64() * h.to_u64()
+    let obj_n = lvl.objects.len()
+    let total = 8 + cell_n + obj_n * 6
+    out.reserve(total)
+
+    let ts_safe = engine.fx.clamp_finite(lvl.map.tile_size, 1.0, 512.0, 32.0)
+    let ts_bits = std.f32.to_bits(ts_safe)
+
+    out.push(LEVEL_MAGIC)
+    out.push(LEVEL_VERSION)
+    out.push(w)
+    out.push(h)
+    out.push(ts_bits)
+    out.push(obj_n.to_u32())
+    out.push(0) // hash_lo placeholder
+    out.push(0) // hash_hi placeholder
+
+    for cy in 0..h.to_i32() {
+        for cx in 0..w.to_i32() {
+            out.push(pack_cell(lvl.map.get_tile(cx, cy), lvl.map.get_flags(cx, cy)))
+        }
+    }
+    for obj in lvl.objects {
+        out.push(obj.kind)
+        out.push(std.f32.to_bits(engine.fx.clamp_finite(obj.x, -100000.0, 100000.0, 0.0)))
+        out.push(std.f32.to_bits(engine.fx.clamp_finite(obj.y, -100000.0, 100000.0, 0.0)))
+        out.push(std.f32.to_bits(engine.fx.clamp_finite(obj.w, 0.0, 10000.0, 0.0)))
+        out.push(std.f32.to_bits(engine.fx.clamp_finite(obj.h, 0.0, 10000.0, 0.0)))
+        out.push(obj.param)
+    }
+
+    let digest = compute_blvl_hash(out.view_of(), w, h, ts_bits, obj_n.to_u32())
+    out[6] = (digest & 0xFFFF_FFFF).to_u32()
+    out[7] = ((digest >> 32) & 0xFFFF_FFFF).to_u32()
+}
+
+/// Encodes `LevelData` as explicit little-endian bytes for portable `.blvl` files.
+pub fn encode_level_bytes(lvl: LevelData, mut out: Vec<u8>) {
+    out.clear()
+    let words: Vec<u32> = Vec.with_capacity<u32>(64)
+    encode_level(lvl, mut words)
+    out.reserve(words.len() * 4)
+    for w in words {
+        out.push((w & 0xFF).to_u8())
+        out.push(((w >> 8) & 0xFF).to_u8())
+        out.push(((w >> 16) & 0xFF).to_u8())
+        out.push(((w >> 24) & 0xFF).to_u8())
+    }
+}
+
+/// Validates `"BLVL"` magic, version, dimensions, exact length, finite floats, and FNV-1a checksum.
+pub fn decode_level(words: [u32]) -> Option<LevelData> {
+    if words.len < 8 { return .None }
+    if words[0] != LEVEL_MAGIC { return .None }
+    if words[1] != LEVEL_VERSION { return .None }
+
+    let w = words[2]
+    let h = words[3]
+    if w == 0 || w > 128 || h == 0 || h > 128 { return .None }
+
+    let ts_bits = words[4]
+    let ts = std.f32.from_bits(ts_bits)
+    if !std.f32.is_finite(ts) || ts < 1.0 || ts > 512.0 { return .None }
+
+    let obj_n = words[5].to_u64()
+    if obj_n > MAX_LEVEL_OBJECTS { return .None }
+
+    let cell_n = w.to_u64() * h.to_u64()
+    let expected = 8 + cell_n + obj_n * 6
+    if words.len != expected { return .None }
+
+    let stored = words[6].to_u64() | (words[7].to_u64() << 32)
+    let actual = compute_blvl_hash(words, w, h, ts_bits, obj_n.to_u32())
+    if stored != actual { return .None }
+
+    let lvl = LevelData.new(w, h, ts)
+    let off: u64 = 8
+    for cy in 0..h.to_i32() {
+        for cx in 0..w.to_i32() {
+            let packed = words[off]
+            off += 1
+            lvl.map.set_cell(cx, cy, unpack_tile_id(packed), unpack_flags(packed))
+        }
+    }
+    for _ in 0..obj_n {
+        let kind = words[off]
+        let x = std.f32.from_bits(words[off + 1])
+        let y = std.f32.from_bits(words[off + 2])
+        let ow = std.f32.from_bits(words[off + 3])
+        let oh = std.f32.from_bits(words[off + 4])
+        let param = words[off + 5]
+        off += 6
+        if !std.f32.is_finite(x) || !std.f32.is_finite(y) || !std.f32.is_finite(ow) || !std.f32.is_finite(oh) {
+            return .None
+        }
+        let _ = lvl.add_object(LevelObject { kind, x, y, w: ow, h: oh, param })
+    }
+    .Some(lvl)
+}
+
+/// Decodes explicit little-endian `.blvl` bytes with strict integrity verification.
+pub fn decode_level_bytes(bytes: [u8]) -> Option<LevelData> {
+    if bytes.len < 32 || (bytes.len % 4) != 0 { return .None }
+    let wc = bytes.len / 4
+    let words: Vec<u32> = Vec.with_capacity<u32>(wc)
+    words.reserve(wc)
+    for i in 0..wc {
+        let o = i * 4
+        let v = bytes[o].to_u32()
+            | (bytes[o + 1].to_u32() << 8)
+            | (bytes[o + 2].to_u32() << 16)
+            | (bytes[o + 3].to_u32() << 24)
+        words.push(v)
+    }
+    decode_level(words.view_of())
+}

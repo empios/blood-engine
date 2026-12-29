@@ -44,6 +44,9 @@ Rdzeń `engine/` (`caps: []`) oddziela symulację i scenę od konkretnego backen
 | `AStarGrid2D` (point-to-point A*) | [`engine/src/astar.blood`](../engine/src/astar.blood) | Ważony A* z kolejką min-heap, unikaniem `TF_HAZARD` i blokadą ściskania narożników na przekątnych. |
 | Steering / Boids AI | [`engine/src/steering.blood`](../engine/src/steering.blood) | `seek`, `flee`, `arrive`, `pursuit`, `evade`, `wander`, `cohesion`, `alignment`, `truncate` bez `libm`. |
 | `Joint2D` / One-Way & Moving Platforms | [`engine/src/joints.blood`](../engine/src/joints.blood) | `DistanceJoint`, `SpringJoint` (Hooke + tłumienie), `should_collide_one_way` i `MovingPlatform` (ping-pong carry). |
+| `PackedScene` / Level Format (`"BLVL"`) | [`engine/src/level_fmt.blood`](../engine/src/level_fmt.blood), [`web/editor.html`](../web/editor.html) | Binarny format `"BLVL"` v1 (mapa `TileMap2D`, `LevelObject`, LE bytes, FNV-1a) z przeglądarkowym edytorem eksportującym `.blvl` i kod Blood. |
+| `TranslationServer` / `i18n` | [`engine/src/i18n.blood`](../engine/src/i18n.blood) | Indeksowana tabela PL/EN (`LocaleTable.tr`, fallback EN, zero-alloc `tr_index`). |
+| `Performance` / Frame Profiler | [`engine/src/debug.blood`](../engine/src/debug.blood) | `ProfilerRing` (`min`/`avg`/`max`/`p95`, `fps_est`, `budget_overruns`, piki encji/par kolizji/cząsteczek). |
 | `RandomNumberGenerator` | [`engine/src/rng.blood`](../engine/src/rng.blood) | Deterministyczny SplitMix64, Fisher-Yates, efekt `RngSource` i hasher FNV-1a pod replaye. |
 
 ## Dwa backendy — jedna gra

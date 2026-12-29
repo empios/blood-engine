@@ -520,6 +520,57 @@ test "prop: MovingPlatform stays strictly inside its endpoint segment across arb
     }
 }
 
+test "prop: BLVL level_fmt round-trips arbitrary maps and rejects any single-bit flip" (_seed: u64, mut t: std.Tape) {
+    let w = (t.pick(12) + 4).to_u32()
+    let h = (t.pick(10) + 4).to_u32()
+    let lvl = engine.level_fmt.LevelData.new(w, h, 32.0)
+    for ty in 0..h.to_i32() {
+        for tx in 0..w.to_i32() {
+            let r = t.pick(5)
+            if r == 1 { lvl.map.set_cell(tx, ty, 1, engine.tilemap.TF_SOLID) }
+            else if r == 2 { lvl.map.set_cell(tx, ty, 2, engine.tilemap.TF_HAZARD) }
+        }
+    }
+    let obj_n = t.pick(6)
+    for i in 0..obj_n {
+        let _ = lvl.add_object(engine.level_fmt.LevelObject {
+            kind: (t.pick(6) + 1).to_u32()
+            x: t.pick(600).to_f32()
+            y: t.pick(400).to_f32()
+            w: 16.0 + t.pick(48).to_f32()
+            h: 16.0 + t.pick(48).to_f32()
+            param: i.to_u32()
+        })
+    }
+    let words: Vec<u32> = Vec.with_capacity<u32>(256)
+    engine.level_fmt.encode_level(lvl, mut words)
+    let dec = engine.level_fmt.decode_level(words.view_of())
+    assert dec is .Some(d) && d.map.width == w && d.map.height == h && d.objects.len() == obj_n
+
+    // Corrupt a random word inside the payload -> decode must always reject
+    let idx = 8 + t.pick(words.len() - 8)
+    words[idx] = words[idx] ^ 0x0000_0001
+    assert engine.level_fmt.decode_level(words.view_of()).is_none()
+}
+
+test "prop: ProfilerRing keeps stats ordered, bounded, and strictly finite across spikes" (_seed: u64, mut t: std.Tape) {
+    let pr = engine.debug.ProfilerRing.new(8 + t.pick(24), 16.67)
+    let n = t.pick(40) + 1
+    for i in 0..n {
+        let ms = if t.pick(8) == 0 { 9999.0 } else { t.pick(40).to_f32() * 0.5 }
+        pr.push(engine.debug.FrameStats {
+            frame_ms: ms, entities: i.to_u32(), bodies: 4, collision_pairs: t.pick(30).to_u32(), particles: t.pick(200).to_u32(), draw_cmds: 10
+        })
+    }
+    assert pr.is_finite()
+    let s = pr.summary()
+    assert std.f32.is_finite(s.avg_ms) && std.f32.is_finite(s.p95_ms) && std.f32.is_finite(s.fps_est)
+    assert s.min_ms <= s.avg_ms + 0.01
+    assert s.avg_ms <= s.max_ms + 0.01
+    assert s.min_ms <= s.p95_ms + 0.01
+    assert s.p95_ms <= s.max_ms + 0.01
+}
+
 
 
 

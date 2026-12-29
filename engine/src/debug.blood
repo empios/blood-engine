@@ -1,0 +1,162 @@
+namespace engine.debug
+
+/// Single-frame telemetry snapshot pushed into `ProfilerRing` (24 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct FrameStats {
+    frame_ms: f32
+    entities: u32
+    bodies: u32
+    collision_pairs: u32
+    particles: u32
+    draw_cmds: u32
+}
+
+/// Aggregated ring-buffer profiler metrics (40 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct ProfilerSummary {
+    avg_ms: f32
+    min_ms: f32
+    max_ms: f32
+    p95_ms: f32
+    fps_est: f32
+    sample_count: u32
+    peak_entities: u32
+    peak_pairs: u32
+    peak_particles: u32
+    budget_overruns: u32
+}
+
+/// Fixed-capacity ring buffer capturing deterministic frame times and engine counters.
+pub struct ProfilerRing {
+    cap: u64
+    samples: Vec<f32>
+    head: u64
+    count: u64
+    budget_ms: f32
+    budget_overruns: u32
+    peak_entities: u32
+    peak_pairs: u32
+    peak_particles: u32
+    last: FrameStats
+}
+
+pub fn ProfilerRing.new(capacity: u64, budget_ms: f32) -> ProfilerRing {
+    let cap = if capacity < 8 { 8 } else if capacity > 256 { 256 } else { capacity }
+    let samples = Vec.with_capacity<f32>(cap)
+    samples.reserve(cap)
+    for _ in 0..cap {
+        samples.push(0.0)
+    }
+    ProfilerRing {
+        cap
+        samples
+        head: 0
+        count: 0
+        budget_ms: engine.fx.clamp_finite(budget_ms, 1.0, 200.0, 16.67)
+        budget_overruns: 0
+        peak_entities: 0
+        peak_pairs: 0
+        peak_particles: 0
+        last: FrameStats { frame_ms: 0.0, entities: 0, bodies: 0, collision_pairs: 0, particles: 0, draw_cmds: 0 }
+    }
+}
+
+pub fn ProfilerRing.reset(mut pr: ProfilerRing) {
+    pr.head = 0
+    pr.count = 0
+    pr.budget_overruns = 0
+    pr.peak_entities = 0
+    pr.peak_pairs = 0
+    pr.peak_particles = 0
+    pr.last = FrameStats { frame_ms: 0.0, entities: 0, bodies: 0, collision_pairs: 0, particles: 0, draw_cmds: 0 }
+    for i in 0..pr.samples.len() {
+        pr.samples[i] = 0.0
+    }
+}
+
+pub fn ProfilerRing.push(mut pr: ProfilerRing, stats: FrameStats) {
+    let safe_ms = engine.fx.clamp_finite(stats.frame_ms, 0.0, 1000.0, 0.0)
+    pr.samples[pr.head] = safe_ms
+    pr.head = (pr.head + 1) % pr.cap
+    if pr.count < pr.cap {
+        pr.count += 1
+    }
+    if safe_ms > pr.budget_ms {
+        pr.budget_overruns += 1
+    }
+    if stats.entities > pr.peak_entities { pr.peak_entities = stats.entities }
+    if stats.collision_pairs > pr.peak_pairs { pr.peak_pairs = stats.collision_pairs }
+    if stats.particles > pr.peak_particles { pr.peak_particles = stats.particles }
+    pr.last = FrameStats {
+        frame_ms: safe_ms
+        entities: stats.entities
+        bodies: stats.bodies
+        collision_pairs: stats.collision_pairs
+        particles: stats.particles
+        draw_cmds: stats.draw_cmds
+    }
+}
+
+pub fn ProfilerRing.latest(pr: ProfilerRing) -> FrameStats {
+    pr.last
+}
+
+pub fn ProfilerRing.is_finite(pr: ProfilerRing) -> bool {
+    if !std.f32.is_finite(pr.budget_ms) || !std.f32.is_finite(pr.last.frame_ms) {
+        return false
+    }
+    for s in pr.samples {
+        if !std.f32.is_finite(s) { return false }
+    }
+    true
+}
+
+pub fn ProfilerRing.summary(pr: ProfilerRing) -> ProfilerSummary {
+    if pr.count == 0 {
+        return ProfilerSummary {
+            avg_ms: 0.0, min_ms: 0.0, max_ms: 0.0, p95_ms: 0.0, fps_est: 0.0
+            sample_count: 0
+            peak_entities: pr.peak_entities
+            peak_pairs: pr.peak_pairs
+            peak_particles: pr.peak_particles
+            budget_overruns: pr.budget_overruns
+        }
+    }
+
+    let sorted: Vec<f32> = Vec.with_capacity<f32>(pr.count)
+    sorted.reserve(pr.count)
+    let sum: f32 = 0.0
+    for i in 0..pr.count {
+        let v = pr.samples[i]
+        sorted.push(v)
+        sum += v
+    }
+
+    // Insertion sort on scratch copy (cap <= 256, zero mutation of ring order)
+    for i in 1..sorted.len() {
+        let key = sorted[i]
+        let j = i
+        while j > 0 && sorted[j - 1] > key {
+            sorted[j] = sorted[j - 1]
+            j -= 1
+        }
+        sorted[j] = key
+    }
+
+    let n = sorted.len()
+    let min_ms = sorted[0]
+    let max_ms = sorted[n - 1]
+    let avg_ms = sum / n.to_f32()
+    let p95_idx = ((n - 1) * 95) / 100
+    let p95_ms = sorted[p95_idx]
+    let fps_est = if avg_ms > 0.01 { 1000.0 / avg_ms } else { 0.0 }
+
+    ProfilerSummary {
+        avg_ms, min_ms, max_ms, p95_ms, fps_est
+        sample_count: n.to_u32()
+        peak_entities: pr.peak_entities
+        peak_pairs: pr.peak_pairs
+        peak_particles: pr.peak_particles
+        budget_overruns: pr.budget_overruns
+    }
+}

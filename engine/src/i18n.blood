@@ -1,0 +1,127 @@
+namespace engine.i18n
+
+@derive(Copy, std.Eq, std.Show)
+pub enum Locale {
+    En
+    Pl
+}
+
+pub fn locale_to_u32(loc: Locale) -> u32 {
+    match loc {
+        .En => 0
+        .Pl => 1
+    }
+}
+
+pub fn locale_from_u32(code: u32) -> Locale {
+    match code {
+        1 => .Pl
+        _ => .En
+    }
+}
+
+// Canonical built-in string IDs shared by engine menus, HUDs, and tools
+pub const STR_PLAY: u32 = 1
+pub const STR_PAUSE: u32 = 2
+pub const STR_RESUME: u32 = 3
+pub const STR_RESTART: u32 = 4
+pub const STR_SETTINGS: u32 = 5
+pub const STR_CLOSE: u32 = 6
+pub const STR_BACK: u32 = 7
+pub const STR_MUSIC: u32 = 8
+pub const STR_SFX: u32 = 9
+pub const STR_VOLUME: u32 = 10
+pub const STR_VICTORY: u32 = 11
+pub const STR_DEFEAT: u32 = 12
+pub const STR_SAVE: u32 = 13
+pub const STR_LOAD: u32 = 14
+pub const STR_EDITOR: u32 = 15
+pub const STR_EXPORT: u32 = 16
+pub const STR_IMPORT: u32 = 17
+pub const STR_CLEAR: u32 = 18
+
+pub struct StringEntry {
+    key: u32
+    en: str
+    pl: str
+}
+
+/// Zero-allocation-per-frame indexed localization table supporting PL/EN lookup with fallback.
+pub struct LocaleTable {
+    locale: Locale
+    entries: Vec<StringEntry>
+}
+
+pub fn LocaleTable.new(locale: Locale, capacity: u64) -> LocaleTable {
+    LocaleTable {
+        locale
+        entries: Vec.with_capacity<StringEntry>(capacity)
+    }
+}
+
+pub fn LocaleTable.set_locale(mut tbl: LocaleTable, locale: Locale) {
+    tbl.locale = locale
+}
+
+pub fn LocaleTable.add(mut tbl: LocaleTable, key: u32, en: str, pl: str) {
+    for i in 0..tbl.entries.len() {
+        if tbl.entries[i].key == key {
+            tbl.entries[i] = StringEntry { key, en: en.clone(), pl: pl.clone() }
+            return
+        }
+    }
+    tbl.entries.push(StringEntry { key, en: en.clone(), pl: pl.clone() })
+}
+
+pub fn LocaleTable.len(tbl: LocaleTable) -> u64 {
+    tbl.entries.len()
+}
+
+/// Zero-allocation slot index lookup for `key` (returns `None` when unregistered).
+pub fn LocaleTable.tr_index(tbl: LocaleTable, key: u32) -> Option<u64> {
+    for i in 0..tbl.entries.len() {
+        if tbl.entries[i].key == key { return .Some(i) }
+    }
+    .None
+}
+
+/// Looks up localized text for `key`. Falls back to English, then `"<missing>"`.
+pub fn LocaleTable.tr(tbl: LocaleTable, key: u32) -> str {
+    for i in 0..tbl.entries.len() {
+        if tbl.entries[i].key == key {
+            return match tbl.locale {
+                .Pl => if tbl.entries[i].pl.len() > 0 { tbl.entries[i].pl.clone() } else { tbl.entries[i].en.clone() }
+                .En => tbl.entries[i].en.clone()
+            }
+        }
+    }
+    "<missing>"
+}
+
+pub fn LocaleTable.has_key(tbl: LocaleTable, key: u32) -> bool {
+    tbl.tr_index(key).is_some()
+}
+
+/// Built-in PL/EN dictionary covering standard engine menu and editor actions.
+pub fn default_table(locale: Locale) -> LocaleTable {
+    let t = LocaleTable.new(locale, 24)
+    t.add(STR_PLAY, "PLAY", "GRAJ")
+    t.add(STR_PAUSE, "PAUSE", "PAUZA")
+    t.add(STR_RESUME, "RESUME", "WZNÓW")
+    t.add(STR_RESTART, "RESTART", "RESTART")
+    t.add(STR_SETTINGS, "SETTINGS", "USTAWIENIA")
+    t.add(STR_CLOSE, "CLOSE", "ZAMKNIJ")
+    t.add(STR_BACK, "BACK", "POWRÓT")
+    t.add(STR_MUSIC, "MUSIC", "MUZYKA TŁA")
+    t.add(STR_SFX, "SFX", "EFEKTY SFX")
+    t.add(STR_VOLUME, "VOLUME", "GŁOŚNOŚĆ")
+    t.add(STR_VICTORY, "VICTORY", "ZWYCIĘSTWO")
+    t.add(STR_DEFEAT, "DEFEAT", "PORAŻKA")
+    t.add(STR_SAVE, "SAVE", "ZAPISZ")
+    t.add(STR_LOAD, "LOAD", "WCZYTAJ")
+    t.add(STR_EDITOR, "LEVEL EDITOR", "EDYTOR POZIOMÓW")
+    t.add(STR_EXPORT, "EXPORT BLVL", "EKSPORTUJ BLVL")
+    t.add(STR_IMPORT, "IMPORT BLVL", "IMPORTUJ BLVL")
+    t.add(STR_CLEAR, "CLEAR", "WYCZYŚĆ")
+    t
+}
