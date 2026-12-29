@@ -699,7 +699,17 @@ export function decodeBuiSnapshot(u32, f32) {
 }
 
 /** Shared Canvas 2D renderer for any `"BUI1"` stream (op codes 1..20, including editor controls). */
-export function renderBuiStream(ctx, cmds, labels = {}, cui = null) {
+export function renderBuiStream(ctx, cmds, labels = {}, cui = null, skin = null) {
+  const isDd = skin === "dd";
+  const ddDisplay = '"Cinzel", Georgia, serif';
+  const ddBody = '"Alegreya", Georgia, serif';
+  const ddMono = '"Kode Mono", ui-monospace, Menlo, monospace';
+  const drawRivet = (x, y) => {
+    ctx.fillStyle = "#0a0705";
+    ctx.fillRect(x - 1, y - 1, 4, 4);
+    ctx.fillStyle = "#b58638";
+    ctx.fillRect(x, y, 2, 2);
+  };
   let clipDepth = 0;
   ctx.save();
   for (const c of cmds) {
@@ -708,71 +718,203 @@ export function renderBuiStream(ctx, cmds, labels = {}, cui = null) {
     } else if (c.op === 13) {
       if (clipDepth > 0) { ctx.restore(); clipDepth--; }
     } else if (c.op === 1) {
-      if (cui && c.h > 4) cui.panel(ctx, c.x, c.y, c.w, c.h, { chamfer: 6, accentBorder: rgbaWord(c.accent) });
+      if (isDd) {
+        const g = ctx.createLinearGradient(c.x, c.y, c.x, c.y + c.h);
+        g.addColorStop(0, "rgba(33, 24, 18, 0.96)");
+        g.addColorStop(1, "rgba(15, 11, 8, 0.98)");
+        ctx.fillStyle = g;
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.fillStyle = "rgba(236, 197, 117, 0.16)";
+        ctx.fillRect(c.x + 1, c.y + 1, Math.max(0, c.w - 2), 1);
+        ctx.strokeStyle = "#634416";
+        ctx.lineWidth = 1.25;
+        ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+        if (c.w > 28 && c.h > 28) {
+          drawRivet(c.x + 4, c.y + 4);
+          drawRivet(c.x + c.w - 6, c.y + 4);
+          drawRivet(c.x + 4, c.y + c.h - 6);
+          drawRivet(c.x + c.w - 6, c.y + c.h - 6);
+        }
+      } else if (cui && c.h > 4) cui.panel(ctx, c.x, c.y, c.w, c.h, { chamfer: 6, accentBorder: rgbaWord(c.accent) });
       else { ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, c.y, c.w, c.h); ctx.strokeStyle = rgbaWord(c.accent); ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1); }
     } else if (c.op === 2 || c.op === 10 || c.op === 15) {
-      ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, c.y, c.w, c.h);
+      ctx.fillStyle = isDd && c.op === 2 ? "rgba(26, 19, 14, 0.9)" : rgbaWord(c.color);
+      ctx.fillRect(c.x, c.y, c.w, c.h);
     } else if (c.op === 3) {
-      ctx.strokeStyle = rgbaWord(c.color); ctx.lineWidth = c.val > 1.5 ? 2 : 1; ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+      ctx.strokeStyle = isDd ? "#b58638" : rgbaWord(c.color);
+      ctx.lineWidth = c.val > 1.5 ? 2 : 1;
+      ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
     } else if (c.op === 4) {
-      ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, c.y, c.w, c.h);
-      ctx.fillStyle = rgbaWord(c.accent); ctx.fillRect(c.x + 1, c.y + 1, Math.max(0, c.w * Math.max(0, Math.min(1, c.val)) - 2), c.h - 2);
+      ctx.fillStyle = isDd ? "#120c08" : rgbaWord(c.color);
+      ctx.fillRect(c.x, c.y, c.w, c.h);
+      ctx.fillStyle = rgbaWord(c.accent);
+      ctx.fillRect(c.x + 1, c.y + 1, Math.max(0, c.w * Math.max(0, Math.min(1, c.val)) - 2), c.h - 2);
+      if (isDd) {
+        ctx.strokeStyle = "#634416";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+      }
     } else if (c.op === 5) {
-      ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, c.y + 4, c.w, Math.max(2, c.h - 8));
+      ctx.fillStyle = isDd ? "#634416" : rgbaWord(c.color);
+      ctx.fillRect(c.x, c.y + 4, c.w, Math.max(2, c.h - 8));
     } else if (c.op === 6 || c.op === 7 || c.op === 14) {
-      ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, c.y, c.w, c.h);
-      ctx.strokeStyle = rgbaWord(c.accent); ctx.lineWidth = 1; ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
-      if (c.op === 14 && c.val > 0.5) { ctx.fillStyle = rgbaWord(c.accent); ctx.fillRect(c.x, c.y + c.h - 3, c.w, 3); }
+      if (isDd) {
+        const isPlay = c.auxA === 1 || c.auxA === 2;
+        const isDanger = c.auxA === 9;
+        const bg = ctx.createLinearGradient(c.x, c.y, c.x, c.y + c.h);
+        if (isDanger) { bg.addColorStop(0, "#68181a"); bg.addColorStop(1, "#390a0c"); }
+        else if (isPlay) { bg.addColorStop(0, "#24573b"); bg.addColorStop(1, "#122e1f"); }
+        else { bg.addColorStop(0, "#35281f"); bg.addColorStop(1, "#1b140f"); }
+        ctx.fillStyle = bg;
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.fillStyle = "rgba(248, 224, 168, 0.22)";
+        ctx.fillRect(c.x + 1, c.y + 1, Math.max(0, c.w - 2), 1);
+        ctx.fillStyle = "#080503";
+        ctx.fillRect(c.x, c.y + c.h - 2, c.w, 2);
+        ctx.strokeStyle = isDanger ? "#d13832" : isPlay ? "#55d48e" : (c.val > 0.5 ? "#ecc575" : "#8b662b");
+        ctx.lineWidth = 1.15;
+        ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+        if (c.op === 14 && c.val > 0.5) {
+          ctx.fillStyle = "#ecc575";
+          ctx.fillRect(c.x + 1, c.y + c.h - 3, Math.max(0, c.w - 2), 2);
+        }
+      } else {
+        ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.strokeStyle = rgbaWord(c.accent); ctx.lineWidth = 1; ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+        if (c.op === 14 && c.val > 0.5) { ctx.fillStyle = rgbaWord(c.accent); ctx.fillRect(c.x, c.y + c.h - 3, c.w, 3); }
+      }
     } else if (c.op === 8) {
       const txt = labels[c.auxA] ?? "";
-      if (txt) { ctx.font = `600 12px ${FONT_DISPLAY}`; ctx.fillStyle = rgbaWord(c.color); ctx.textBaseline = "middle"; ctx.fillText(txt, c.x + 6, c.y + c.h * 0.5); }
+      if (txt) {
+        if (isDd) {
+          const isHeader = c.auxA === 14 || c.auxA === 15 || c.auxA === 16;
+          ctx.font = isHeader ? `700 11px ${ddDisplay}` : `700 10.5px ${ddDisplay}`;
+          ctx.fillStyle = isHeader ? "#ecc575" : "#f2e4c6";
+          ctx.textBaseline = "middle";
+          ctx.fillText(txt, c.x + (isHeader ? 10 : 7), c.y + c.h * 0.5 - (isHeader ? 0 : 0.5));
+        } else {
+          ctx.font = `600 12px ${FONT_DISPLAY}`;
+          ctx.fillStyle = rgbaWord(c.color);
+          ctx.textBaseline = "middle";
+          ctx.fillText(txt, c.x + 6, c.y + c.h * 0.5);
+        }
+      }
     } else if (c.op === 11) {
       const ty = c.y + c.h * 0.5 - 3;
-      ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, ty, c.w, 6);
+      ctx.fillStyle = isDd ? "#0e0a07" : rgbaWord(c.color); ctx.fillRect(c.x, ty, c.w, 6);
       const r = Math.max(0, Math.min(1, c.val));
-      ctx.fillStyle = rgbaWord(c.accent); ctx.fillRect(c.x, ty, c.w * r, 6);
+      ctx.fillStyle = isDd ? "#b58638" : rgbaWord(c.accent); ctx.fillRect(c.x, ty, c.w * r, 6);
+      ctx.fillStyle = isDd ? "#ecc575" : rgbaWord(c.accent);
       ctx.fillRect(c.x + c.w * r - 4, ty - 5, 8, 16);
+      if (isDd) { ctx.strokeStyle = "#0a0705"; ctx.lineWidth = 1; ctx.strokeRect(c.x + c.w * r - 4, ty - 5, 8, 16); }
     } else if (c.op === 16) { // SplitHandle
-      ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, c.y, c.w, c.h);
-      ctx.fillStyle = rgbaWord(c.accent);
-      if (c.auxA === 0) ctx.fillRect(c.x + c.w * 0.5 - 1, c.y + c.h * 0.35, 2, c.h * 0.3);
-      else ctx.fillRect(c.x + c.w * 0.35, c.y + c.h * 0.5 - 1, c.w * 0.3, 2);
+      ctx.fillStyle = isDd ? "#120d09" : rgbaWord(c.color);
+      ctx.fillRect(c.x, c.y, c.w, c.h);
+      if (isDd) {
+        ctx.fillStyle = "#634416";
+        if (c.auxA === 0) ctx.fillRect(c.x + c.w * 0.5 - 0.5, c.y, 1, c.h);
+        else ctx.fillRect(c.x, c.y + c.h * 0.5 - 0.5, c.w, 1);
+        ctx.fillStyle = "#ecc575";
+        if (c.auxA === 0) {
+          ctx.fillRect(c.x + c.w * 0.5 - 1.5, c.y + c.h * 0.42, 3, c.h * 0.16);
+        } else {
+          ctx.fillRect(c.x + c.w * 0.42, c.y + c.h * 0.5 - 1.5, c.w * 0.16, 3);
+        }
+      } else {
+        ctx.fillStyle = rgbaWord(c.accent);
+        if (c.auxA === 0) ctx.fillRect(c.x + c.w * 0.5 - 1, c.y + c.h * 0.35, 2, c.h * 0.3);
+        else ctx.fillRect(c.x + c.w * 0.35, c.y + c.h * 0.5 - 1, c.w * 0.3, 2);
+      }
     } else if (c.op === 17) { // CheckboxBox
-      ctx.fillStyle = "#0d1311"; ctx.fillRect(c.x, c.y, c.w, c.h);
-      ctx.strokeStyle = rgbaWord(c.accent); ctx.lineWidth = 1.4; ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+      ctx.fillStyle = isDd ? "#0d0906" : "#0d1311";
+      ctx.fillRect(c.x, c.y, c.w, c.h);
+      ctx.strokeStyle = isDd ? "#b58638" : rgbaWord(c.accent);
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
       if ((c.auxB & 1) !== 0) {
-        ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x + 4, c.y + 4, Math.max(2, c.w - 8), Math.max(2, c.h - 8));
+        ctx.fillStyle = isDd ? "#55d48e" : rgbaWord(c.color);
+        ctx.fillRect(c.x + 3.5, c.y + 3.5, Math.max(2, c.w - 7), Math.max(2, c.h - 7));
       }
       const txt = labels[c.auxA] ?? "";
-      if (txt) { ctx.font = `600 12px ${FONT_SANS}`; ctx.fillStyle = "#ebe6d6"; ctx.textBaseline = "middle"; ctx.fillText(txt, c.x + c.w + 8, c.y + c.h * 0.5); }
+      if (txt) {
+        ctx.font = isDd ? `600 13px ${ddBody}` : `600 12px ${FONT_SANS}`;
+        ctx.fillStyle = isDd ? "#f2e4c6" : "#ebe6d6";
+        ctx.textBaseline = "middle";
+        ctx.fillText(txt, c.x + c.w + 8, c.y + c.h * 0.5);
+      }
     } else if (c.op === 18) { // TreeRow
-      ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, c.y, c.w, c.h);
-      if ((c.auxB & 1) !== 0) { ctx.fillStyle = rgbaWord(c.accent); ctx.fillRect(c.x, c.y, 3, c.h); }
+      const selected = (c.auxB & 1) !== 0;
+      if (isDd) {
+        ctx.fillStyle = selected ? "rgba(181, 134, 56, 0.2)" : "rgba(16, 12, 9, 0.45)";
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        if (selected) {
+          ctx.fillStyle = "#ecc575";
+          ctx.fillRect(c.x, c.y, 3, c.h);
+          ctx.fillStyle = "rgba(236, 197, 117, 0.28)";
+          ctx.fillRect(c.x, c.y + c.h - 1, c.w, 1);
+        } else {
+          ctx.fillStyle = "rgba(99, 68, 22, 0.24)";
+          ctx.fillRect(c.x + 6, c.y + c.h - 1, Math.max(0, c.w - 12), 1);
+        }
+      } else {
+        ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, c.y, c.w, c.h);
+        if (selected) { ctx.fillStyle = rgbaWord(c.accent); ctx.fillRect(c.x, c.y, 3, c.h); }
+      }
       const ix = c.x + c.val + 8;
       if ((c.auxB & 2) !== 0) {
-        ctx.fillStyle = rgbaWord(c.accent);
+        ctx.fillStyle = isDd ? "#ecc575" : rgbaWord(c.accent);
         ctx.beginPath();
         if ((c.auxB & 4) !== 0) { ctx.moveTo(ix, c.y + c.h * 0.38); ctx.lineTo(ix + 8, c.y + c.h * 0.38); ctx.lineTo(ix + 4, c.y + c.h * 0.68); }
         else { ctx.moveTo(ix + 1, c.y + c.h * 0.3); ctx.lineTo(ix + 7, c.y + c.h * 0.5); ctx.lineTo(ix + 1, c.y + c.h * 0.7); }
         ctx.closePath(); ctx.fill();
       }
       const txt = labels[c.auxA] ?? "";
-      if (txt) { ctx.font = `600 12px ${FONT_MONO}`; ctx.fillStyle = (c.auxB & 1) ? "#f7f3e6" : "#b4beb1"; ctx.textBaseline = "middle"; ctx.fillText(txt, ix + 14, c.y + c.h * 0.5); }
+      if (txt) {
+        ctx.font = isDd ? `${selected ? 700 : 500} 11.5px ${ddMono}` : `600 12px ${FONT_MONO}`;
+        ctx.fillStyle = isDd ? (selected ? "#fff2cf" : "#d4c29e") : (selected ? "#f7f3e6" : "#b4beb1");
+        ctx.textBaseline = "middle";
+        ctx.fillText(txt, ix + 14, c.y + c.h * 0.5);
+      }
     } else if (c.op === 19) { // DropdownBox
-      ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, c.y, c.w, c.h);
-      ctx.strokeStyle = rgbaWord(c.accent); ctx.lineWidth = 1.2; ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+      ctx.fillStyle = isDd ? "#120c08" : rgbaWord(c.color);
+      ctx.fillRect(c.x, c.y, c.w, c.h);
+      ctx.strokeStyle = isDd ? "#b58638" : rgbaWord(c.accent);
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+      if (isDd) {
+        ctx.fillStyle = rgbaWord(c.color);
+        ctx.fillRect(c.x + 5, c.y + 5, 6, Math.max(4, c.h - 10));
+      }
       const txt = labels[c.auxA] ?? "";
-      if (txt) { ctx.font = `600 12px ${FONT_MONO}`; ctx.fillStyle = "#ebe6d6"; ctx.textBaseline = "middle"; ctx.fillText(txt, c.x + 8, c.y + c.h * 0.5); }
-      ctx.fillStyle = rgbaWord(c.accent);
-      ctx.fillRect(c.x + c.w - 14, c.y + c.h * 0.45, 8, 3);
+      if (txt) {
+        ctx.font = isDd ? `600 11.5px ${ddMono}` : `600 12px ${FONT_MONO}`;
+        ctx.fillStyle = isDd ? "#f2e4c6" : "#ebe6d6";
+        ctx.textBaseline = "middle";
+        ctx.fillText(txt, c.x + (isDd ? 16 : 8), c.y + c.h * 0.5);
+      }
+      ctx.fillStyle = isDd ? "#ecc575" : rgbaWord(c.accent);
+      ctx.beginPath();
+      ctx.moveTo(c.x + c.w - 15, c.y + c.h * 0.4);
+      ctx.lineTo(c.x + c.w - 7, c.y + c.h * 0.4);
+      ctx.lineTo(c.x + c.w - 11, c.y + c.h * 0.65);
+      ctx.closePath();
+      ctx.fill();
     } else if (c.op === 20) { // DragField
-      ctx.fillStyle = rgbaWord(c.color); ctx.fillRect(c.x, c.y, c.w, c.h);
-      ctx.strokeStyle = rgbaWord(c.accent); ctx.lineWidth = 1.2; ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
-      ctx.fillStyle = rgbaWord(c.accent); ctx.fillRect(c.x, c.y + c.h - 2, c.w, 2);
+      ctx.fillStyle = isDd ? "#100b08" : rgbaWord(c.color);
+      ctx.fillRect(c.x, c.y, c.w, c.h);
+      ctx.strokeStyle = isDd ? "#634416" : rgbaWord(c.accent);
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+      ctx.fillStyle = isDd ? "#b58638" : rgbaWord(c.accent);
+      ctx.fillRect(c.x, c.y + c.h - 2, c.w, 2);
       const lbl = labels[c.auxA] ?? "VAL";
-      ctx.font = `600 11.5px ${FONT_MONO}`; ctx.textBaseline = "middle";
-      ctx.fillStyle = "#9aa898"; ctx.fillText(lbl, c.x + 8, c.y + c.h * 0.5);
-      ctx.textAlign = "right"; ctx.fillStyle = "#f7f3e6"; ctx.fillText(c.val.toFixed(2), c.x + c.w - 8, c.y + c.h * 0.5);
+      ctx.font = isDd ? `600 11px ${ddMono}` : `600 11.5px ${FONT_MONO}`;
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = isDd ? "#d4c29e" : "#9aa898";
+      ctx.fillText(lbl, c.x + 8, c.y + c.h * 0.5);
+      ctx.textAlign = "right";
+      ctx.fillStyle = isDd ? "#fff2cf" : "#f7f3e6";
+      ctx.fillText(c.val.toFixed(2), c.x + c.w - 8, c.y + c.h * 0.5);
       ctx.textAlign = "left";
     }
   }
