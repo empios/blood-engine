@@ -13,8 +13,8 @@
   --accent-hazard: #d8be37;
   --accent-steel: #6ca3b8;
   --shadow-deep: 0 26px 70px rgba(0, 0, 0, 0.85);
-  --font-display: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Kode Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 * {

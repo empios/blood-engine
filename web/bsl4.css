@@ -18,9 +18,9 @@
   --armor: #6f8e91;
   --serum: #5ec29f;
   --bio: #7fa335;
-  --font-display: "Barlow Condensed", "Chakra Petch", "Bahnschrift", "DIN Condensed", "Roboto Condensed", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "IBM Plex Sans", "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Kode Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 * {
@@ -266,6 +266,7 @@ html, body {
   color: var(--text-muted);
   font-size: 0.92rem;
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .bsl-copy strong {

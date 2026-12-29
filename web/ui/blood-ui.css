@@ -1,72 +1,7 @@
 @layer reset, tokens, themes, base, components, overlays, utilities;
 
-/* Quiet Precision Dark — inspired by 21st.dev, Linear, Paperclip, and Signalis.
- * Self-hosted Schibsted Grotesk + IBM Plex Mono (zero external CDN requests). */
-
-@font-face {
-  font-family: "Schibsted Grotesk";
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("../assets/fonts/schibsted-grotesk-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Schibsted Grotesk";
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("../assets/fonts/schibsted-grotesk-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("../assets/fonts/ibm-plex-mono-400-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("../assets/fonts/ibm-plex-mono-400-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("../assets/fonts/ibm-plex-mono-500-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("../assets/fonts/ibm-plex-mono-500-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("../assets/fonts/ibm-plex-mono-600-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("../assets/fonts/ibm-plex-mono-600-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
+/* BloodUI — Tactical Game UI (Chakra Petch + Kode Mono, self-hosted via ./fonts.css).
+ * Inspired by Signalis, GTFO, Alien: Isolation, and Dead Space telemetry craft. */
 
 @layer reset {
   html {
@@ -98,19 +33,19 @@
   :root {
     color-scheme: dark;
 
-    /* Typography — 2 self-hosted families */
-    --bui-font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
-    --bui-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    /* Typography — 2 self-hosted game UI families */
+    --bui-font-sans: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+    --bui-font-mono: "Kode Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    /* Spatial grid (4/8px) + nested radius math */
-    --bui-radius-lg: 14px;
-    --bui-radius-md: 10px;
-    --bui-radius-sm: 7px;
-    --bui-radius-xs: 5px;
+    /* Spatial grid (4/8px) + crisp tactical radii */
+    --bui-radius-lg: 8px;
+    --bui-radius-md: 6px;
+    --bui-radius-sm: 4px;
+    --bui-radius-xs: 3px;
     --bui-pad: 20px;
     --bui-gap: 16px;
     --bui-btn-h: 34px;
-    --bui-btn-px: 13px;
+    --bui-btn-px: 11px;
 
     /* Motion — Emil Kowalski punchy ease-out */
     --bui-ease: cubic-bezier(0.23, 1, 0.32, 1);
@@ -315,7 +250,7 @@
   .bui-brand-mark {
     width: 22px;
     height: 22px;
-    border-radius: 6px;
+    border-radius: 3px;
     display: grid;
     place-items: center;
     background: var(--bui-surface-2);
@@ -325,15 +260,16 @@
   .bui-brand-dot {
     width: 8px;
     height: 8px;
-    border-radius: 2px;
+    border-radius: 1px;
     background: var(--bui-accent);
     transform: rotate(45deg);
   }
 
   .bui-brand-name {
     font-size: 14px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
   .bui-brand-ver {
@@ -355,8 +291,10 @@
     border-radius: var(--bui-radius-xs);
     display: inline-flex;
     align-items: center;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
     color: var(--bui-text-secondary);
     text-decoration: none;
     white-space: nowrap;
@@ -395,21 +333,22 @@
     box-shadow: var(--bui-shadow-panel);
   }
 
-  /* Buttons — clean 8-state hierarchy matching 21st.dev / Linear */
+  /* Buttons — crisp tactical game controls */
   .bui-btn {
     height: var(--bui-btn-h);
     padding-inline: var(--bui-btn-px);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
+    gap: 6px;
     border-radius: var(--bui-radius-sm);
     border: 1px solid var(--bui-border-hi);
     background: var(--bui-surface-2);
     color: var(--bui-text);
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: -0.005em;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
@@ -486,10 +425,12 @@
     align-items: center;
     gap: 5px;
     height: 24px;
-    padding-inline: 9px;
-    border-radius: 999px;
+    padding-inline: 8px;
+    border-radius: 3px;
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     color: var(--bui-text-secondary);
     background: var(--bui-surface-2);
     border: 1px solid var(--bui-border);
@@ -499,7 +440,7 @@
   .bui-pill-dot {
     width: 6px;
     height: 6px;
-    border-radius: 999px;
+    border-radius: 1px;
     background: currentColor;
   }
 
@@ -588,7 +529,7 @@
   .bui-meter-track {
     position: relative;
     height: 8px;
-    border-radius: 999px;
+    border-radius: 2px;
     background: var(--bui-surface-3);
     overflow: hidden;
   }
@@ -609,8 +550,8 @@
 
   .bui-pip {
     width: 14px;
-    height: 5px;
-    border-radius: 999px;
+    height: 6px;
+    border-radius: 1px;
     background: var(--bui-surface-3);
   }
 
@@ -714,12 +655,12 @@
     z-index: 2;
     height: 24px;
     padding-inline: 9px;
-    border-radius: 999px;
+    border-radius: 3px;
     display: inline-flex;
     align-items: center;
-    background: rgba(9, 9, 11, 0.78);
+    background: rgba(9, 9, 11, 0.82);
     backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     font-family: var(--bui-font-mono);
     font-size: 12px;
     font-weight: 500;
@@ -737,8 +678,9 @@
   .bui-card-content :is(h3, h4) {
     margin: 0;
     font-size: 15px;
-    font-weight: 600;
-    letter-spacing: -0.015em;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
     color: var(--bui-text);
   }
 

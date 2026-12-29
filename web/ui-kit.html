@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <title>BloodUI — Biblioteka komponentów</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2318181b'/%3E%3Crect x='9' y='9' width='6' height='6' rx='1' transform='rotate(45 12 12)' fill='%23e5484d'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./ui/fonts.css">
   <link rel="stylesheet" href="./ui/blood-ui.css">
   <style>
     .kit-shell {
@@ -27,10 +28,11 @@
     }
     .kit-intro h1 {
       margin: 0 0 10px;
-      font-size: 32px;
-      font-weight: 600;
-      letter-spacing: -0.03em;
-      line-height: 1.1;
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.08;
+      text-transform: uppercase;
     }
     .kit-intro p {
       margin: 0;
@@ -65,7 +67,8 @@
       margin: 0;
       font-size: 14px;
       font-weight: 600;
-      letter-spacing: -0.01em;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
     }
     .kit-tile-head span {
       font-family: var(--bui-font-mono);
@@ -242,7 +245,7 @@
           <h2>Przyciski i stany</h2>
           <span>150 ms ease-out</span>
         </div>
-        <div class="kit-row" style="gap:6px">
+        <div class="kit-row" style="gap:5px;--bui-btn-px:9px">
           <button type="button" class="bui-btn bui-btn-primary">Zatwierdź</button>
           <button type="button" class="bui-btn">Wtórny</button>
           <button type="button" class="bui-btn bui-btn-ghost">Ghost</button>
@@ -493,7 +496,7 @@
 
       requestAnimationFrame(draw);
     }
-    const FONT_SANS_FALLBACK = '"Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif';
+    const FONT_SANS_FALLBACK = '"Chakra Petch", ui-sans-serif, system-ui, sans-serif';
     requestAnimationFrame(draw);
   </script>
 </body>
