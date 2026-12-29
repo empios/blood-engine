@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="pl" data-ui-theme="bsl4">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>LAB 3D — Proceduralna Generacja 3D | blood-engine</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='12,2 21,7 21,17 12,22 3,17 3,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpath d='M12 2v10m0 0l9-5m-9 5L3 7' stroke='%234bc48a' stroke-width='1.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./ui/fonts.css">
+  <link rel="stylesheet" href="./ui/blood-ui.css">
+  <link rel="stylesheet" href="./bsl4.css">
+  <style>
+    .l3d-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      background: rgba(9, 14, 12, 0.92);
+      border-bottom: 1px solid var(--bui-border);
+      font-family: var(--bui-font-mono);
+      font-size: 0.72rem;
+    }
+    .l3d-modes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .l3d-mode-btn[aria-pressed="true"] {
+      background: var(--bui-surface-3);
+      border-color: var(--bui-accent);
+      color: var(--bui-text);
+      outline: 1px solid var(--bui-accent);
+      outline-offset: -2px;
+    }
+    .l3d-params {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-left: auto;
+      color: var(--bui-text-secondary);
+    }
+    .l3d-params label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .l3d-params input[type="range"] {
+      width: 84px;
+      accent-color: var(--bui-accent);
+    }
+    .l3d-stage {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      min-height: 0;
+    }
+    #canvas-3d {
+      width: auto;
+      height: 100%;
+      max-width: 100%;
+      max-height: calc(100vh - 168px);
+      aspect-ratio: 16 / 9;
+      border: 1px solid var(--bui-border-hi);
+      background: #070b09;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-3d:active { cursor: grabbing; }
+    .l3d-telemetry {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 16px;
+      border-top: 1px solid var(--bui-border);
+      background: rgba(9, 14, 12, 0.94);
+      font-family: var(--bui-font-mono);
+      font-size: 0.72rem;
+      color: var(--bui-text-muted);
+    }
+    .l3d-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .l3d-chips strong {
+      color: var(--bui-text);
+      font-weight: 600;
+    }
+    .l3d-chips strong.ok { color: var(--bui-ok-fg); }
+    .l3d-status {
+      margin: 0;
+      color: var(--bui-accent-fg);
+    }
+  </style>
+</head>
+<body class="bui-body">
+  <div class="bsl-shell">
+    <header class="bsl-topbar" aria-label="Pasek demo Lab 3D">
+      <div class="bsl-brand">
+        <a class="bui-brand" href="./hub.html">
+          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
+          <span class="bui-brand-name">blood-engine</span>
+        </a>
+        <span class="bui-divider" aria-hidden="true"></span>
+        <h1>LAB 3D</h1>
+        <span id="l3d-pill" class="bsl-turn-pill" data-phase="player">M3D1 WASM</span>
+      </div>
+
+      <div class="bsl-controls">
+        <a class="bui-btn bui-btn-ghost" href="./hub.html">Hub</a>
+        <a class="bui-btn bui-btn-ghost" href="./editor.html">Edytor BLVL</a>
+        <button id="btn-seed" type="button" class="bui-btn">Losowy seed [R]</button>
+        <button id="btn-wire" type="button" class="bui-btn" aria-pressed="true">Siatka [W]</button>
+        <button id="btn-spin" type="button" class="bui-btn" aria-pressed="true">Obrót [A]</button>
+        <button id="btn-obj" type="button" class="bui-btn bui-btn-primary">Eksportuj .obj</button>
+      </div>
+    </header>
+
+    <div class="l3d-bar" role="toolbar" aria-label="Tryby generacji 3D">
+      <div class="l3d-modes" role="group" aria-label="Generator geometrii">
+        <button type="button" class="bui-btn l3d-mode-btn" data-mode="0" aria-pressed="true">[1] Teren FBM</button>
+        <button type="button" class="bui-btn l3d-mode-btn" data-mode="1" aria-pressed="false">[2] Woksele 3D</button>
+        <button type="button" class="bui-btn l3d-mode-btn" data-mode="2" aria-pressed="false">[3] Ekstruzja 2D→3D</button>
+        <button type="button" class="bui-btn l3d-mode-btn" data-mode="3" aria-pressed="false">[4] Prymitywy</button>
+      </div>
+      <div class="l3d-params">
+        <label for="rng-height">Wysokość <input id="rng-height" type="range" min="20" max="115" value="65"></label>
+        <label for="rng-oct">Oktawy <input id="rng-oct" type="range" min="1" max="5" value="3"></label>
+      </div>
+    </div>
+
+    <main class="l3d-stage">
+      <canvas id="canvas-3d" width="1280" height="720" aria-label="Viewport 3D napędzany czystym silnikiem Blood M3D1 — przeciągnij, aby obracać kamerę"></canvas>
+    </main>
+
+    <footer class="l3d-telemetry">
+      <div class="l3d-chips">
+        <span>WASM: <strong id="stat-wasm">ładuję…</strong></span>
+        <span>Wierzchołki: <strong id="stat-verts">—</strong></span>
+        <span>Trójkąty: <strong id="stat-tris">—</strong></span>
+        <span>Widoczne / Culling: <strong id="stat-drawn" class="ok">—</strong></span>
+        <span>Seed: <strong id="stat-seed">1337</strong></span>
+        <span>CRC: <strong id="stat-crc">—</strong></span>
+      </div>
+      <p id="l3d-status" class="l3d-status" role="status">Przeciągnij LPM, aby obracać · scroll = zoom · 0 GPU/libm.</p>
+    </footer>
+  </div>
+
+  <script type="module" src="./lab3d.js"></script>
+</body>
+</html>

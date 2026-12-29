@@ -1,0 +1,25 @@
+namespace lab_3d.tests
+
+test "lab-3d generates valid deterministic meshes across all 4 modes" {
+    let s = lab_3d.game.new_state(1337)
+    assert s.mesh.tri_count() == 392 && s.mesh.indices_valid() && s.mesh.all_finite()
+    let crc0 = lab_3d.game.checksum(s)
+    assert crc0 != 0
+
+    // Mode 1: Voxel bunker with hidden-face culling strictly below naive count
+    lab_3d.game.set_mode(mut s, lab_3d.game.MODE_VOXEL, 42)
+    assert s.mesh.tri_count() > 0 && s.mesh.tri_count() < s.naive_tris
+    assert s.mesh.indices_valid() && s.mesh.all_finite()
+    assert engine.render3d.proj_tris_finite(s.proj_tris.view_of())
+
+    // Mode 2: Procedural 2D bunker extruded to 3D geometry
+    lab_3d.game.set_mode(mut s, lab_3d.game.MODE_EXTRUSION, 777)
+    assert s.mesh.tri_count() > 100 && s.mesh.tri_count() <= s.naive_tris
+    assert s.mesh.indices_valid() && s.mesh.all_finite()
+    assert engine.render3d.proj_tris_finite(s.proj_tris.view_of())
+
+    // Mode 3: Parametric primitives showcase
+    lab_3d.game.set_mode(mut s, lab_3d.game.MODE_PRIMITIVES, 1337)
+    assert s.mesh.tri_count() > 400 && s.mesh.indices_valid() && s.mesh.all_finite()
+    assert engine.render3d.proj_tris_finite(s.proj_tris.view_of())
+}

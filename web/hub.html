@@ -302,9 +302,10 @@
       <a class="bui-brand" href="./hub.html">
         <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" width="28" height="28" alt="">
         <span class="bui-brand-name">blood-engine</span>
-        <span class="bui-brand-ver">0.13</span>
+        <span class="bui-brand-ver">0.14</span>
       </a>
       <nav class="bui-nav" aria-label="Nawigacja">
+        <a class="bui-nav-link" href="./lab3d.html">Lab 3D</a>
         <a class="bui-nav-link" href="./physics.html">Physics Lab</a>
         <a class="bui-nav-link" href="./runner.html">Bunkier 2D</a>
         <a class="bui-nav-link" href="./editor.html">Edytor BLVL</a>
@@ -325,20 +326,20 @@
           <h1>blood-engine</h1>
         </div>
         <p>
-          Deterministyczny silnik gier 2D napisany w czystym języku Blood: zero zależności od DOM, GPU ani OS.
-          Każda gra kompiluje się do autonomicznego pliku WebAssembly z weryfikacją właściwości i pełnym replayem.
+          Deterministyczny silnik gier 2D/3D napisany w czystym języku Blood: zero zależności od DOM, GPU ani OS.
+          Każde demo kompiluje się do autonomicznego pliku WebAssembly z weryfikacją właściwości i pełnym replayem.
         </p>
         <div class="hub-cta-row">
-          <a class="bui-btn bui-btn-primary" href="./physics.html">Uruchom Physics Lab</a>
+          <a class="bui-btn bui-btn-primary" href="./lab3d.html">Uruchom Lab 3D</a>
+          <a class="bui-btn" href="./physics.html">Physics Lab</a>
           <a class="bui-btn" href="./editor.html">Edytor BLVL</a>
-          <a class="bui-btn" href="./ui-kit.html">BloodUI Kit</a>
         </div>
       </div>
 
       <dl class="hub-ledger" aria-label="Parametry projektu">
         <div class="hub-ledger-row"><span>Kompilator</span><strong>blood 0.0.26</strong></div>
-        <div class="hub-ledger-row"><span>Moduły rdzenia</span><strong>38 engine + 5 UI</strong></div>
-        <div class="hub-ledger-row"><span>Weryfikacja</span><strong class="ok">109 / 109 PASSED</strong></div>
+        <div class="hub-ledger-row"><span>Moduły rdzenia</span><strong>42 engine + 5 UI</strong></div>
+        <div class="hub-ledger-row"><span>Weryfikacja</span><strong class="ok">116 / 116 PASSED</strong></div>
         <div class="hub-ledger-row"><span>Rozmiar łączny</span><strong id="stat-total-gz">ładuję…</strong></div>
       </dl>
     </section>
@@ -472,6 +473,10 @@
         <div class="hub-mod-row"><code>level_fmt</code><span>BLVL v1 / FNV</span></div>
         <div class="hub-mod-row"><code>i18n</code><span>PL / EN table</span></div>
         <div class="hub-mod-row"><code>debug</code><span>profiler ring</span></div>
+        <div class="hub-mod-row"><code>math3d</code><span>Vec3 / Mat4</span></div>
+        <div class="hub-mod-row"><code>mesh3d</code><span>ArrayMesh</span></div>
+        <div class="hub-mod-row"><code>procgen3d</code><span>FBM / voxel</span></div>
+        <div class="hub-mod-row"><code>render3d</code><span>M3D1 painter</span></div>
       </div>
     </section>
 
@@ -483,19 +488,20 @@
 
   <script type="module">
     async function loadMeta(url, id) {
-      const el = document.getElementById(id);
+      const el = id ? document.getElementById(id) : null;
       try {
         const res = await fetch(url);
         if (!res.ok) throw new Error();
         const d = await res.json();
-        el.textContent = `${(d.gzipBytes / 1024).toFixed(1)} KiB gz`;
+        if (el) el.textContent = `${(d.gzipBytes / 1024).toFixed(1)} KiB gz`;
         return d.gzipBytes || 0;
       } catch {
-        el.textContent = "WASM";
+        if (el) el.textContent = "WASM";
         return 0;
       }
     }
     const vals = await Promise.all([
+      loadMeta("./lab3d-build-info.json", null),
       loadMeta("./physics-build-info.json", "meta-physics"),
       loadMeta("./hs-build-info.json", "meta-hs"),
       loadMeta("./runner-build-info.json", "meta-runner"),

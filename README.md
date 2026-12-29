@@ -18,6 +18,9 @@ Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Tr
 ### Portal `blood-engine` (`web/hub.html`)
 ![Portal blood-engine](docs/screenshots/hub.png)
 
+### Lab 3D — proceduralna generacja 3D w czystym Blood (`web/lab3d.html`, `M3D1`)
+![Lab 3D proceduralna generacja 3D](docs/screenshots/lab-3d.png)
+
 ### Edytor poziomów `"BLVL"` v1 (`web/editor.html`)
 ![Edytor poziomów BLVL v1](docs/screenshots/level-editor.png)
 
@@ -44,23 +47,24 @@ Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Tr
 | Metryka | Wartość |
 |---|---|
 | Kompilator Blood | `blood 0.0.26 (#9278c48e, store vintage #33f2e756)` |
-| Moduły rdzenia (`caps: []`, zero `libm`) | **38 engine · 5 UI** (43 moduły) |
-| Importy hosta WASM | **0** (`IMPORTS: []`) we wszystkich 4 grach |
+| Moduły rdzenia (`caps: []`, zero `libm`) | **42 engine · 5 UI** (47 modułów: 2D + 3D) |
+| Importy hosta WASM | **0** (`IMPORTS: []`) we wszystkich 5 celach |
+| `lab3d.wasm` (`M3D1` ABI v1 + eksport `.obj`) | **41 857 B (40.9 KiB raw)** / **17 857 B (17.4 KiB gzip)** |
 | `physics_lab.wasm` (`PHY1` ABI v1 + `BUI1` Slider) | **76 155 B (74.4 KiB raw)** / **29 715 B (29.0 KiB gzip)** |
 | `sector_runner.wasm` (`RUN4` ABI v3) | **80 458 B (78.6 KiB raw)** / **31 904 B (31.2 KiB gzip)** |
 | `sektor_hs.wasm` (`BSL4` ABI v2) | **69 886 B (68.2 KiB raw)** / **25 979 B (25.4 KiB gzip)** |
 | `blood_engine.wasm` (Kampania / Deckbuilder) | **46 386 B (45.3 KiB raw)** / **18 042 B (17.6 KiB gzip)** |
-| Łączny rozmiar 4 gier WASM | **103.2 KiB gzip** |
-| Testy Blood (`blood test`) | **109/109** (`engine` + `engine_ui` + 4 gry + `std.Tape` + `pkg/verify`) |
+| Łączny rozmiar 5 celów WASM | **120.6 KiB gzip** |
+| Testy Blood (`blood test`) | **116/116** (`engine` + `engine_ui` + 5 dem + `std.Tape` + `pkg/verify`) |
 | Lint (`blood lint`) | **0 findings** (zero błędów, ostrzeżeń i porad `advice`) |
-| Smoke testy WASM / JS (Node.js) | `smoke.mjs` · `smoke-hs.mjs` · `smoke-runner.mjs` · `smoke-physics.mjs` (`Slider` `75%->85%->25%`) · `editor.js` (`BLVL` v1 round-trip + tamper reject) |
+| Smoke testy WASM / JS (Node.js) | `smoke.mjs` · `smoke-hs.mjs` · `smoke-runner.mjs` · `smoke-physics.mjs` · `smoke-3d.mjs` (`M3D1` 4 tryby) · `editor.js` (`BLVL` v1) |
 
 ## Struktura
 
 ```text
 blood-engine/
-  workspace.blood          # przypięty toolchain: "0.0.26", 6 pakietów
-  engine/                  # pure, deterministyczny rdzeń 2D w stylu Godota (caps: [], 38 modułów)
+  workspace.blood          # przypięty toolchain: "0.0.26", 7 pakietów
+  engine/                  # pure, deterministyczny rdzeń 2D/3D w stylu Godota (caps: [], 42 moduły)
     src/scene.blood        # SceneTree (z-sort, rotacja, reparent, subtree despawn) + Camera2D
     src/camera_rig.blood   # CameraRig (deadzone, lookahead, trauma^2, hitstop) + ParallaxLayer
     src/physics.blood      # Rect2, Circle, slab raycast_rect, ColliderPool (layer/mask)
@@ -88,6 +92,10 @@ blood-engine/
     src/level_fmt.blood    # binarny format poziomów "BLVL" v1 (TileMap2D + LevelObject + FNV-1a)
     src/i18n.blood         # indeksowana tabela lokalizacji PL/EN (LocaleTable + tr_index)
     src/debug.blood        # ProfilerRing (min/avg/max/p95, budget_overruns, piki telemetrii)
+    src/math3d.blood       # Vec3, Vec4, Mat4 (perspective/look_at/orbit_eye), Aabb3, Camera3D
+    src/mesh3d.blood       # płaski Mesh3D (flat/smooth normals, bounds, walidacja, FNV-1a)
+    src/procgen3d.blood    # FBM terrain, VoxelGrid3D (hidden-face culling), ekstruzja 2D->3D, prymitywy
+    src/render3d.blood     # software 3D pipeline (back-face cull, Lambert, Shell sort, M3D1 ABI v1)
     src/tween.blood        # TweenPool (6 krzywych easing bez libm, delay, Repeat/PingPong)
     src/replay.blood       # generyczny ReplayTape (FNV-1a digest)
     src/assets.blood       # AssetRegistry (Texture/Audio/Scene/Shader/Font)
@@ -107,21 +115,22 @@ blood-engine/
     src/menu.blood         # deklaratywny MenuBuilder, 5 presetów menu, SliderRow / ValueChanged
     src/controls.blood     # ScrollList (PushClip/PopClip), TabBar, place_tooltip, UTF-8 TextInput
     src/ui_tests.blood & ui_prop_tests.blood # AA, focus/click-release, UTF-8 i std.Tape
+  games/lab-3d/            # Demo 3D: Teren FBM, Woksele 3D, Ekstruzja 2D→3D, Prymitywy + eksport .obj
   games/physics-lab/       # Gra 1: Platformówka / piaskownica fizyki 2D + menu BUI1 z suwakiem audio
   games/sector-runner/     # Gra 2: Bunkier 2D real-time top-down (FlowField + FSM + F5/F9)
   games/sektor-hs/         # Gra 3: Protokół Kwarantanny BSL-4 (2×5 kolumn)
   games/horror-cards/      # Gra 4: Kampania roguelite deckbuilder
   web/                     # backend przeglądarkowy (zero bundlerów, zero node_modules)
     ui/                    # blood-ui.css, blood-ui.js (slider/9-slice/ikony), fonts.css
-    hub.html, editor.html, editor.js, ui-kit.html, physics.html, runner.html, index.html, classic.html
-    smoke.mjs, smoke-hs.mjs, smoke-runner.mjs, smoke-physics.mjs
-  scripts/build-wasm*.sh   # build 4 celów freestanding WASM + pomiar raw/gzip
+    hub.html, lab3d.html, lab3d.js, editor.html, editor.js, ui-kit.html, physics.html, runner.html, index.html, classic.html
+    smoke.mjs, smoke-hs.mjs, smoke-runner.mjs, smoke-physics.mjs, smoke-3d.mjs
+  scripts/build-wasm*.sh   # build 5 celów freestanding WASM + pomiar raw/gzip
   docs/
-    screenshots/           # zrzuty ekranu 1280×800 wszystkich dem, edytora BLVL i biblioteki UI
-    roadmap.md             # roadmapa pre-1.0 (v0.11–v0.14)
+    screenshots/           # zrzuty ekranu 1280×800 wszystkich dem, Lab 3D, edytora BLVL i UI Kit
+    roadmap.md             # roadmapa pre-1.0 (v0.11–v0.15)
     godot-architecture.md  # Blood (natywny vs WASM) i mapowanie na koncepty Godota
     blood-notes.md         # szczere notatki z pracy z Blood 0.0.26
-  .github/workflows/ci.yml # CI: check, lint, test, 4 buildy .wasm i 4 smoke testy
+  .github/workflows/ci.yml # CI: check, lint, test, 5 buildów .wasm i 5 smoke testów
 ```
 
 ## Szybki start

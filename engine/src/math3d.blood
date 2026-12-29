@@ -1,0 +1,304 @@
+namespace engine.math3d
+
+/// 3D vector (12 bytes, Copy) with zero libm dependencies.
+@derive(Copy, std.Eq, std.Show)
+pub struct Vec3 {
+    x: f32
+    y: f32
+    z: f32
+}
+
+pub fn Vec3.new(x: f32, y: f32, z: f32) -> Vec3 {
+    Vec3 { x, y, z }
+}
+
+pub fn Vec3.zero() -> Vec3 {
+    Vec3 { x: 0.0, y: 0.0, z: 0.0 }
+}
+
+pub fn Vec3.up() -> Vec3 {
+    Vec3 { x: 0.0, y: 1.0, z: 0.0 }
+}
+
+pub fn Vec3.is_finite(v: Vec3) -> bool {
+    std.f32.is_finite(v.x) && std.f32.is_finite(v.y) && std.f32.is_finite(v.z)
+}
+
+pub fn Vec3.add(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }
+}
+
+pub fn Vec3.sub(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }
+}
+
+pub fn Vec3.scale(v: Vec3, s: f32) -> Vec3 {
+    Vec3 { x: v.x * s, y: v.y * s, z: v.z * s }
+}
+
+pub fn Vec3.dot(a: Vec3, b: Vec3) -> f32 {
+    a.x * b.x + a.y * b.y + a.z * b.z
+}
+
+pub fn Vec3.cross(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 {
+        x: a.y * b.z - a.z * b.y
+        y: a.z * b.x - a.x * b.z
+        z: a.x * b.y - a.y * b.x
+    }
+}
+
+pub fn Vec3.len_sq(v: Vec3) -> f32 {
+    v.x * v.x + v.y * v.y + v.z * v.z
+}
+
+pub fn Vec3.length(v: Vec3) -> f32 {
+    let lsq = v.len_sq()
+    if !std.f32.is_finite(lsq) || lsq <= 0.0 { 0.0 } else { std.f32.sqrt(lsq) }
+}
+
+pub fn Vec3.normalize(v: Vec3) -> Vec3 {
+    let len = v.length()
+    if len <= 0.00001 || !std.f32.is_finite(len) {
+        Vec3.zero()
+    } else {
+        Vec3 { x: v.x / len, y: v.y / len, z: v.z / len }
+    }
+}
+
+pub fn Vec3.lerp(a: Vec3, b: Vec3, t: f32) -> Vec3 {
+    let k = engine.fx.clamp_finite(t, 0.0, 1.0, 0.0)
+    Vec3 {
+        x: a.x + (b.x - a.x) * k
+        y: a.y + (b.y - a.y) * k
+        z: a.z + (b.z - a.z) * k
+    }
+}
+
+/// 4D homogeneous vector (16 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct Vec4 {
+    x: f32
+    y: f32
+    z: f32
+    w: f32
+}
+
+/// Row-major 4x4 transformation matrix (64 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct Mat4 {
+    m00: f32, m01: f32, m02: f32, m03: f32
+    m10: f32, m11: f32, m12: f32, m13: f32
+    m20: f32, m21: f32, m22: f32, m23: f32
+    m30: f32, m31: f32, m32: f32, m33: f32
+}
+
+pub fn Mat4.identity() -> Mat4 {
+    Mat4 {
+        m00: 1.0, m01: 0.0, m02: 0.0, m03: 0.0
+        m10: 0.0, m11: 1.0, m12: 0.0, m13: 0.0
+        m20: 0.0, m21: 0.0, m22: 1.0, m23: 0.0
+        m30: 0.0, m31: 0.0, m32: 0.0, m33: 1.0
+    }
+}
+
+pub fn Mat4.translation(tx: f32, ty: f32, tz: f32) -> Mat4 {
+    let m = Mat4.identity()
+    m.m03 = tx; m.m13 = ty; m.m23 = tz
+    m
+}
+
+pub fn Mat4.scale(sx: f32, sy: f32, sz: f32) -> Mat4 {
+    let m = Mat4.identity()
+    m.m00 = sx; m.m11 = sy; m.m22 = sz
+    m
+}
+
+pub fn Mat4.rot_x(rad: f32) -> Mat4 {
+    let c = engine.fx.fast_cos(rad)
+    let s = engine.fx.fast_sin(rad)
+    let m = Mat4.identity()
+    m.m11 = c; m.m12 = -s
+    m.m21 = s; m.m22 = c
+    m
+}
+
+pub fn Mat4.rot_y(rad: f32) -> Mat4 {
+    let c = engine.fx.fast_cos(rad)
+    let s = engine.fx.fast_sin(rad)
+    let m = Mat4.identity()
+    m.m00 = c;  m.m02 = s
+    m.m20 = -s; m.m22 = c
+    m
+}
+
+pub fn Mat4.rot_z(rad: f32) -> Mat4 {
+    let c = engine.fx.fast_cos(rad)
+    let s = engine.fx.fast_sin(rad)
+    let m = Mat4.identity()
+    m.m00 = c; m.m01 = -s
+    m.m10 = s; m.m11 = c
+    m
+}
+
+pub fn Mat4.mul(a: Mat4, b: Mat4) -> Mat4 {
+    Mat4 {
+        m00: a.m00*b.m00 + a.m01*b.m10 + a.m02*b.m20 + a.m03*b.m30
+        m01: a.m00*b.m01 + a.m01*b.m11 + a.m02*b.m21 + a.m03*b.m31
+        m02: a.m00*b.m02 + a.m01*b.m12 + a.m02*b.m22 + a.m03*b.m32
+        m03: a.m00*b.m03 + a.m01*b.m13 + a.m02*b.m23 + a.m03*b.m33
+
+        m10: a.m10*b.m00 + a.m11*b.m10 + a.m12*b.m20 + a.m13*b.m30
+        m11: a.m10*b.m01 + a.m11*b.m11 + a.m12*b.m21 + a.m13*b.m31
+        m12: a.m10*b.m02 + a.m11*b.m12 + a.m12*b.m22 + a.m13*b.m32
+        m13: a.m10*b.m03 + a.m11*b.m13 + a.m12*b.m23 + a.m13*b.m33
+
+        m20: a.m20*b.m00 + a.m21*b.m10 + a.m22*b.m20 + a.m23*b.m30
+        m21: a.m20*b.m01 + a.m21*b.m11 + a.m22*b.m21 + a.m23*b.m31
+        m22: a.m20*b.m02 + a.m21*b.m12 + a.m22*b.m22 + a.m23*b.m32
+        m23: a.m20*b.m03 + a.m21*b.m13 + a.m22*b.m23 + a.m23*b.m33
+
+        m30: a.m30*b.m00 + a.m31*b.m10 + a.m32*b.m20 + a.m33*b.m30
+        m31: a.m30*b.m01 + a.m31*b.m11 + a.m32*b.m21 + a.m33*b.m31
+        m32: a.m30*b.m02 + a.m31*b.m12 + a.m32*b.m22 + a.m33*b.m32
+        m33: a.m30*b.m03 + a.m31*b.m13 + a.m32*b.m23 + a.m33*b.m33
+    }
+}
+
+pub fn Mat4.transform_vec4(m: Mat4, p: Vec3) -> Vec4 {
+    Vec4 {
+        x: m.m00 * p.x + m.m01 * p.y + m.m02 * p.z + m.m03
+        y: m.m10 * p.x + m.m11 * p.y + m.m12 * p.z + m.m13
+        z: m.m20 * p.x + m.m21 * p.y + m.m22 * p.z + m.m23
+        w: m.m30 * p.x + m.m31 * p.y + m.m32 * p.z + m.m33
+    }
+}
+
+pub fn Mat4.transform_point(m: Mat4, p: Vec3) -> Vec3 {
+    let v = m.transform_vec4(p)
+    if !std.f32.is_finite(v.w) || std.f32.abs(v.w) < 0.00001 {
+        Vec3 { x: v.x, y: v.y, z: v.z }
+    } else {
+        Vec3 { x: v.x / v.w, y: v.y / v.w, z: v.z / v.w }
+    }
+}
+
+pub fn Mat4.transform_dir(m: Mat4, d: Vec3) -> Vec3 {
+    Vec3 {
+        x: m.m00 * d.x + m.m01 * d.y + m.m02 * d.z
+        y: m.m10 * d.x + m.m11 * d.y + m.m12 * d.z
+        z: m.m20 * d.x + m.m21 * d.y + m.m22 * d.z
+    }
+}
+
+pub fn Mat4.is_finite(m: Mat4) -> bool {
+    std.f32.is_finite(m.m00) && std.f32.is_finite(m.m01) && std.f32.is_finite(m.m02) && std.f32.is_finite(m.m03) &&
+    std.f32.is_finite(m.m10) && std.f32.is_finite(m.m11) && std.f32.is_finite(m.m12) && std.f32.is_finite(m.m13) &&
+    std.f32.is_finite(m.m20) && std.f32.is_finite(m.m21) && std.f32.is_finite(m.m22) && std.f32.is_finite(m.m23) &&
+    std.f32.is_finite(m.m30) && std.f32.is_finite(m.m31) && std.f32.is_finite(m.m32) && std.f32.is_finite(m.m33)
+}
+
+/// Right-handed perspective projection matrix (no libm tan: uses fast_sin / fast_cos).
+pub fn perspective(fov_rad: f32, aspect: f32, near: f32, far: f32) -> Mat4 {
+    let safe_fov = engine.fx.clamp_finite(fov_rad, 0.25, 2.4, 1.047)
+    let safe_asp = engine.fx.clamp_finite(aspect, 0.25, 4.0, 1.777)
+    let n = engine.fx.clamp_finite(near, 0.05, 10.0, 0.2)
+    let f = engine.fx.clamp_finite(far, n + 1.0, 2000.0, 200.0)
+    let half = safe_fov * 0.5
+    let sin_h = engine.fx.fast_sin(half)
+    let cos_h = engine.fx.fast_cos(half)
+    let t = if std.f32.abs(sin_h) < 0.001 { 1.0 } else { cos_h / sin_h }
+    let inv_nf = 1.0 / (n - f)
+    Mat4 {
+        m00: t / safe_asp, m01: 0.0, m02: 0.0,            m03: 0.0
+        m10: 0.0,          m11: t,   m12: 0.0,            m13: 0.0
+        m20: 0.0,          m21: 0.0, m22: (f + n) * inv_nf, m23: (2.0 * f * n) * inv_nf
+        m30: 0.0,          m31: 0.0, m32: -1.0,           m33: 0.0
+    }
+}
+
+/// Right-handed view matrix looking from `eye` toward `target`.
+pub fn look_at(eye: Vec3, target: Vec3, up_hint: Vec3) -> Mat4 {
+    let f_raw = Vec3.sub(target, eye).normalize()
+    let f = if f_raw.len_sq() < 0.0001 { Vec3.new(0.0, 0.0, -1.0) } else { f_raw }
+    let s_raw = Vec3.cross(f, up_hint).normalize()
+    let s = if s_raw.len_sq() < 0.0001 { Vec3.new(1.0, 0.0, 0.0) } else { s_raw }
+    let u = Vec3.cross(s, f)
+    Mat4 {
+        m00: s.x,  m01: s.y,  m02: s.z,  m03: -Vec3.dot(s, eye)
+        m10: u.x,  m11: u.y,  m12: u.z,  m13: -Vec3.dot(u, eye)
+        m20: -f.x, m21: -f.y, m22: -f.z, m23: Vec3.dot(f, eye)
+        m30: 0.0,  m31: 0.0,  m32: 0.0,  m33: 1.0
+    }
+}
+
+/// Computes an orbit camera position around `target` from yaw, pitch (radians), and distance.
+pub fn orbit_eye(target: Vec3, yaw: f32, pitch: f32, dist: f32) -> Vec3 {
+    let p = engine.fx.clamp_finite(pitch, -1.35, 1.35, 0.45)
+    let d = engine.fx.clamp_finite(dist, 2.0, 200.0, 22.0)
+    let cp = engine.fx.fast_cos(p)
+    let sp = engine.fx.fast_sin(p)
+    let cy = engine.fx.fast_cos(yaw)
+    let sy = engine.fx.fast_sin(yaw)
+    Vec3 {
+        x: target.x + d * cp * sy
+        y: target.y + d * sp
+        z: target.z + d * cp * cy
+    }
+}
+
+/// 3D axis-aligned bounding box (24 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct Aabb3 {
+    min_x: f32
+    min_y: f32
+    min_z: f32
+    max_x: f32
+    max_y: f32
+    max_z: f32
+}
+
+pub fn Aabb3.empty() -> Aabb3 {
+    Aabb3 { min_x: 1000000.0, min_y: 1000000.0, min_z: 1000000.0, max_x: -1000000.0, max_y: -1000000.0, max_z: -1000000.0 }
+}
+
+pub fn Aabb3.expand_point(mut b: Aabb3, p: Vec3) {
+    if !p.is_finite() { return }
+    if p.x < b.min_x { b.min_x = p.x }
+    if p.y < b.min_y { b.min_y = p.y }
+    if p.z < b.min_z { b.min_z = p.z }
+    if p.x > b.max_x { b.max_x = p.x }
+    if p.y > b.max_y { b.max_y = p.y }
+    if p.z > b.max_z { b.max_z = p.z }
+}
+
+pub fn Aabb3.intersects(a: Aabb3, b: Aabb3) -> bool {
+    a.min_x <= b.max_x && a.max_x >= b.min_x &&
+    a.min_y <= b.max_y && a.max_y >= b.min_y &&
+    a.min_z <= b.max_z && a.max_z >= b.min_z
+}
+
+pub fn Aabb3.center(b: Aabb3) -> Vec3 {
+    Vec3 {
+        x: (b.min_x + b.max_x) * 0.5
+        y: (b.min_y + b.max_y) * 0.5
+        z: (b.min_z + b.max_z) * 0.5
+    }
+}
+
+/// Godot-inspired `Camera3D` descriptor (56 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct Camera3D {
+    pos: Vec3
+    target: Vec3
+    fov_rad: f32
+    aspect: f32
+    near: f32
+    far: f32
+}
+
+pub fn Camera3D.view_proj(cam: Camera3D) -> Mat4 {
+    let view = look_at(cam.pos, cam.target, Vec3.up())
+    let proj = perspective(cam.fov_rad, cam.aspect, cam.near, cam.far)
+    Mat4.mul(proj, view)
+}

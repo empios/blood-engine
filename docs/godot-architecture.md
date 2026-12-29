@@ -47,6 +47,10 @@ Rdzeń `engine/` (`caps: []`) oddziela symulację i scenę od konkretnego backen
 | `PackedScene` / Level Format (`"BLVL"`) | [`engine/src/level_fmt.blood`](../engine/src/level_fmt.blood), [`web/editor.html`](../web/editor.html) | Binarny format `"BLVL"` v1 (mapa `TileMap2D`, `LevelObject`, LE bytes, FNV-1a) z przeglądarkowym edytorem eksportującym `.blvl` i kod Blood. |
 | `TranslationServer` / `i18n` | [`engine/src/i18n.blood`](../engine/src/i18n.blood) | Indeksowana tabela PL/EN (`LocaleTable.tr`, fallback EN, zero-alloc `tr_index`). |
 | `Performance` / Frame Profiler | [`engine/src/debug.blood`](../engine/src/debug.blood) | `ProfilerRing` (`min`/`avg`/`max`/`p95`, `fps_est`, `budget_overruns`, piki encji/par kolizji/cząsteczek). |
+| `Vector3` / `Basis` / `Camera3D` / `AABB` | [`engine/src/math3d.blood`](../engine/src/math3d.blood) | `Vec3`, `Vec4`, `Mat4` (`perspective`, `look_at`, `orbit_eye`), `Aabb3`, `Camera3D` bez `libm`. |
+| `ArrayMesh` / `SurfaceTool` | [`engine/src/mesh3d.blood`](../engine/src/mesh3d.blood) | Płaski `Mesh3D` (`positions`, `normals`, `indices`, `tri_colors`, `bounds`, walidacja i FNV-1a). |
+| Procedural 3D / Voxel / Extrusion | [`engine/src/procgen3d.blood`](../engine/src/procgen3d.blood) | Value noise + FBM terrain, `VoxelGrid3D` z *hidden-face culling*, ekstruzja `TileMap2D` → 3D oraz `Box`/`Cylinder`/`UV-Sphere`/`Torus`. |
+| Software 3D Pipeline (`"M3D1"`) | [`engine/src/render3d.blood`](../engine/src/render3d.blood), [`web/lab3d.html`](../web/lab3d.html) | Back-face culling, cieniowanie Lamberta, sortowanie Shell *painter's*, enkoder `M3D1` ABI v1 i eksport Wavefront `.obj`. |
 | `RandomNumberGenerator` | [`engine/src/rng.blood`](../engine/src/rng.blood) | Deterministyczny SplitMix64, Fisher-Yates, efekt `RngSource` i hasher FNV-1a pod replaye. |
 
 ## Dwa backendy — jedna gra

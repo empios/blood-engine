@@ -571,6 +571,64 @@ test "prop: ProfilerRing keeps stats ordered, bounded, and strictly finite acros
     assert s.p95_ms <= s.max_ms + 0.01
 }
 
+test "prop: procgen3d terrain is always valid, finite, and deterministic across seeds" (_seed: u64, mut t: std.Tape) {
+    let seed = t.pick(100000)
+    let gx = (t.pick(6) + 3).to_u32()
+    let gz = (t.pick(6) + 3).to_u32()
+    let hs = 1.0 + t.pick(10).to_f32()
+    let oct = (t.pick(4) + 1).to_u32()
+    let m1 = engine.mesh3d.Mesh3D.new(256, 256)
+    let m2 = engine.mesh3d.Mesh3D.new(256, 256)
+    engine.procgen3d.build_terrain(mut m1, seed, gx, gz, 1.0, hs, oct)
+    engine.procgen3d.build_terrain(mut m2, seed, gx, gz, 1.0, hs, oct)
+    assert m1.tri_count() == gx * gz * 2
+    assert m1.indices_valid() && m1.all_finite()
+    assert m1.checksum() == m2.checksum()
+}
+
+test "prop: voxel hidden-face culling never exceeds naive face count" (_seed: u64, mut t: std.Tape) {
+    let vg = engine.procgen3d.VoxelGrid3D.new(5, 4, 5)
+    for y in 0..4 {
+        for z in 0..5 {
+            for x in 0..5 {
+                if t.pick(2) == 1 {
+                    vg.set(x.to_i32(), y.to_i32(), z.to_i32(), 1)
+                }
+            }
+        }
+    }
+    let solid = vg.solid_count()
+    let m = engine.mesh3d.Mesh3D.new(512, 512)
+    let faces = engine.procgen3d.build_voxel_chunk(mut m, vg, 1.0)
+    assert faces <= solid * 6
+    assert m.tri_count() == faces * 2
+    assert m.indices_valid() && m.all_finite()
+}
+
+test "prop: render3d project_mesh stays finite and depth-sorted for any orbit angle" (_seed: u64, mut t: std.Tape) {
+    let m = engine.mesh3d.Mesh3D.new(64, 32)
+    engine.procgen3d.build_box(mut m, engine.math3d.Vec3.zero(), engine.math3d.Vec3.new(1.5, 1.5, 1.5), 0xE2A03FFF)
+    let yaw = (t.pick(628).to_f32()) * 0.01
+    let pitch = (t.pick(220).to_f32() - 110.0) * 0.01
+    let dist = 6.0 + t.pick(30).to_f32()
+    let cam = engine.math3d.Camera3D {
+        pos: engine.math3d.orbit_eye(engine.math3d.Vec3.zero(), yaw, pitch, dist)
+        target: engine.math3d.Vec3.zero()
+        fov_rad: 1.0
+        aspect: 1.777
+        near: 0.2
+        far: 120.0
+    }
+    let tris: Vec<engine.render3d.ProjTri> = Vec.with_capacity<engine.render3d.ProjTri>(32)
+    let _ = engine.render3d.project_mesh(
+        m, engine.math3d.Mat4.identity(), cam, engine.render3d.default_light(), 960.0, 540.0, mut tris
+    )
+    assert engine.render3d.proj_tris_finite(tris.view_of())
+    for i in 1..tris.len() {
+        assert tris[i - 1].depth >= tris[i].depth
+    }
+}
+
 
 
 

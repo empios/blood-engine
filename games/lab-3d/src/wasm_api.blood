@@ -1,0 +1,105 @@
+namespace lab_3d.wasm
+
+pub struct Lab3dSession {
+    state: lab_3d.game.Lab3dState
+    snap_buf: engine.snapshot.SnapshotBuf
+    mesh_buf: engine.snapshot.SnapshotBuf
+}
+
+@export("l3d_abi_version")
+pub fn l3d_abi_version() -> u32 { lab_3d.game.ABI_VERSION }
+
+@export("l3d_init")
+pub fn l3d_init(seed_lo: u32, seed_hi: u32) -> u64 {
+    let seed = seed_lo.to_u64() | (seed_hi.to_u64() << 32)
+    let sess = Lab3dSession {
+        state: lab_3d.game.new_state(seed)
+        snap_buf: engine.snapshot.SnapshotBuf.new(12650)
+        mesh_buf: engine.snapshot.SnapshotBuf.new(20000)
+    }
+    lab_3d.game.encode_snapshot(sess.state, mut sess.snap_buf)
+    lab_3d.game.encode_raw_mesh(sess.state, mut sess.mesh_buf)
+    match std.hot.try_box_new<Lab3dSession>(move sess) {
+        .Ok(h) => h
+        .Err(_) => 0
+    }
+}
+
+@export("l3d_destroy")
+pub fn l3d_destroy(handle: u64) -> u32 {
+    if std.hot.try_box_drop<Lab3dSession>(handle) { 1 } else { 0 }
+}
+
+@export("l3d_set_mode")
+pub fn l3d_set_mode(handle: u64, mode: u32, seed_lo: u32, seed_hi: u32) -> u32 {
+    std.hot.try_with_box_mut<Lab3dSession, u32>(handle) { mut s =>
+        let seed = seed_lo.to_u64() | (seed_hi.to_u64() << 32)
+        lab_3d.game.set_mode(mut s.state, mode, seed)
+        lab_3d.game.encode_snapshot(s.state, mut s.snap_buf)
+        lab_3d.game.encode_raw_mesh(s.state, mut s.mesh_buf)
+        s.state.mesh.tri_count()
+    } ?? 0
+}
+
+@export("l3d_set_camera")
+pub fn l3d_set_camera(handle: u64, yaw_mrad: u32, pitch_mrad: u32, dist_cm: u32) -> u32 {
+    std.hot.try_with_box_mut<Lab3dSession, u32>(handle) { mut s =>
+        lab_3d.game.set_camera(mut s.state, yaw_mrad.to_i32(), pitch_mrad.to_i32(), dist_cm)
+        lab_3d.game.encode_snapshot(s.state, mut s.snap_buf)
+        s.state.proj_tris.len().to_u32()
+    } ?? 0
+}
+
+@export("l3d_set_param")
+pub fn l3d_set_param(handle: u64, height_pct: u32, octaves: u32) -> u32 {
+    std.hot.try_with_box_mut<Lab3dSession, u32>(handle) { mut s =>
+        lab_3d.game.set_params(mut s.state, height_pct, octaves)
+        lab_3d.game.encode_snapshot(s.state, mut s.snap_buf)
+        lab_3d.game.encode_raw_mesh(s.state, mut s.mesh_buf)
+        s.state.mesh.tri_count()
+    } ?? 0
+}
+
+@export("l3d_step")
+pub fn l3d_step(handle: u64, dt_ms: u32, auto_rotate: u32) -> u32 {
+    std.hot.try_with_box_mut<Lab3dSession, u32>(handle) { mut s =>
+        lab_3d.game.step(mut s.state, dt_ms, auto_rotate != 0)
+        lab_3d.game.encode_snapshot(s.state, mut s.snap_buf)
+        s.state.proj_tris.len().to_u32()
+    } ?? 0
+}
+
+@export("l3d_checksum")
+pub fn l3d_checksum(handle: u64) -> u64 {
+    std.hot.try_with_box<Lab3dSession, u64>(handle) { s => lab_3d.game.checksum(s.state) } ?? 0
+}
+
+@export("l3d_snapshot_len")
+pub fn l3d_snapshot_len(handle: u64) -> u32 {
+    std.hot.try_with_box<Lab3dSession, u32>(handle) { s => s.snap_buf.len().to_u32() } ?? 0
+}
+
+@export("l3d_snapshot_ptr")
+pub fn l3d_snapshot_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<Lab3dSession, u32>(handle) { s =>
+        let need = s.snap_buf.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.snap_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("l3d_mesh_len")
+pub fn l3d_mesh_len(handle: u64) -> u32 {
+    std.hot.try_with_box<Lab3dSession, u32>(handle) { s => s.mesh_buf.len().to_u32() } ?? 0
+}
+
+@export("l3d_mesh_ptr")
+pub fn l3d_mesh_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<Lab3dSession, u32>(handle) { s =>
+        let need = s.mesh_buf.len()
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.mesh_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}

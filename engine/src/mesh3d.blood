@@ -1,0 +1,151 @@
+namespace engine.mesh3d
+
+/// Godot `ArrayMesh` / `SurfaceTool`-inspired flat triangle mesh container (CCW outward winding).
+pub struct Mesh3D {
+    positions: Vec<engine.math3d.Vec3>
+    normals: Vec<engine.math3d.Vec3>
+    indices: Vec<u32>
+    tri_colors: Vec<u32>
+    bounds: engine.math3d.Aabb3
+}
+
+pub fn Mesh3D.new(vert_cap: u64, tri_cap: u64) -> Mesh3D {
+    Mesh3D {
+        positions: Vec.with_capacity<engine.math3d.Vec3>(vert_cap)
+        normals: Vec.with_capacity<engine.math3d.Vec3>(vert_cap)
+        indices: Vec.with_capacity<u32>(tri_cap * 3)
+        tri_colors: Vec.with_capacity<u32>(tri_cap)
+        bounds: engine.math3d.Aabb3.empty()
+    }
+}
+
+pub fn Mesh3D.clear(mut m: Mesh3D) {
+    m.positions.clear()
+    m.normals.clear()
+    m.indices.clear()
+    m.tri_colors.clear()
+    m.bounds = engine.math3d.Aabb3.empty()
+}
+
+pub fn Mesh3D.vertex_count(m: Mesh3D) -> u32 {
+    m.positions.len().to_u32()
+}
+
+pub fn Mesh3D.tri_count(m: Mesh3D) -> u32 {
+    m.tri_colors.len().to_u32()
+}
+
+pub fn Mesh3D.add_vertex(mut m: Mesh3D, pos: engine.math3d.Vec3, normal: engine.math3d.Vec3) -> u32 {
+    let idx = m.positions.len().to_u32()
+    let safe_p = if pos.is_finite() { pos } else { engine.math3d.Vec3.zero() }
+    let safe_n = if normal.is_finite() { normal } else { engine.math3d.Vec3.up() }
+    m.positions.push(safe_p)
+    m.normals.push(safe_n)
+    m.bounds.expand_point(safe_p)
+    idx
+}
+
+pub fn Mesh3D.add_tri(mut m: Mesh3D, i0: u32, i1: u32, i2: u32, rgba: u32) {
+    let vc = m.positions.len().to_u32()
+    if i0 >= vc || i1 >= vc || i2 >= vc { return }
+    m.indices.push(i0)
+    m.indices.push(i1)
+    m.indices.push(i2)
+    m.tri_colors.push(rgba)
+}
+
+/// Adds a CCW quad split into two triangles `(i0, i1, i2)` and `(i0, i2, i3)`.
+pub fn Mesh3D.add_quad(mut m: Mesh3D, i0: u32, i1: u32, i2: u32, i3: u32, rgba: u32) {
+    m.add_tri(i0, i1, i2, rgba)
+    m.add_tri(i0, i2, i3, rgba)
+}
+
+/// Adds a flat-shaded quad with its own 4 vertices and face normal (ideal for sharp cubes/voxels/walls).
+pub fn Mesh3D.add_flat_quad(
+    mut m: Mesh3D
+    p0: engine.math3d.Vec3
+    p1: engine.math3d.Vec3
+    p2: engine.math3d.Vec3
+    p3: engine.math3d.Vec3
+    rgba: u32
+) {
+    let e1 = engine.math3d.Vec3.sub(p1, p0)
+    let e2 = engine.math3d.Vec3.sub(p2, p0)
+    let n = engine.math3d.Vec3.cross(e1, e2).normalize()
+    let i0 = m.add_vertex(p0, n)
+    let i1 = m.add_vertex(p1, n)
+    let i2 = m.add_vertex(p2, n)
+    let i3 = m.add_vertex(p3, n)
+    m.add_quad(i0, i1, i2, i3, rgba)
+}
+
+pub fn Mesh3D.recompute_bounds(mut m: Mesh3D) {
+    m.bounds = engine.math3d.Aabb3.empty()
+    for p in m.positions {
+        m.bounds.expand_point(p)
+    }
+}
+
+/// Recomputes smooth area-weighted vertex normals from triangle geometry.
+pub fn Mesh3D.recompute_normals(mut m: Mesh3D) {
+    let vc = m.positions.len()
+    for i in 0..vc {
+        m.normals[i] = engine.math3d.Vec3.zero()
+    }
+    let tc = m.tri_colors.len()
+    for t in 0..tc {
+        let base = t * 3
+        let i0 = m.indices[base].to_u64()
+        let i1 = m.indices[base + 1].to_u64()
+        let i2 = m.indices[base + 2].to_u64()
+        let fn_v = engine.math3d.Vec3.cross(
+            engine.math3d.Vec3.sub(m.positions[i1], m.positions[i0])
+            engine.math3d.Vec3.sub(m.positions[i2], m.positions[i0])
+        )
+        m.normals[i0] = engine.math3d.Vec3.add(m.normals[i0], fn_v)
+        m.normals[i1] = engine.math3d.Vec3.add(m.normals[i1], fn_v)
+        m.normals[i2] = engine.math3d.Vec3.add(m.normals[i2], fn_v)
+    }
+    for i in 0..vc {
+        let n = m.normals[i].normalize()
+        m.normals[i] = if n.len_sq() < 0.0001 { engine.math3d.Vec3.up() } else { n }
+    }
+}
+
+pub fn Mesh3D.all_finite(m: Mesh3D) -> bool {
+    for p in m.positions {
+        if !p.is_finite() { return false }
+    }
+    for n in m.normals {
+        if !n.is_finite() { return false }
+    }
+    true
+}
+
+pub fn Mesh3D.indices_valid(m: Mesh3D) -> bool {
+    if m.positions.len() != m.normals.len() { return false }
+    if m.indices.len() != m.tri_colors.len() * 3 { return false }
+    let vc = m.positions.len().to_u32()
+    for idx in m.indices {
+        if idx >= vc { return false }
+    }
+    true
+}
+
+pub fn Mesh3D.checksum(m: Mesh3D) -> u64 {
+    let h = engine.rng.Hasher.new()
+    h.u32(m.vertex_count())
+    h.u32(m.tri_count())
+    for p in m.positions {
+        h.u32(std.f32.to_bits(p.x))
+        h.u32(std.f32.to_bits(p.y))
+        h.u32(std.f32.to_bits(p.z))
+    }
+    for idx in m.indices {
+        h.u32(idx)
+    }
+    for c in m.tri_colors {
+        h.u32(c)
+    }
+    h.finish()
+}

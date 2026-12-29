@@ -878,6 +878,97 @@ test "debug ProfilerRing computes min, avg, max, p95, peaks, and budget overruns
     assert pr.summary().sample_count == 0
 }
 
+test "math3d vectors, matrices, perspective, look_at, and Aabb3 work deterministically" {
+    let a = engine.math3d.Vec3.new(1.0, 0.0, 0.0)
+    let b = engine.math3d.Vec3.new(0.0, 1.0, 0.0)
+    let c = engine.math3d.Vec3.cross(a, b)
+    assert std.f32.abs(c.z - 1.0) < 0.001
+    assert std.f32.abs(engine.math3d.Vec3.dot(a, b)) < 0.001
+
+    let t = engine.math3d.Mat4.translation(3.0, -2.0, 5.0)
+    let p = t.transform_point(engine.math3d.Vec3.new(1.0, 2.0, 3.0))
+    assert std.f32.abs(p.x - 4.0) < 0.001 && std.f32.abs(p.y) < 0.001 && std.f32.abs(p.z - 8.0) < 0.001
+
+    let cam = engine.math3d.Camera3D {
+        pos: engine.math3d.orbit_eye(engine.math3d.Vec3.zero(), 0.7, 0.4, 15.0)
+        target: engine.math3d.Vec3.zero()
+        fov_rad: 1.0
+        aspect: 1.777
+        near: 0.2
+        far: 120.0
+    }
+    assert cam.view_proj().is_finite()
+}
+
+test "procgen3d builds valid primitives, FBM terrain, hidden-face culled voxels, and 2D->3D extrusion" {
+    let m = engine.mesh3d.Mesh3D.new(256, 256)
+    engine.procgen3d.build_box(mut m, engine.math3d.Vec3.zero(), engine.math3d.Vec3.new(1.0, 1.0, 1.0), 0xE2A03FFF)
+    assert m.tri_count() == 12 && m.indices_valid() && m.all_finite()
+
+    m.clear()
+    engine.procgen3d.build_cylinder(mut m, engine.math3d.Vec3.zero(), 1.0, 2.0, 10, 0x4BC48AFF)
+    assert m.tri_count() == 40 && m.indices_valid() && m.all_finite()
+
+    m.clear()
+    engine.procgen3d.build_uv_sphere(mut m, engine.math3d.Vec3.zero(), 1.5, 8, 12, 0x6CDBA4FF)
+    assert m.tri_count() > 100 && m.indices_valid() && m.all_finite()
+
+    m.clear()
+    engine.procgen3d.build_torus(mut m, engine.math3d.Vec3.zero(), 2.0, 0.5, 12, 8, 0xE8645AFF)
+    assert m.tri_count() == 192 && m.indices_valid() && m.all_finite()
+
+    // Terrain determinism
+    let t1 = engine.mesh3d.Mesh3D.new(256, 256)
+    let t2 = engine.mesh3d.Mesh3D.new(256, 256)
+    engine.procgen3d.build_terrain(mut t1, 1337, 8, 8, 1.0, 4.0, 3)
+    engine.procgen3d.build_terrain(mut t2, 1337, 8, 8, 1.0, 4.0, 3)
+    assert t1.tri_count() == 128 && t1.checksum() == t2.checksum() && t1.indices_valid()
+
+    // Voxel hidden-face culling strictly cuts internal faces vs naive solid*6
+    let vg = engine.procgen3d.generate_voxel_bunker(42, 8, 6, 8)
+    let solid = vg.solid_count()
+    m.clear()
+    let culled_faces = engine.procgen3d.build_voxel_chunk(mut m, vg, 1.0)
+    assert solid > 40 && culled_faces < solid * 6 && m.indices_valid() && m.all_finite()
+
+    // TileMap2D -> 3D extrusion
+    let tm = engine.tilemap.TileMap2D.new(6, 6, 48.0)
+    for x in 0..6 { tm.set_cell(x.to_i32(), 0, 1, engine.tilemap.TF_SOLID) }
+    tm.set_cell(2, 3, 2, engine.tilemap.TF_HAZARD)
+    m.clear()
+    let ef = engine.procgen3d.extrude_tilemap(mut m, tm, 1.0, 2.0)
+    assert ef > 36 && m.indices_valid() && m.all_finite()
+}
+
+test "render3d back-face culls cubes, sorts painter depth far-to-near, and encodes M3D1" {
+    let m = engine.mesh3d.Mesh3D.new(32, 16)
+    engine.procgen3d.build_box(mut m, engine.math3d.Vec3.zero(), engine.math3d.Vec3.new(2.0, 2.0, 2.0), 0x4BC48AFF)
+    let cam = engine.math3d.Camera3D {
+        pos: engine.math3d.Vec3.new(6.0, 5.0, 8.0)
+        target: engine.math3d.Vec3.zero()
+        fov_rad: 1.0
+        aspect: 1.777
+        near: 0.2
+        far: 100.0
+    }
+    let tris: Vec<engine.render3d.ProjTri> = Vec.with_capacity<engine.render3d.ProjTri>(32)
+    let drawn = engine.render3d.project_mesh(
+        m, engine.math3d.Mat4.identity(), cam, engine.render3d.default_light(), 1280.0, 720.0, mut tris
+    )
+    // Back-face culling must drop roughly half of the 12 triangles on a closed cube
+    assert drawn >= 2 && drawn <= 6
+    assert engine.render3d.proj_tris_finite(tris.view_of())
+    for i in 1..tris.len() {
+        assert tris[i - 1].depth >= tris[i].depth
+    }
+
+    let snap = engine.snapshot.SnapshotBuf.new(128)
+    engine.render3d.encode_3d_snapshot(tris.view_of(), 64, 3, m.vertex_count(), m.tri_count(), 12, 99, m.checksum(), 0, mut snap)
+    assert snap.get(0) == engine.render3d.M3D_MAGIC
+    assert snap.get(1) == engine.render3d.M3D_ABI_VERSION
+    assert snap.get(5) == drawn
+}
+
 
 
 

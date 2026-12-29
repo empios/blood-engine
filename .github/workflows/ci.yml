@@ -62,13 +62,15 @@ jobs:
           ./scripts/build-wasm-hs.sh
           ./scripts/build-wasm-runner.sh
           ./scripts/build-wasm-physics.sh
+          ./scripts/build-wasm-3d.sh
 
-      - name: Run Node.js WASM smoke tests (all 4 games)
+      - name: Run Node.js WASM smoke tests (all 5 targets)
         run: |
           node web/smoke.mjs
           node web/smoke-hs.mjs
           node web/smoke-runner.mjs
           node web/smoke-physics.mjs
+          node web/smoke-3d.mjs
 
       - name: Upload web demo artifact
         uses: actions/upload-artifact@v4

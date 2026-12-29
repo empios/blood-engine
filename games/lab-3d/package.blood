@@ -1,0 +1,24 @@
+Package {
+    name: "lab_3d"
+    version: "0.1.0"
+    caps: []
+    deps: [
+        Dep { name: "engine", source: .Path { path: "../../engine" }, caps: [] }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "l3d_abi_version"
+            "l3d_init"
+            "l3d_destroy"
+            "l3d_set_mode"
+            "l3d_set_camera"
+            "l3d_set_param"
+            "l3d_step"
+            "l3d_checksum"
+            "l3d_snapshot_len"
+            "l3d_snapshot_ptr"
+            "l3d_mesh_len"
+            "l3d_mesh_ptr"
+        ]
+    }
+}

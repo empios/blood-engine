@@ -1,0 +1,453 @@
+namespace engine.procgen3d
+
+/// Deterministic integer hash in `[0, 1]` for value noise without `libm`.
+@overflow(wrap)
+priv fn hash_cell_2d(seed: u64, ix: i32, iy: i32) -> f32 {
+    let h = seed ^ (ix.to_u64() * 0x9E37_79B9_7F4A_7C15) ^ (iy.to_u64() * 0xBF58_476D_1CE4_E5B9)
+    let mixed = std.rand.splitmix_mix(h)
+    ((mixed & 0x00FF_FFFF).to_f32()) / 16777215.0
+}
+
+priv fn smoothstep(t: f32) -> f32 {
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Smooth 2D value noise in `[0, 1]`.
+pub fn value_noise_2d(seed: u64, x: f32, y: f32) -> f32 {
+    if !std.f32.is_finite(x) || !std.f32.is_finite(y) { return 0.5 }
+    let ix = std.f32.floor(x).to_i32()
+    let iy = std.f32.floor(y).to_i32()
+    let fx = smoothstep(x - ix.to_f32())
+    let fy = smoothstep(y - iy.to_f32())
+    let a = hash_cell_2d(seed, ix, iy)
+    let b = hash_cell_2d(seed, ix + 1, iy)
+    let c = hash_cell_2d(seed, ix, iy + 1)
+    let d = hash_cell_2d(seed, ix + 1, iy + 1)
+    let top = a + (b - a) * fx
+    let bot = c + (d - c) * fx
+    top + (bot - top) * fy
+}
+
+/// Multi-octave fractional Brownian motion in `[0, 1]`.
+@overflow(wrap)
+pub fn fbm_2d(seed: u64, x: f32, y: f32, octaves: u32) -> f32 {
+    let oct = if octaves == 0 { 1 } else if octaves > 6 { 6 } else { octaves }
+    let amp: f32 = 0.5
+    let freq: f32 = 1.0
+    let sum: f32 = 0.0
+    let norm: f32 = 0.0
+    for o in 0..oct {
+        sum += value_noise_2d(seed ^ (o.to_u64() * 0x517C_C1B7_2722_0A95), x * freq, y * freq) * amp
+        norm += amp
+        amp *= 0.5
+        freq *= 2.0
+    }
+    if norm > 0.0001 { engine.fx.clamp_finite(sum / norm, 0.0, 1.0, 0.0) } else { 0.0 }
+}
+
+/// Appends an axis-aligned flat-shaded box centered at `center` with half-extents `half`.
+pub fn build_box(
+    mut m: engine.mesh3d.Mesh3D
+    center: engine.math3d.Vec3
+    half: engine.math3d.Vec3
+    rgba: u32
+) {
+    let x0 = center.x - half.x; let x1 = center.x + half.x
+    let y0 = center.y - half.y; let y1 = center.y + half.y
+    let z0 = center.z - half.z; let z1 = center.z + half.z
+    // +Z front
+    m.add_flat_quad(engine.math3d.Vec3.new(x0, y0, z1), engine.math3d.Vec3.new(x1, y0, z1), engine.math3d.Vec3.new(x1, y1, z1), engine.math3d.Vec3.new(x0, y1, z1), rgba)
+    // -Z back
+    m.add_flat_quad(engine.math3d.Vec3.new(x1, y0, z0), engine.math3d.Vec3.new(x0, y0, z0), engine.math3d.Vec3.new(x0, y1, z0), engine.math3d.Vec3.new(x1, y1, z0), rgba)
+    // +X right
+    m.add_flat_quad(engine.math3d.Vec3.new(x1, y0, z1), engine.math3d.Vec3.new(x1, y0, z0), engine.math3d.Vec3.new(x1, y1, z0), engine.math3d.Vec3.new(x1, y1, z1), rgba)
+    // -X left
+    m.add_flat_quad(engine.math3d.Vec3.new(x0, y0, z0), engine.math3d.Vec3.new(x0, y0, z1), engine.math3d.Vec3.new(x0, y1, z1), engine.math3d.Vec3.new(x0, y1, z0), rgba)
+    // +Y top
+    m.add_flat_quad(engine.math3d.Vec3.new(x0, y1, z1), engine.math3d.Vec3.new(x1, y1, z1), engine.math3d.Vec3.new(x1, y1, z0), engine.math3d.Vec3.new(x0, y1, z0), rgba)
+    // -Y bottom
+    m.add_flat_quad(engine.math3d.Vec3.new(x0, y0, z0), engine.math3d.Vec3.new(x1, y0, z0), engine.math3d.Vec3.new(x1, y0, z1), engine.math3d.Vec3.new(x0, y0, z1), rgba)
+}
+
+/// Appends a closed parametric cylinder centered at `center`.
+pub fn build_cylinder(
+    mut m: engine.mesh3d.Mesh3D
+    center: engine.math3d.Vec3
+    radius: f32
+    height: f32
+    segments: u32
+    rgba: u32
+) {
+    let seg = if segments < 6 { 6 } else if segments > 32 { 32 } else { segments }
+    let r = engine.fx.clamp_finite(radius, 0.05, 100.0, 1.0)
+    let hy = engine.fx.clamp_finite(height * 0.5, 0.05, 100.0, 1.0)
+    let tau = std.f32.TAU
+    let top_c = engine.math3d.Vec3.new(center.x, center.y + hy, center.z)
+    let bot_c = engine.math3d.Vec3.new(center.x, center.y - hy, center.z)
+
+    for i in 0..seg {
+        let a0 = (i.to_f32() / seg.to_f32()) * tau
+        let a1 = ((i + 1).to_f32() / seg.to_f32()) * tau
+        let x0 = center.x + engine.fx.fast_cos(a0) * r
+        let z0 = center.z + engine.fx.fast_sin(a0) * r
+        let x1 = center.x + engine.fx.fast_cos(a1) * r
+        let z1 = center.z + engine.fx.fast_sin(a1) * r
+        let b0 = engine.math3d.Vec3.new(x0, center.y - hy, z0)
+        let b1 = engine.math3d.Vec3.new(x1, center.y - hy, z1)
+        let t0 = engine.math3d.Vec3.new(x0, center.y + hy, z0)
+        let t1 = engine.math3d.Vec3.new(x1, center.y + hy, z1)
+        // Side quad (CCW outward in RH +Y up: b1 -> b0 -> t0 -> t1)
+        m.add_flat_quad(b1, b0, t0, t1, rgba)
+        // Top cap (+Y)
+        let itc = m.add_vertex(top_c, engine.math3d.Vec3.up())
+        let it0 = m.add_vertex(t0, engine.math3d.Vec3.up())
+        let it1 = m.add_vertex(t1, engine.math3d.Vec3.up())
+        m.add_tri(itc, it1, it0, rgba)
+        // Bottom cap (-Y)
+        let down = engine.math3d.Vec3.new(0.0, -1.0, 0.0)
+        let ibc = m.add_vertex(bot_c, down)
+        let ib0 = m.add_vertex(b0, down)
+        let ib1 = m.add_vertex(b1, down)
+        m.add_tri(ibc, ib0, ib1, rgba)
+    }
+}
+
+/// Appends a parametric UV-sphere centered at `center`.
+pub fn build_uv_sphere(
+    mut m: engine.mesh3d.Mesh3D
+    center: engine.math3d.Vec3
+    radius: f32
+    rings: u32
+    segments: u32
+    rgba: u32
+) {
+    let nr = if rings < 4 { 4 } else if rings > 24 { 24 } else { rings }
+    let ns = if segments < 6 { 6 } else if segments > 32 { 32 } else { segments }
+    let r = engine.fx.clamp_finite(radius, 0.05, 100.0, 1.0)
+    let pi = std.f32.PI
+    let tau = std.f32.TAU
+    let base_v = m.vertex_count()
+
+    for ri in 0..(nr + 1) {
+        let phi = (ri.to_f32() / nr.to_f32()) * pi
+        let sp = engine.fx.fast_sin(phi)
+        let cp = engine.fx.fast_cos(phi)
+        for si in 0..(ns + 1) {
+            let theta = (si.to_f32() / ns.to_f32()) * tau
+            let nx = sp * engine.fx.fast_cos(theta)
+            let ny = cp
+            let nz = sp * engine.fx.fast_sin(theta)
+            let p = engine.math3d.Vec3.new(center.x + nx * r, center.y + ny * r, center.z + nz * r)
+            let _ = m.add_vertex(p, engine.math3d.Vec3.new(nx, ny, nz))
+        }
+    }
+
+    let stride = ns + 1
+    for ri in 0..nr {
+        for si in 0..ns {
+            let a = base_v + ri * stride + si
+            let b = a + 1
+            let c = a + stride
+            let d = c + 1
+            if ri != 0 { m.add_tri(a, b, c, rgba) }
+            if ri + 1 != nr { m.add_tri(b, d, c, rgba) }
+        }
+    }
+}
+
+/// Appends a parametric torus centered at `center` lying in the XZ plane.
+pub fn build_torus(
+    mut m: engine.mesh3d.Mesh3D
+    center: engine.math3d.Vec3
+    major_r: f32
+    minor_r: f32
+    maj_seg: u32
+    min_seg: u32
+    rgba: u32
+) {
+    let n_maj = if maj_seg < 8 { 8 } else if maj_seg > 32 { 32 } else { maj_seg }
+    let n_min = if min_seg < 6 { 6 } else if min_seg > 20 { 20 } else { min_seg }
+    let r_maj = engine.fx.clamp_finite(major_r, 0.2, 50.0, 2.0)
+    let r_min = engine.fx.clamp_finite(minor_r, 0.05, r_maj * 0.9, 0.6)
+    let tau = std.f32.TAU
+    let base_v = m.vertex_count()
+
+    for i in 0..(n_maj + 1) {
+        let u = (i.to_f32() / n_maj.to_f32()) * tau
+        let cu = engine.fx.fast_cos(u)
+        let su = engine.fx.fast_sin(u)
+        for j in 0..(n_min + 1) {
+            let v = (j.to_f32() / n_min.to_f32()) * tau
+            let cv = engine.fx.fast_cos(v)
+            let sv = engine.fx.fast_sin(v)
+            let rad = r_maj + r_min * cv
+            let px = center.x + rad * cu
+            let py = center.y + r_min * sv
+            let pz = center.z + rad * su
+            let n = engine.math3d.Vec3.new(cv * cu, sv, cv * su).normalize()
+            let _ = m.add_vertex(engine.math3d.Vec3.new(px, py, pz), n)
+        }
+    }
+
+    let stride = n_min + 1
+    for i in 0..n_maj {
+        for j in 0..n_min {
+            let a = base_v + i * stride + j
+            let b = a + 1
+            let c = a + stride
+            let d = c + 1
+            m.add_quad(a, c, d, b, rgba)
+        }
+    }
+}
+
+priv fn terrain_color(norm_h: f32) -> u32 {
+    if norm_h < 0.28 { 0x255947FF }      // toxic basin / coolant low
+    else if norm_h < 0.45 { 0x354B42FF } // wet dark basalt
+    else if norm_h < 0.68 { 0x52645BFF } // weathered steel ridge
+    else if norm_h < 0.84 { 0xB88940FF } // amber oxidized highland
+    else { 0xDFD9C5FF }                  // pale limestone peak
+}
+
+/// Generates a centered FBM heightmap terrain mesh with elevation-based palette coloring.
+pub fn build_terrain(
+    mut m: engine.mesh3d.Mesh3D
+    seed: u64
+    grid_x: u32
+    grid_z: u32
+    cell_size: f32
+    height_scale: f32
+    octaves: u32
+) {
+    let gx = if grid_x < 2 { 2 } else if grid_x > 32 { 32 } else { grid_x }
+    let gz = if grid_z < 2 { 2 } else if grid_z > 32 { 32 } else { grid_z }
+    let cs = engine.fx.clamp_finite(cell_size, 0.2, 20.0, 1.0)
+    let hs = engine.fx.clamp_finite(height_scale, 0.2, 40.0, 5.0)
+    let ox = gx.to_f32() * cs * 0.5
+    let oz = gz.to_f32() * cs * 0.5
+    let freq: f32 = 0.22
+
+    // Precompute height grid for crisp flat-shaded triangles
+    let row_w = (gx + 1).to_u64()
+    let heights: Vec<f32> = Vec.with_capacity<f32>(row_w * (gz + 1).to_u64())
+    heights.reserve(row_w * (gz + 1).to_u64())
+    for z in 0..(gz + 1) {
+        for x in 0..(gx + 1) {
+            let h = fbm_2d(seed, x.to_f32() * freq, z.to_f32() * freq, octaves)
+            heights.push(h)
+        }
+    }
+
+    for z in 0..gz {
+        for x in 0..gx {
+            let h00 = heights[z.to_u64() * row_w + x.to_u64()]
+            let h10 = heights[z.to_u64() * row_w + (x + 1).to_u64()]
+            let h01 = heights[(z + 1).to_u64() * row_w + x.to_u64()]
+            let h11 = heights[(z + 1).to_u64() * row_w + (x + 1).to_u64()]
+            let px0 = x.to_f32() * cs - ox
+            let px1 = (x + 1).to_f32() * cs - ox
+            let pz0 = z.to_f32() * cs - oz
+            let pz1 = (z + 1).to_f32() * cs - oz
+            let avg_h = (h00 + h10 + h01 + h11) * 0.25
+            let col = terrain_color(avg_h)
+            let p00 = engine.math3d.Vec3.new(px0, h00 * hs - hs * 0.35, pz0)
+            let p01 = engine.math3d.Vec3.new(px0, h01 * hs - hs * 0.35, pz1)
+            let p11 = engine.math3d.Vec3.new(px1, h11 * hs - hs * 0.35, pz1)
+            let p10 = engine.math3d.Vec3.new(px1, h10 * hs - hs * 0.35, pz0)
+            m.add_flat_quad(p00, p01, p11, p10, col)
+        }
+    }
+}
+
+/// Flat 3D voxel chunk grid (`material == 0` is air, `1=concrete`, `2=steel`, `3=acid`, `4=amber`).
+pub struct VoxelGrid3D {
+    width: u32
+    height: u32
+    depth: u32
+    cells: Vec<u8>
+}
+
+pub fn VoxelGrid3D.new(width: u32, height: u32, depth: u32) -> VoxelGrid3D {
+    let w = if width == 0 { 1 } else if width > 24 { 24 } else { width }
+    let h = if height == 0 { 1 } else if height > 16 { 16 } else { height }
+    let d = if depth == 0 { 1 } else if depth > 24 { 24 } else { depth }
+    let n = w.to_u64() * h.to_u64() * d.to_u64()
+    let cells = Vec.with_capacity<u8>(n)
+    cells.reserve(n)
+    for _ in 0..n { cells.push(0) }
+    VoxelGrid3D { width: w, height: h, depth: d, cells }
+}
+
+priv fn voxel_idx(vg: VoxelGrid3D, x: i32, y: i32, z: i32) -> u64 {
+    (y.to_u64() * vg.depth.to_u64() + z.to_u64()) * vg.width.to_u64() + x.to_u64()
+}
+
+pub fn VoxelGrid3D.in_bounds(vg: VoxelGrid3D, x: i32, y: i32, z: i32) -> bool {
+    x >= 0 && y >= 0 && z >= 0 && x < vg.width.to_i32() && y < vg.height.to_i32() && z < vg.depth.to_i32()
+}
+
+pub fn VoxelGrid3D.get(vg: VoxelGrid3D, x: i32, y: i32, z: i32) -> u8 {
+    if !vg.in_bounds(x, y, z) { 0 } else { vg.cells[voxel_idx(vg, x, y, z)] }
+}
+
+pub fn VoxelGrid3D.set(mut vg: VoxelGrid3D, x: i32, y: i32, z: i32, mat: u8) {
+    if !vg.in_bounds(x, y, z) { return }
+    vg.cells[voxel_idx(vg, x, y, z)] = mat
+}
+
+pub fn VoxelGrid3D.solid_count(vg: VoxelGrid3D) -> u32 {
+    let c: u32 = 0
+    for v in vg.cells {
+        if v != 0 { c += 1 }
+    }
+    c
+}
+
+priv fn voxel_color(mat: u8) -> u32 {
+    match mat {
+        1 => 0x4E5C56FF // bunker concrete
+        2 => 0x354B49FF // dark steel
+        3 => 0x4BC48AFF // biohazard acid
+        4 => 0xE2A03FFF // amber reactor trim
+        _ => 0x6E7874FF
+    }
+}
+
+/// Deterministic procedural voxel bunker chunk with pillars, raised deck, and central acid basin.
+pub fn generate_voxel_bunker(seed: u64, w: u32, h: u32, d: u32) -> VoxelGrid3D {
+    let vg = VoxelGrid3D.new(w, h, d)
+    let rng = engine.rng.StreamRng.seeded(seed ^ 0x564F_5833_4442_554E)
+    let wi = vg.width.to_i32()
+    let hi = vg.height.to_i32()
+    let di = vg.depth.to_i32()
+
+    for z in 0..di {
+        for x in 0..wi {
+            let n = fbm_2d(seed, x.to_f32() * 0.35, z.to_f32() * 0.35, 3)
+            let edge = x == 0 || z == 0 || x == wi - 1 || z == di - 1
+            let center_pit = x > wi / 3 && x < (wi * 2) / 3 && z > di / 3 && z < (di * 2) / 3
+            if center_pit {
+                vg.set(x, 0, z, 3)
+            } else {
+                vg.set(x, 0, z, 2)
+                if edge && rng.below(4) != 0 {
+                    let wh = 2 + (n * 3.0).to_i32()
+                    let y = 1
+                    while y < wh && y < hi {
+                        vg.set(x, y, z, if y == wh - 1 { 4 } else { 1 })
+                        y += 1
+                    }
+                } else if n > 0.58 && hi >= 3 {
+                    let ph = 1 + ((n - 0.5) * 8.0).to_i32()
+                    let y = 1
+                    while y <= ph && y < hi {
+                        vg.set(x, y, z, if y == ph && n > 0.72 { 4 } else { 1 })
+                        y += 1
+                    }
+                }
+            }
+        }
+    }
+    vg
+}
+
+/// Meshes a `VoxelGrid3D` with hidden-face culling (only faces exposed to air are emitted).
+pub fn build_voxel_chunk(mut m: engine.mesh3d.Mesh3D, vg: VoxelGrid3D, voxel_size: f32) -> u32 {
+    let vs = engine.fx.clamp_finite(voxel_size, 0.2, 20.0, 1.0)
+    let ox = vg.width.to_f32() * vs * 0.5
+    let oz = vg.depth.to_f32() * vs * 0.5
+    let oy = vg.height.to_f32() * vs * 0.25
+    let faces_emitted: u32 = 0
+
+    for y in 0..vg.height.to_i32() {
+        for z in 0..vg.depth.to_i32() {
+            for x in 0..vg.width.to_i32() {
+                let mat = vg.get(x, y, z)
+                if mat == 0 { continue }
+                let col = voxel_color(mat)
+                let x0 = x.to_f32() * vs - ox; let x1 = x0 + vs
+                let y0 = y.to_f32() * vs - oy; let y1 = y0 + vs
+                let z0 = z.to_f32() * vs - oz; let z1 = z0 + vs
+
+                if vg.get(x, y, z + 1) == 0 {
+                    m.add_flat_quad(engine.math3d.Vec3.new(x0, y0, z1), engine.math3d.Vec3.new(x1, y0, z1), engine.math3d.Vec3.new(x1, y1, z1), engine.math3d.Vec3.new(x0, y1, z1), col)
+                    faces_emitted += 1
+                }
+                if vg.get(x, y, z - 1) == 0 {
+                    m.add_flat_quad(engine.math3d.Vec3.new(x1, y0, z0), engine.math3d.Vec3.new(x0, y0, z0), engine.math3d.Vec3.new(x0, y1, z0), engine.math3d.Vec3.new(x1, y1, z0), col)
+                    faces_emitted += 1
+                }
+                if vg.get(x + 1, y, z) == 0 {
+                    m.add_flat_quad(engine.math3d.Vec3.new(x1, y0, z1), engine.math3d.Vec3.new(x1, y0, z0), engine.math3d.Vec3.new(x1, y1, z0), engine.math3d.Vec3.new(x1, y1, z1), col)
+                    faces_emitted += 1
+                }
+                if vg.get(x - 1, y, z) == 0 {
+                    m.add_flat_quad(engine.math3d.Vec3.new(x0, y0, z0), engine.math3d.Vec3.new(x0, y0, z1), engine.math3d.Vec3.new(x0, y1, z1), engine.math3d.Vec3.new(x0, y1, z0), col)
+                    faces_emitted += 1
+                }
+                if vg.get(x, y + 1, z) == 0 {
+                    m.add_flat_quad(engine.math3d.Vec3.new(x0, y1, z1), engine.math3d.Vec3.new(x1, y1, z1), engine.math3d.Vec3.new(x1, y1, z0), engine.math3d.Vec3.new(x0, y1, z0), col)
+                    faces_emitted += 1
+                }
+                if vg.get(x, y - 1, z) == 0 {
+                    m.add_flat_quad(engine.math3d.Vec3.new(x0, y0, z0), engine.math3d.Vec3.new(x1, y0, z0), engine.math3d.Vec3.new(x1, y0, z1), engine.math3d.Vec3.new(x0, y0, z1), col)
+                    faces_emitted += 1
+                }
+            }
+        }
+    }
+    faces_emitted
+}
+
+/// Extrudes a 2D `TileMap2D` (or loaded `"BLVL"` map) straight into hidden-face-culled 3D dungeon geometry.
+pub fn extrude_tilemap(
+    mut m: engine.mesh3d.Mesh3D
+    tm: engine.tilemap.TileMap2D
+    cell_size: f32
+    wall_height: f32
+) -> u32 {
+    let cs = engine.fx.clamp_finite(cell_size, 0.2, 20.0, 1.0)
+    let wh = engine.fx.clamp_finite(wall_height, 0.5, 20.0, 2.2)
+    let ox = tm.width.to_f32() * cs * 0.5
+    let oz = tm.height.to_f32() * cs * 0.5
+    let faces: u32 = 0
+
+    for z in 0..tm.height.to_i32() {
+        for x in 0..tm.width.to_i32() {
+            let fl = tm.get_flags(x, z)
+            let x0 = x.to_f32() * cs - ox; let x1 = x0 + cs
+            let z0 = z.to_f32() * cs - oz; let z1 = z0 + cs
+            if (fl & engine.tilemap.TF_SOLID) != 0 {
+                let wall_col: u32 = 0x4A5B54FF
+                let cap_col: u32 = 0x62756BFF
+                // Top cap
+                m.add_flat_quad(engine.math3d.Vec3.new(x0, wh, z1), engine.math3d.Vec3.new(x1, wh, z1), engine.math3d.Vec3.new(x1, wh, z0), engine.math3d.Vec3.new(x0, wh, z0), cap_col)
+                faces += 1
+                // Side faces only where neighbor is non-solid (hidden-face culling!)
+                if !tm.is_solid(x, z + 1) {
+                    m.add_flat_quad(engine.math3d.Vec3.new(x0, 0.0, z1), engine.math3d.Vec3.new(x1, 0.0, z1), engine.math3d.Vec3.new(x1, wh, z1), engine.math3d.Vec3.new(x0, wh, z1), wall_col)
+                    faces += 1
+                }
+                if !tm.is_solid(x, z - 1) {
+                    m.add_flat_quad(engine.math3d.Vec3.new(x1, 0.0, z0), engine.math3d.Vec3.new(x0, 0.0, z0), engine.math3d.Vec3.new(x0, wh, z0), engine.math3d.Vec3.new(x1, wh, z0), wall_col)
+                    faces += 1
+                }
+                if !tm.is_solid(x + 1, z) {
+                    m.add_flat_quad(engine.math3d.Vec3.new(x1, 0.0, z1), engine.math3d.Vec3.new(x1, 0.0, z0), engine.math3d.Vec3.new(x1, wh, z0), engine.math3d.Vec3.new(x1, wh, z1), wall_col)
+                    faces += 1
+                }
+                if !tm.is_solid(x - 1, z) {
+                    m.add_flat_quad(engine.math3d.Vec3.new(x0, 0.0, z0), engine.math3d.Vec3.new(x0, 0.0, z1), engine.math3d.Vec3.new(x0, wh, z1), engine.math3d.Vec3.new(x0, wh, z0), wall_col)
+                    faces += 1
+                }
+            } else {
+                let floor_col: u32 = if (fl & engine.tilemap.TF_HAZARD) != 0 { 0x4BC48AFF }
+                    else if (fl & engine.tilemap.TF_TRIGGER) != 0 { 0xE2A03FFF }
+                    else { 0x202C27FF }
+                m.add_flat_quad(engine.math3d.Vec3.new(x0, 0.0, z1), engine.math3d.Vec3.new(x1, 0.0, z1), engine.math3d.Vec3.new(x1, 0.0, z0), engine.math3d.Vec3.new(x0, 0.0, z0), floor_col)
+                faces += 1
+            }
+        }
+    }
+    faces
+}
