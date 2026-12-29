@@ -1,0 +1,126 @@
+namespace native_host
+
+@derive(Copy, std.Eq)
+pub enum Msg {
+    SetMode(u32)
+    RotateStep
+    RandomSeed
+    Quit
+}
+
+pub struct HostState {
+    lab: lab_3d.game.Lab3dState
+    seed_step: u64
+    frames_drawn: u64
+}
+
+pub fn HostState.new(seed: u64) -> HostState {
+    let lab = lab_3d.game.new_state(seed)
+    lab_3d.game.set_mode(mut lab, lab_3d.game.MODE_RUINS, seed)
+    HostState { lab, seed_step: seed, frames_drawn: 0 }
+}
+
+priv fn rgba_to_ui_color(rgba: u32) -> ui.Color {
+    let r = ((rgba >> 24) & 0xFF).to_u8()
+    let g = ((rgba >> 16) & 0xFF).to_u8()
+    let b = ((rgba >> 8) & 0xFF).to_u8()
+    let a = (rgba & 0xFF).to_f32() / 255.0
+    ui.Color.srgb(r, g, b, a)
+}
+
+/// Converts pure-Blood `engine.render3d.ProjTri` triangles into native `pkg/ui` GPU triangle instances.
+pub fn convert_proj_tris(src: [engine.render3d.ProjTri], mut dst: Vec<ui.engine.TriInst>) {
+    dst.clear()
+    dst.reserve(src.len)
+    for i in 0..src.len {
+        let tr = src[i]
+        let ink = rgba_to_ui_color(tr.rgba)
+        dst.push(ui.engine.tri_inst(tr.x0, tr.y0, tr.x1, tr.y1, tr.x2, tr.y2, ink, ink, ink, 1.0, ui.engine.NO_CLIP, 0u32))
+    }
+}
+
+priv fn mode_title(mode: u32) -> str {
+    match mode {
+        0 => "Mode: Terrain FBM"
+        1 => "Mode: Voxel 3D (CSG)"
+        2 => "Mode: Extrusion 2D->3D"
+        3 => "Mode: Primitives"
+        4 => "Mode: Ruins + Flora"
+        5 => "Mode: BLVL Map"
+        _ => "Mode: Unknown"
+    }
+}
+
+priv fn mode_tab(mut v: ui.View<Msg>, key: str, label: str, mode: u32, active: bool) {
+    let bg = if active { ui.Color.srgb(0x2B, 0x24, 0x17, 1.0) } else { ui.Color.srgb(0x11, 0x17, 0x14, 1.0) }
+    let st = v.style(ui.Style { bg: .Some(bg) }.with_pad_xy(10.0, 6.0))
+    v.row(key, ui.Box { w: .Hug, h: .Hug, style: st }) { mut v =>
+        v.label(label)
+        v.on_click(Msg.SetMode(mode))
+    }
+}
+
+fn draw(s: HostState, mut v: ui.View<Msg>) {
+    let bg_root = v.style(ui.Style { bg: .Some(ui.Color.srgb(0x08, 0x0C, 0x0A, 1.0)) })
+    let bar_bg = v.style(ui.Style { bg: .Some(ui.Color.srgb(0x0D, 0x13, 0x11, 1.0)) }.with_pad_xy(16.0, 10.0))
+    let tris: Vec<ui.engine.TriInst> = Vec.with_capacity<ui.engine.TriInst>(s.lab.proj_tris.len())
+    convert_proj_tris(s.lab.proj_tris.view_of(), mut tris)
+
+    v.col("root", ui.Box { w: .Fill, h: .Fill, style: bg_root }) { mut v =>
+        v.row("topbar", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: bar_bg }) { mut v =>
+            v.label("blood-engine // Native Host (pkg/ui)")
+            mode_tab(mut v, "m0", "1 Teren", 0, s.lab.mode == 0)
+            mode_tab(mut v, "m1", "2 Woksele", 1, s.lab.mode == 1)
+            mode_tab(mut v, "m2", "3 Ekstruzja", 2, s.lab.mode == 2)
+            mode_tab(mut v, "m3", "4 Prymitywy", 3, s.lab.mode == 3)
+            mode_tab(mut v, "m4", "5 Ruiny", 4, s.lab.mode == 4)
+            v.label(mode_title(s.lab.mode))
+        }
+        v.col("viewport", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.tris(tris.view_of())
+        }
+    }
+}
+
+fn on(mut s: HostState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    match move msg {
+        Msg.SetMode(m) => {
+            lab_3d.game.set_mode(mut s.lab, m, s.seed_step)
+        }
+        Msg.RotateStep => {
+            lab_3d.game.step(mut s.lab, 16, true)
+            s.frames_drawn += 1
+        }
+        Msg.RandomSeed => {
+            s.seed_step = s.seed_step * 6364136223846793005 + 1442695040888963407
+            lab_3d.game.set_mode(mut s.lab, s.lab.mode, s.seed_step)
+        }
+        Msg.Quit => {
+            cmds.quit()
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    let state = HostState.new(1337)
+    // Opens native desktop window on hosts with Wayland/XCB/xkbcommon headers;
+    // returns exit code 2 cleanly when compiled on headless Linux without display -dev headers.
+    provide { ui.WindowHost } {
+        ui.app.run("blood-engine // Lab 3D (native)", 1280.0, 720.0, move state, draw, on)
+    }
+}
+
+test "native host converts M3D1 ProjTri stream into pkg/ui TriInst across modes" {
+    let state = HostState.new(1337)
+    let tris: Vec<ui.engine.TriInst> = Vec.with_capacity<ui.engine.TriInst>(600)
+    convert_proj_tris(state.lab.proj_tris.view_of(), mut tris)
+    assert tris.len() > 200
+    assert tris.len() == state.lab.proj_tris.len()
+
+    let msgs_mode = Msg.SetMode(lab_3d.game.MODE_VOXEL)
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut state, move msgs_mode, mut cmds)
+    convert_proj_tris(state.lab.proj_tris.view_of(), mut tris)
+    assert state.lab.mode == lab_3d.game.MODE_VOXEL
+    assert tris.len() > 300
+}

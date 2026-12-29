@@ -9,6 +9,8 @@ pub const MODE_TERRAIN: u32 = 0
 pub const MODE_VOXEL: u32 = 1
 pub const MODE_EXTRUSION: u32 = 2
 pub const MODE_PRIMITIVES: u32 = 3
+pub const MODE_RUINS: u32 = 4
+pub const MODE_BLVL: u32 = 5
 
 pub struct Lab3dState {
     seed: u64
@@ -31,9 +33,12 @@ priv fn rebuild_geometry(mut s: Lab3dState) {
     if s.mode == MODE_TERRAIN {
         engine.procgen3d.build_terrain(mut s.mesh, s.seed, 14, 14, 1.0, s.height_scale, s.octaves)
         s.naive_tris = s.mesh.tri_count()
-        s.dist = engine.fx.clamp_finite(s.dist, 8.0, 48.0, 19.0)
+        s.dist = engine.fx.clamp_finite(s.dist, 8.0, 48.0, 23.0)
     } else if s.mode == MODE_VOXEL {
         let vg = engine.procgen3d.generate_voxel_bunker(s.seed, 11, 6, 11)
+        vg.fill_box(1, 1, 1, 4, 4, 4, 1) // CSG additive bastion corner
+        let _ = vg.carve_sphere(4.0, 4.2, 4.0, 2.4) // CSG blast crater facing the acid pit
+        vg.carve_box(4, 1, 10, 6, 2, 10) // CSG front gate cutout
         let solid = vg.solid_count()
         let _ = engine.procgen3d.build_voxel_chunk(mut s.mesh, vg, 0.95)
         s.naive_tris = solid * 12
@@ -50,7 +55,11 @@ priv fn rebuild_geometry(mut s: Lab3dState) {
         }
         let _ = engine.procgen3d.extrude_tilemap(mut s.mesh, tm, 0.95, 1.75)
         s.naive_tris = solid * 10 + (tm.width * tm.height - solid) * 2
-        s.dist = engine.fx.clamp_finite(s.dist, 8.0, 52.0, 21.0)
+        s.dist = engine.fx.clamp_finite(s.dist, 8.0, 52.0, 22.0)
+    } else if s.mode == MODE_RUINS {
+        engine.procgen3d.build_ruins_scene(mut s.mesh, s.seed)
+        s.naive_tris = s.mesh.tri_count()
+        s.dist = engine.fx.clamp_finite(s.dist, 8.0, 48.0, 17.0)
     } else {
         // Subdivided 6x6 checkered pedestal floor (prevents giant-tri painter sort overlap!)
         let gx: i32 = 0
@@ -102,14 +111,54 @@ pub fn new_state(seed: u64) -> Lab3dState {
 }
 
 pub fn set_mode(mut s: Lab3dState, mode: u32, seed: u64) {
-    s.mode = if mode > 3 { MODE_TERRAIN } else { mode }
+    s.mode = if mode > 4 { MODE_TERRAIN } else { mode }
     s.seed = seed
     if s.mode == MODE_TERRAIN { s.dist = 23.0; s.pitch = 0.56 }
     else if s.mode == MODE_VOXEL { s.dist = 17.5; s.pitch = 0.52 }
     else if s.mode == MODE_EXTRUSION { s.dist = 22.0; s.pitch = 0.68 }
+    else if s.mode == MODE_RUINS { s.dist = 17.0; s.pitch = 0.44 }
     else { s.dist = 14.5; s.pitch = 0.45 }
     rebuild_geometry(mut s)
     render_frame(mut s)
+}
+
+/// Validates raw little-endian `"BLVL"` v1 bytes via FNV-1a and extrudes the custom map straight to 3D.
+pub fn load_blvl_bytes(mut s: Lab3dState, raw: [u8]) -> bool {
+    match engine.level_fmt.decode_level_bytes(raw) {
+        .Some(lvl) => {
+            s.mesh.clear()
+            s.mode = MODE_BLVL
+            let solid: u32 = 0
+            for z in 0..lvl.map.height.to_i32() {
+                for x in 0..lvl.map.width.to_i32() {
+                    if lvl.map.is_solid(x, z) { solid += 1 }
+                }
+            }
+            let _ = engine.procgen3d.extrude_tilemap(mut s.mesh, lvl.map, 0.85, 1.55)
+            // Place compact 3D markers for serialized BLVL objects (player, exit, crate, orb, spawn)
+            let ox = lvl.map.width.to_f32() * 0.85 * 0.5
+            let oz = lvl.map.height.to_f32() * 0.85 * 0.5
+            let ts = if lvl.map.tile_size > 1.0 { lvl.map.tile_size } else { 48.0 }
+            for o in lvl.objects {
+                let wx = (o.x / ts) * 0.85 - ox
+                let wz = (o.y / ts) * 0.85 - oz
+                let col: u32 = match o.kind {
+                    1 => 0x6CDBA4FF // player
+                    2 => 0xF2BE6BFF // exit
+                    3 => 0xC28C4AFF // crate
+                    _ => 0xE8645AFF // orb / target / spawn
+                }
+                engine.procgen3d.build_box(mut s.mesh, engine.math3d.Vec3.new(wx, 0.5, wz), engine.math3d.Vec3.new(0.32, 0.5, 0.32), col)
+            }
+            s.naive_tris = solid * 10 + (lvl.map.width * lvl.map.height - solid) * 2
+            s.dist = engine.fx.clamp_finite(lvl.map.width.to_f32() * 0.92, 12.0, 48.0, 28.0)
+            s.pitch = 0.62
+            s.mesh_crc = s.mesh.checksum()
+            render_frame(mut s)
+            true
+        }
+        .None => false
+    }
 }
 
 pub fn set_params(mut s: Lab3dState, height_pct: u32, octaves: u32) {
@@ -138,7 +187,9 @@ pub fn step(mut s: Lab3dState, dt_ms: u32, auto_rotate: bool) {
 }
 
 pub fn render_frame(mut s: Lab3dState) {
-    let target = if s.mode == MODE_VOXEL || s.mode == MODE_EXTRUSION {
+    let target = if s.mode == MODE_RUINS {
+        engine.math3d.Vec3.new(0.0, 1.1, 0.0)
+    } else if s.mode == MODE_VOXEL || s.mode == MODE_EXTRUSION || s.mode == MODE_BLVL {
         engine.math3d.Vec3.new(0.0, 0.6, 0.0)
     } else if s.mode == MODE_PRIMITIVES {
         engine.math3d.Vec3.new(0.0, 0.8, 0.2)

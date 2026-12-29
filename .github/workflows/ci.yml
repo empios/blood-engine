@@ -72,8 +72,44 @@ jobs:
           node web/smoke-physics.mjs
           node web/smoke-3d.mjs
 
+      - name: Build native desktop/headless host binary (pkg/ui)
+        run: blood build native_host.main --opt 2 -o games/native-host/native_host
+
       - name: Upload web demo artifact
         uses: actions/upload-artifact@v4
         with:
           name: blood-engine-web
           path: web/
+
+  deploy-pages:
+    needs: check-test-wasm
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download built web demo artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: blood-engine-web
+          path: _site
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+

@@ -2,12 +2,12 @@
 
 Ten dokument uczciwie oddziela to, co **już działa w czystym Blood (`caps: []`)**, od brakujących elementów wymaganych przed uznaniem silnika za gotowy do `1.0`.
 
-## Gotowe (`v0.1` – `v0.14`)
-- **Rdzeń (`engine/`, 42 moduły):** 2D (`SceneTree`, `CameraRig`, `physics`, `collision`, `rigidbody` + `raycast`, `joints`, `world_bake`, `tilemap`, `path`, `astar`, `steering`, `procgen`, `triggers`, `fsm`, `timer`, `particles`, `events`, `anim`, `tween`, `lighting`, `spatial`, `save`, **`level_fmt`**, `replay`, `ecs`, `mixer`, `inventory`, `dialogue`, **`i18n`**, **`debug`**, `assets`, `input`, `backend`, `clock`, `handles`, `fx`, `rng`, `snapshot`) + **3D (`math3d`, `mesh3d`, `procgen3d`, `render3d` `"M3D1"`)**.
+## Gotowe (`v0.1` – `v0.16`)
+- **Rdzeń (`engine/`, 43 moduły):** 2D (`SceneTree`, `CameraRig`, `physics`, `collision`, `rigidbody` + `raycast`, `joints`, `world_bake`, `tilemap`, `path`, `astar`, `steering`, `procgen`, `triggers`, `fsm`, `timer`, `particles`, `events`, `anim`, `tween`, `lighting`, `spatial`, `save`, `level_fmt`, `replay`, `ecs`, `mixer`, `inventory`, `dialogue`, `i18n`, `debug`, `assets`, `input`, `backend`, `clock`, `handles`, `fx`, `rng`, `snapshot`) + **3D (`math3d`, `mesh3d`, `procgen3d`, `physics3d`, `render3d` `"M3D1"`)**.
 - **UI (`ui/`, 5 modułów):** `theme` (4 motywy WCAG AA), `layout` (kotwice, `hbox`/`vbox`/`grid`), `widgets` (`UiTree`, interaktywny **`Slider`**, enkoder `BUI1` op kody `1..15`), `menu` (`MenuBuilder`, 5 presetów, `ValueChanged`, routing klawiatury/myszy), `controls` (`ScrollList` z `PushClip`/`PopClip`, `TabBar`, `Tooltip` z unikaniem krawędzi, UTF-8 `TextInput`).
-- **5 celów WASM + edytor:** `lab-3d` (`M3D1` + eksport `.obj`), `physics-lab` (`BUI1` audio slider), `sector-runner`, `sektor-hs`, `horror-cards` oraz `web/editor.html` (`"BLVL"` v1 + kod Blood).
+- **5 celów WASM + edytor + natywny host:** `lab-3d` (`M3D1` + CSG + Ruiny/Flora + live `BLVL → 3D` + eksport `.obj`), `physics-lab` (`BUI1` audio slider), `sector-runner`, `sektor-hs`, `horror-cards`, `web/editor.html` (`"BLVL"` v1 + kod Blood) oraz **`games/native-host/`** (`pkg/ui` + `pkg/ui/app`, 1002K stripped ELF).
 
-## Co nadal brakuje przed `1.0`
+## Historia kamieni milowych
 ### `v0.11` — Zaawansowana fizyka i nawigacja AI *(zrobione)*
 - [x] **Point-to-point A*** (`engine/src/astar.blood`) z wagami terenu (dla pojedynczych bossów i patroli NPC).
 - [x] **Steering / Boids** (`engine/src/steering.blood`: `seek`, `flee`, `arrive`, `wander`, `pursuit`, `evade`, `cohesion`, `alignment`).
@@ -28,8 +28,18 @@ Ten dokument uczciwie oddziela to, co **już działa w czystym Blood (`caps: []`
 ### `v0.14` — Rdzeń 3D i proceduralna generacja geometrii *(zrobione)*
 - [x] **`math3d` + `mesh3d`** — `Vec3`, `Mat4` (`perspective`, `look_at`, `orbit_eye`), `Aabb3`, `Camera3D`, `Mesh3D` (`ArrayMesh`/`SurfaceTool`, walidacja, FNV-1a).
 - [x] **`procgen3d`** — szum FBM, teren heightmap, `VoxelGrid3D` z *hidden-face culling*, ekstruzja `TileMap2D` → 3D oraz `Box`/`Cylinder`/`UV-Sphere`/`Torus`.
-- [x] **`render3d` (`"M3D1"`) + `games/lab-3d/` + `web/lab3d.html`** — back-face culling, cieniowanie Lamberta, Shell sort *painter's*, podgląd 4 trybów WASM (`17.4 KiB gz`) i eksport Wavefront `.obj`.
+- [x] **`render3d` (`"M3D1"`) + `games/lab-3d/` + `web/lab3d.html`** — back-face culling, cieniowanie Lamberta, Shell sort *painter's*, podgląd 4 trybów WASM i eksport Wavefront `.obj`.
 
-### `v0.15` — Backend natywny i `1.0`
-- [ ] **Natywny host desktopowy** oparty o oficjalny stos Blood (`pkg/ui` / `pkg/gpu` / `pkg/audio`) dla co najmniej jednej gry (`physics-lab` lub `sector-runner`) bez przeglądarki.
-- [ ] **Publikacja dema na GitHub Pages** bezpośrednio z CI + stabilizacja ABI snapshotów (`PHY1`, `RUN4`, `BSL4`, `BUI1`, `BLVL`, `M3D1`).
+### `v0.15` — Rozszerzenie 3D i mostek `BLVL → 3D` *(zrobione)*
+- [x] **`physics3d`** (`engine/src/physics3d.blood`) — kolizje sfera/AABB, `ray_aabb3` (slab), `ray_sphere`, `ray_tri` (Möller–Trumbore), `raycast_mesh`, `Collider3DPool` (maski `layer`/`mask`).
+- [x] **Wokselowe CSG i flora/ruiny** (`engine/src/procgen3d.blood`) — `fill_box`, `carve_box`, `carve_sphere` (widoczny krater w bastionie w `MODE_VOXEL`), `build_cone`, `build_pine_tree`, `build_archway`, `build_ruins_scene`.
+- [x] **Mostek `BLVL → 3D`** (`MODE_RUINS = 4`, `MODE_BLVL = 5`, eksport `l3d_load_blvl`, przycisk `Importuj .blvl` i test krzyżowy FNV-1a JS → WASM w `web/smoke-3d.mjs`).
+
+### `v0.16` — Natywny host, specyfikacja ABI i GitHub Pages *(zrobione)*
+- [x] **Natywny host (`games/native-host/`)** oparty o oficjalny stos Blood (`pkg/ui` + `pkg/ui/app`): konwertuje `M3D1` `ProjTri` do `ui.engine.TriInst` / `View.tris` (`1002K` stripped ELF, `libc.so.6` w trybie headless — zobacz [`docs/native-host.md`](native-host.md)).
+- [x] **Publikacja dema na GitHub Pages** bezpośrednio z CI (`.github/workflows/ci.yml`, job `deploy-pages` po pushu na `main`).
+- [x] **Specyfikacja ABI** ([`docs/abi-spec.md`](abi-spec.md)) dla wszystkich 6 formatów (`PHY1`, `RUN4`, `BSL4`, `BUI1`, `BLVL`, `M3D1`) oraz legacy `BLOD`.
+
+## Przed `1.0`
+- [ ] **Natywne okno GUI na desktopie Linux/macOS/Windows** z nagłówkami Wayland/XCB/xkbcommon/Vulkan + podpięcie natywnego audio (`pkg/audio`) i obsługi myszy/orbity kamery w `games/native-host/`.
+- [ ] **Tekstury/UV + sprzętowy rasteryzer GPU** (`pkg/gpu` / WebGL2) jako opcjonalny backend obok obecnego software `M3D1`.

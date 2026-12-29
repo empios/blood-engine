@@ -103,3 +103,16 @@ pub fn l3d_mesh_ptr(handle: u64, mut dst: [u32]) -> u32 {
         need.to_u32()
     } ?? 0
 }
+
+@export("l3d_load_blvl")
+pub fn l3d_load_blvl(handle: u64, src: [u8]) -> u32 {
+    std.hot.try_with_box_mut<Lab3dSession, u32>(handle) { mut s =>
+        if lab_3d.game.load_blvl_bytes(mut s.state, src) {
+            lab_3d.game.encode_snapshot(s.state, mut s.snap_buf)
+            lab_3d.game.encode_raw_mesh(s.state, mut s.mesh_buf)
+            s.state.mesh.tri_count()
+        } else {
+            0
+        }
+    } ?? 0
+}

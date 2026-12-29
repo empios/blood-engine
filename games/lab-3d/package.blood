@@ -19,6 +19,7 @@ Package {
             "l3d_snapshot_ptr"
             "l3d_mesh_len"
             "l3d_mesh_ptr"
+            "l3d_load_blvl"
         ]
     }
 }

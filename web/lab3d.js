@@ -4,7 +4,7 @@
 const M3D_MAGIC = 0x4d334431; // "M3D1"
 const SNAP_CAP = 12650;
 const MESH_CAP = 20000;
-const MODE_NAMES = ["Teren FBM", "Woksele 3D", "Ekstruzja 2D→3D", "Prymitywy"];
+const MODE_NAMES = ["Teren FBM", "Woksele 3D", "Ekstruzja 2D→3D", "Prymitywy", "Ruiny + Flora", "Mapa BLVL"];
 
 function rgbaHex(c) {
   const r = (c >>> 24) & 0xff;
@@ -28,6 +28,7 @@ class Lab3dHost {
     this.btnSpin = document.getElementById("btn-spin");
     this.rngHeight = document.getElementById("rng-height");
     this.rngOct = document.getElementById("rng-oct");
+    this.fileBlvl = document.getElementById("file-blvl");
 
     this.mode = 0;
     this.seed = 1337;
@@ -73,6 +74,7 @@ class Lab3dHost {
     if (mode === 0) { this.dist = 23.0; this.pitch = 0.56; }
     else if (mode === 1) { this.dist = 17.5; this.pitch = 0.52; }
     else if (mode === 2) { this.dist = 22.0; this.pitch = 0.68; }
+    else if (mode === 4) { this.dist = 17.0; this.pitch = 0.44; }
     else { this.dist = 14.5; this.pitch = 0.45; }
     document.querySelectorAll(".l3d-mode-btn").forEach((b) => {
       b.setAttribute("aria-pressed", String(Number(b.dataset.mode) === mode));
@@ -93,6 +95,28 @@ class Lab3dHost {
       Math.round(this.dist * 100)
     );
     this._refresh();
+  }
+
+  async _importBlvl(file) {
+    if (!file || !this.ex || !this.handle) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const ptr = this.ex.blood_alloc(bytes.length, 4) >>> 0;
+    try {
+      new Uint8Array(this.ex.memory.buffer, ptr, bytes.length).set(bytes);
+      const tris = this.ex.l3d_load_blvl(this.handle, ptr, bytes.length) >>> 0;
+      if (tris === 0) {
+        this.statusEl.textContent = `Błąd: odrzucono ${file.name} (zły nagłówek BLVL lub FNV-1a).`;
+        return;
+      }
+      this.mode = 5;
+      this.dist = 28.0;
+      this.pitch = 0.62;
+      document.querySelectorAll(".l3d-mode-btn").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      this._refresh();
+      this.statusEl.textContent = `Zaimportowano ${file.name} → ${tris} trójkątów 3D (FNV-1a OK).`;
+    } finally {
+      this.ex.blood_free(ptr, bytes.length);
+    }
   }
 
   _exportObj() {
@@ -133,8 +157,13 @@ class Lab3dHost {
     document.querySelectorAll(".l3d-mode-btn").forEach((b) => {
       b.addEventListener("click", () => this._setMode(Number(b.dataset.mode)));
     });
+    document.getElementById("btn-blvl").addEventListener("click", () => this.fileBlvl.click());
+    this.fileBlvl.addEventListener("change", async () => {
+      await this._importBlvl(this.fileBlvl.files?.[0]);
+      this.fileBlvl.value = "";
+    });
     document.getElementById("btn-seed").addEventListener("click", () => {
-      this._setMode(this.mode, (Math.random() * 0xffffffff) >>> 0);
+      this._setMode(this.mode === 5 ? 0 : this.mode, (Math.random() * 0xffffffff) >>> 0);
     });
     this.btnWire.addEventListener("click", () => {
       this.wireframe = !this.wireframe;
@@ -183,7 +212,8 @@ class Lab3dHost {
       else if (e.key === "2") this._setMode(1);
       else if (e.key === "3") this._setMode(2);
       else if (e.key === "4") this._setMode(3);
-      else if (e.key === "r" || e.key === "R") this._setMode(this.mode, (Math.random() * 0xffffffff) >>> 0);
+      else if (e.key === "5") this._setMode(4);
+      else if (e.key === "r" || e.key === "R") this._setMode(this.mode === 5 ? 0 : this.mode, (Math.random() * 0xffffffff) >>> 0);
       else if (e.key === "w" || e.key === "W") this.btnWire.click();
       else if (e.key === "a" || e.key === "A") this.btnSpin.click();
     });

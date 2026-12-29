@@ -8,6 +8,7 @@
 *.a
 dist/
 build/
+games/native-host/native_host
 .blood/
 .DS_Store
 node_modules/

@@ -629,6 +629,32 @@ test "prop: render3d project_mesh stays finite and depth-sorted for any orbit an
     }
 }
 
+test "prop: physics3d ray_sphere and ray_aabb3 return finite positive distances within max_dist" (_seed: u64, mut t: std.Tape) {
+    let dist_z = 3.0 + t.pick(20).to_f32()
+    let rad = 0.5 + t.pick(15).to_f32() * 0.2
+    let max_d = 30.0
+    let ox = (t.pick(40).to_f32() - 20.0) * 0.1
+    let ray = engine.physics3d.Ray3D.new(engine.math3d.Vec3.new(ox, 0.0, dist_z), engine.math3d.Vec3.new(0.0, 0.0, -1.0))
+    let sp = engine.physics3d.Sphere3D.new(engine.math3d.Vec3.zero(), rad)
+    let hit = engine.physics3d.ray_sphere(ray, sp, max_d, 1)
+    if hit is .Some(h) {
+        assert std.f32.is_finite(h.dist) && h.dist >= 0.0 && h.dist <= max_d
+    }
+    assert (hit is .Some(_)) == (std.f32.abs(ox) <= rad + 0.0001)
+}
+
+test "prop: voxel CSG carve_sphere strictly conserves solid_count - removed" (_seed: u64, mut t: std.Tape) {
+    let vg = engine.procgen3d.VoxelGrid3D.new(7, 5, 7)
+    vg.fill_box(0, 0, 0, 6, 4, 6, 1)
+    let before = vg.solid_count()
+    let cx = t.pick(7).to_f32()
+    let cy = t.pick(5).to_f32()
+    let cz = t.pick(7).to_f32()
+    let rad = 1.0 + t.pick(3).to_f32()
+    let removed = vg.carve_sphere(cx, cy, cz, rad)
+    assert vg.solid_count() + removed == before
+}
+
 
 
 

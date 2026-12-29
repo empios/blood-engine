@@ -969,6 +969,40 @@ test "render3d back-face culls cubes, sorts painter depth far-to-near, and encod
     assert snap.get(5) == drawn
 }
 
+test "physics3d ray_aabb3, ray_sphere, Möller-Trumbore ray_tri, raycast_mesh, and Collider3DPool work" {
+    let b = engine.math3d.Aabb3 { min_x: -1.0, min_y: -1.0, min_z: -1.0, max_x: 1.0, max_y: 1.0, max_z: 1.0 }
+    let r = engine.physics3d.Ray3D.new(engine.math3d.Vec3.new(0.0, 0.0, 6.0), engine.math3d.Vec3.new(0.0, 0.0, -1.0))
+    assert engine.physics3d.ray_aabb3(r, b, 20.0, 5) is .Some(ha) && std.f32.abs(ha.dist - 5.0) < 0.01 && ha.nz > 0.9
+
+    let sp = engine.physics3d.Sphere3D.new(engine.math3d.Vec3.new(0.0, 0.0, 0.0), 1.5)
+    assert engine.physics3d.aabb3_intersects_sphere(b, sp)
+    assert engine.physics3d.ray_sphere(r, sp, 20.0, 9) is .Some(hs) && std.f32.abs(hs.dist - 4.5) < 0.01
+
+    let m = engine.mesh3d.Mesh3D.new(32, 16)
+    engine.procgen3d.build_box(mut m, engine.math3d.Vec3.zero(), engine.math3d.Vec3.new(1.0, 1.0, 1.0), 0x4BC48AFF)
+    assert engine.physics3d.raycast_mesh(r, m, 20.0) is .Some(hm) && std.f32.abs(hm.dist - 5.0) < 0.01
+
+    let pool = engine.physics3d.Collider3DPool.new(8)
+    let _ = pool.add_box(b, 2, 1, 77)
+    let _ = pool.add_sphere(engine.physics3d.Sphere3D.new(engine.math3d.Vec3.new(0.0, 0.0, 3.0), 0.5), 4, 1, 88)
+    assert pool.raycast(r, 20.0, 2) is .Some(p1) && p1.tag == 77
+    assert pool.raycast(r, 20.0, 6) is .Some(p2) && p2.tag == 88
+}
+
+test "voxel CSG carve_box/carve_sphere and procedural ruins + pine trees stay valid" {
+    let vg = engine.procgen3d.VoxelGrid3D.new(8, 6, 8)
+    vg.fill_box(1, 0, 1, 6, 4, 6, 1)
+    let before = vg.solid_count()
+    let removed = vg.carve_sphere(3.5, 2.5, 3.5, 2.2)
+    assert removed > 0 && vg.solid_count() + removed == before
+    vg.carve_box(2, 1, 2, 5, 3, 5)
+    assert vg.solid_count() < before - removed
+
+    let m = engine.mesh3d.Mesh3D.new(2048, 2048)
+    engine.procgen3d.build_ruins_scene(mut m, 1337)
+    assert m.tri_count() > 250 && m.indices_valid() && m.all_finite()
+}
+
 
 
 

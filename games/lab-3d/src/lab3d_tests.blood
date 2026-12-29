@@ -22,4 +22,21 @@ test "lab-3d generates valid deterministic meshes across all 4 modes" {
     lab_3d.game.set_mode(mut s, lab_3d.game.MODE_PRIMITIVES, 1337)
     assert s.mesh.tri_count() > 400 && s.mesh.indices_valid() && s.mesh.all_finite()
     assert engine.render3d.proj_tris_finite(s.proj_tris.view_of())
+
+    // Mode 4: Procedural Ruins + Pine Trees + Archway
+    lab_3d.game.set_mode(mut s, lab_3d.game.MODE_RUINS, 1337)
+    assert s.mesh.tri_count() > 300 && s.mesh.indices_valid() && s.mesh.all_finite()
+    assert engine.render3d.proj_tris_finite(s.proj_tris.view_of())
+
+    // Live BLVL -> 3D extrusion bridge (valid succeeds, corrupted rejected)
+    let lvl = engine.level_fmt.LevelData.new(8, 6, 48.0)
+    for x in 0..8 { lvl.map.set_cell(x.to_i32(), 0, 1, engine.tilemap.TF_SOLID) }
+    lvl.map.set_cell(3, 3, 2, engine.tilemap.TF_HAZARD)
+    let _ = lvl.add_object(engine.level_fmt.LevelObject { kind: engine.level_fmt.OBJ_PLAYER, x: 96.0, y: 144.0, w: 30.0, h: 44.0, param: 0 })
+    let bytes: Vec<u8> = Vec.with_capacity<u8>(256)
+    engine.level_fmt.encode_level_bytes(lvl, mut bytes)
+    assert lab_3d.game.load_blvl_bytes(mut s, bytes.view_of())
+    assert s.mode == lab_3d.game.MODE_BLVL && s.mesh.tri_count() > 60 && s.mesh.indices_valid()
+    bytes[40] = bytes[40] ^ 0x01
+    assert !lab_3d.game.load_blvl_bytes(mut s, bytes.view_of())
 }

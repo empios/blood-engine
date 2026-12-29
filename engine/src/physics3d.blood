@@ -1,0 +1,256 @@
+namespace engine.physics3d
+
+/// 3D bounding sphere (16 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct Sphere3D {
+    cx: f32
+    cy: f32
+    cz: f32
+    r: f32
+}
+
+pub fn Sphere3D.new(center: engine.math3d.Vec3, radius: f32) -> Sphere3D {
+    Sphere3D {
+        cx: center.x
+        cy: center.y
+        cz: center.z
+        r: engine.fx.clamp_finite(radius, 0.01, 10000.0, 1.0)
+    }
+}
+
+pub fn Sphere3D.center(s: Sphere3D) -> engine.math3d.Vec3 {
+    engine.math3d.Vec3.new(s.cx, s.cy, s.cz)
+}
+
+/// 3D ray with origin and unit direction (24 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct Ray3D {
+    ox: f32, oy: f32, oz: f32
+    dx: f32, dy: f32, dz: f32
+}
+
+pub fn Ray3D.new(origin: engine.math3d.Vec3, dir: engine.math3d.Vec3) -> Ray3D {
+    let nd = dir.normalize()
+    Ray3D { ox: origin.x, oy: origin.y, oz: origin.z, dx: nd.x, dy: nd.y, dz: nd.z }
+}
+
+/// Closest 3D ray intersection result (36 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct RayHit3D {
+    dist: f32
+    px: f32, py: f32, pz: f32
+    nx: f32, ny: f32, nz: f32
+    tag: u32
+    tri_idx: u32
+}
+
+/// Sphere vs Sphere overlap test.
+pub fn sphere_intersects_sphere(a: Sphere3D, b: Sphere3D) -> bool {
+    let dx = a.cx - b.cx
+    let dy = a.cy - b.cy
+    let dz = a.cz - b.cz
+    let rs = a.r + b.r
+    dx * dx + dy * dy + dz * dz <= rs * rs
+}
+
+/// AABB vs Sphere overlap test (closest-point clamp).
+pub fn aabb3_intersects_sphere(box3: engine.math3d.Aabb3, s: Sphere3D) -> bool {
+    let qx = std.f32.clamp(s.cx, box3.min_x, box3.max_x)
+    let qy = std.f32.clamp(s.cy, box3.min_y, box3.max_y)
+    let qz = std.f32.clamp(s.cz, box3.min_z, box3.max_z)
+    let dx = s.cx - qx
+    let dy = s.cy - qy
+    let dz = s.cz - qz
+    dx * dx + dy * dy + dz * dz <= s.r * s.r
+}
+
+/// Slab-method Ray vs Aabb3 intersection returning entry distance and hit normal.
+pub fn ray_aabb3(ray: Ray3D, box3: engine.math3d.Aabb3, max_dist: f32, tag: u32) -> Option<RayHit3D> {
+    let tmin: f32 = 0.0
+    let tmax: f32 = if std.f32.is_finite(max_dist) && max_dist > 0.0 { max_dist } else { 1000.0 }
+    let nx: f32 = 0.0; let ny: f32 = 0.0; let nz: f32 = 0.0
+
+    // X slab
+    if std.f32.abs(ray.dx) < 0.000001 {
+        if ray.ox < box3.min_x || ray.ox > box3.max_x { return .None }
+    } else {
+        let inv = 1.0 / ray.dx
+        let t1 = (box3.min_x - ray.ox) * inv
+        let t2 = (box3.max_x - ray.ox) * inv
+        let (near_t, far_t, side_n): (f32, f32, f32) = if t1 <= t2 { (t1, t2, -1.0) } else { (t2, t1, 1.0) }
+        if near_t > tmin { tmin = near_t; nx = side_n; ny = 0.0; nz = 0.0 }
+        if far_t < tmax { tmax = far_t }
+        if tmin > tmax { return .None }
+    }
+
+    // Y slab
+    if std.f32.abs(ray.dy) < 0.000001 {
+        if ray.oy < box3.min_y || ray.oy > box3.max_y { return .None }
+    } else {
+        let inv = 1.0 / ray.dy
+        let t1 = (box3.min_y - ray.oy) * inv
+        let t2 = (box3.max_y - ray.oy) * inv
+        let (near_t, far_t, side_n): (f32, f32, f32) = if t1 <= t2 { (t1, t2, -1.0) } else { (t2, t1, 1.0) }
+        if near_t > tmin { tmin = near_t; nx = 0.0; ny = side_n; nz = 0.0 }
+        if far_t < tmax { tmax = far_t }
+        if tmin > tmax { return .None }
+    }
+
+    // Z slab
+    if std.f32.abs(ray.dz) < 0.000001 {
+        if ray.oz < box3.min_z || ray.oz > box3.max_z { return .None }
+    } else {
+        let inv = 1.0 / ray.dz
+        let t1 = (box3.min_z - ray.oz) * inv
+        let t2 = (box3.max_z - ray.oz) * inv
+        let (near_t, far_t, side_n): (f32, f32, f32) = if t1 <= t2 { (t1, t2, -1.0) } else { (t2, t1, 1.0) }
+        if near_t > tmin { tmin = near_t; nx = 0.0; ny = 0.0; nz = side_n }
+        if far_t < tmax { tmax = far_t }
+        if tmin > tmax { return .None }
+    }
+
+    if !std.f32.is_finite(tmin) || tmin < 0.0 { return .None }
+    .Some(RayHit3D {
+        dist: tmin
+        px: ray.ox + ray.dx * tmin
+        py: ray.oy + ray.dy * tmin
+        pz: ray.oz + ray.dz * tmin
+        nx, ny, nz
+        tag, tri_idx: 0
+    })
+}
+
+/// Analytic Ray vs Sphere3D intersection.
+pub fn ray_sphere(ray: Ray3D, s: Sphere3D, max_dist: f32, tag: u32) -> Option<RayHit3D> {
+    let ocx = ray.ox - s.cx
+    let ocy = ray.oy - s.cy
+    let ocz = ray.oz - s.cz
+    let b = ocx * ray.dx + ocy * ray.dy + ocz * ray.dz
+    let c = ocx * ocx + ocy * ocy + ocz * ocz - s.r * s.r
+    let disc = b * b - c
+    if disc < 0.0 || !std.f32.is_finite(disc) { return .None }
+    let sd = std.f32.sqrt(disc)
+    let t = -b - sd
+    if t < 0.0 {
+        t = -b + sd
+    }
+    if t < 0.0 || t > max_dist || !std.f32.is_finite(t) { return .None }
+    let px = ray.ox + ray.dx * t
+    let py = ray.oy + ray.dy * t
+    let pz = ray.oz + ray.dz * t
+    let n = engine.math3d.Vec3.new(px - s.cx, py - s.cy, pz - s.cz).normalize()
+    .Some(RayHit3D { dist: t, px, py, pz, nx: n.x, ny: n.y, nz: n.z, tag, tri_idx: 0 })
+}
+
+/// Möller-Trumbore Ray vs Triangle intersection (two-sided epsilon safe).
+pub fn ray_tri(
+    ray: Ray3D
+    v0: engine.math3d.Vec3
+    v1: engine.math3d.Vec3
+    v2: engine.math3d.Vec3
+    max_dist: f32
+    tri_idx: u32
+) -> Option<RayHit3D> {
+    let e1 = engine.math3d.Vec3.sub(v1, v0)
+    let e2 = engine.math3d.Vec3.sub(v2, v0)
+    let dir = engine.math3d.Vec3.new(ray.dx, ray.dy, ray.dz)
+    let h = engine.math3d.Vec3.cross(dir, e2)
+    let a = engine.math3d.Vec3.dot(e1, h)
+    if std.f32.abs(a) < 0.000001 { return .None }
+    let f = 1.0 / a
+    let s = engine.math3d.Vec3.sub(engine.math3d.Vec3.new(ray.ox, ray.oy, ray.oz), v0)
+    let u = f * engine.math3d.Vec3.dot(s, h)
+    if u < 0.0 || u > 1.0 { return .None }
+    let q = engine.math3d.Vec3.cross(s, e1)
+    let v = f * engine.math3d.Vec3.dot(dir, q)
+    if v < 0.0 || u + v > 1.0 { return .None }
+    let t = f * engine.math3d.Vec3.dot(e2, q)
+    if t < 0.0001 || t > max_dist || !std.f32.is_finite(t) { return .None }
+    let n = engine.math3d.Vec3.cross(e1, e2).normalize()
+    .Some(RayHit3D {
+        dist: t
+        px: ray.ox + ray.dx * t
+        py: ray.oy + ray.dy * t
+        pz: ray.oz + ray.dz * t
+        nx: n.x, ny: n.y, nz: n.z
+        tag: 0, tri_idx
+    })
+}
+
+/// Raycasts against every triangle in a `Mesh3D` (broad-phase pruned by `mesh.bounds`).
+pub fn raycast_mesh(ray: Ray3D, mesh: engine.mesh3d.Mesh3D, max_dist: f32) -> Option<RayHit3D> {
+    if mesh.tri_colors.len() == 0 { return .None }
+    if ray_aabb3(ray, mesh.bounds, max_dist, 0).is_none() { return .None }
+    let best_d = max_dist
+    let best: Option<RayHit3D> = .None
+    let tc = mesh.tri_colors.len()
+    for t in 0..tc {
+        let base = t * 3
+        let p0 = mesh.positions[mesh.indices[base].to_u64()]
+        let p1 = mesh.positions[mesh.indices[base + 1].to_u64()]
+        let p2 = mesh.positions[mesh.indices[base + 2].to_u64()]
+        if ray_tri(ray, p0, p1, p2, best_d, t.to_u32()) is .Some(hit) {
+            if hit.dist < best_d {
+                best_d = hit.dist
+                best = .Some(hit)
+            }
+        }
+    }
+    best
+}
+
+/// Flat 3D collider entry (40 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct Collider3D {
+    active: bool
+    is_sphere: bool
+    box3: engine.math3d.Aabb3
+    radius: f32
+    layer: u32
+    mask: u32
+    tag: u32
+}
+
+/// Godot-inspired flat 3D collision & raycast pool with layer/mask filtering.
+pub struct Collider3DPool {
+    items: Vec<Collider3D>
+}
+
+pub fn Collider3DPool.new(capacity: u64) -> Collider3DPool {
+    Collider3DPool { items: Vec.with_capacity<Collider3D>(capacity) }
+}
+
+pub fn Collider3DPool.add_box(mut pool: Collider3DPool, box3: engine.math3d.Aabb3, layer: u32, mask: u32, tag: u32) -> u32 {
+    let idx = pool.items.len().to_u32()
+    pool.items.push(Collider3D { active: true, is_sphere: false, box3, radius: 0.0, layer, mask, tag })
+    idx
+}
+
+pub fn Collider3DPool.add_sphere(mut pool: Collider3DPool, s: Sphere3D, layer: u32, mask: u32, tag: u32) -> u32 {
+    let idx = pool.items.len().to_u32()
+    let b = engine.math3d.Aabb3 {
+        min_x: s.cx - s.r, min_y: s.cy - s.r, min_z: s.cz - s.r
+        max_x: s.cx + s.r, max_y: s.cy + s.r, max_z: s.cz + s.r
+    }
+    pool.items.push(Collider3D { active: true, is_sphere: true, box3: b, radius: s.r, layer, mask, tag })
+    idx
+}
+
+pub fn Collider3DPool.raycast(pool: Collider3DPool, ray: Ray3D, max_dist: f32, mask: u32) -> Option<RayHit3D> {
+    let best_d = if std.f32.is_finite(max_dist) && max_dist > 0.0 { max_dist } else { 1000.0 }
+    let best: Option<RayHit3D> = .None
+    for c in pool.items {
+        if !c.active || (c.layer & mask) == 0 { continue }
+        let hit: Option<RayHit3D> = if c.is_sphere {
+            let ctr = c.box3.center()
+            ray_sphere(ray, Sphere3D.new(ctr, c.radius), best_d, c.tag)
+        } else {
+            ray_aabb3(ray, c.box3, best_d, c.tag)
+        }
+        if hit is .Some(h) && h.dist < best_d {
+            best_d = h.dist
+            best = .Some(h)
+        }
+    }
+    best
+}

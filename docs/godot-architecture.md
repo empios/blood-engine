@@ -49,23 +49,25 @@ Rdzeń `engine/` (`caps: []`) oddziela symulację i scenę od konkretnego backen
 | `Performance` / Frame Profiler | [`engine/src/debug.blood`](../engine/src/debug.blood) | `ProfilerRing` (`min`/`avg`/`max`/`p95`, `fps_est`, `budget_overruns`, piki encji/par kolizji/cząsteczek). |
 | `Vector3` / `Basis` / `Camera3D` / `AABB` | [`engine/src/math3d.blood`](../engine/src/math3d.blood) | `Vec3`, `Vec4`, `Mat4` (`perspective`, `look_at`, `orbit_eye`), `Aabb3`, `Camera3D` bez `libm`. |
 | `ArrayMesh` / `SurfaceTool` | [`engine/src/mesh3d.blood`](../engine/src/mesh3d.blood) | Płaski `Mesh3D` (`positions`, `normals`, `indices`, `tri_colors`, `bounds`, walidacja i FNV-1a). |
-| Procedural 3D / Voxel / Extrusion | [`engine/src/procgen3d.blood`](../engine/src/procgen3d.blood) | Value noise + FBM terrain, `VoxelGrid3D` z *hidden-face culling*, ekstruzja `TileMap2D` → 3D oraz `Box`/`Cylinder`/`UV-Sphere`/`Torus`. |
-| Software 3D Pipeline (`"M3D1"`) | [`engine/src/render3d.blood`](../engine/src/render3d.blood), [`web/lab3d.html`](../web/lab3d.html) | Back-face culling, cieniowanie Lamberta, sortowanie Shell *painter's*, enkoder `M3D1` ABI v1 i eksport Wavefront `.obj`. |
+| Procedural 3D / Voxel CSG / Flora | [`engine/src/procgen3d.blood`](../engine/src/procgen3d.blood) | Value noise + FBM terrain, `VoxelGrid3D` (*hidden-face culling* + CSG `fill_box`/`carve_box`/`carve_sphere`), ekstruzja `TileMap2D` / `BLVL` → 3D, `Box`/`Cylinder`/`UV-Sphere`/`Torus`/`Cone`, sosny i łuki ruin. |
+| `PhysicsServer3D` / `RayCast3D` | [`engine/src/physics3d.blood`](../engine/src/physics3d.blood) | `Sphere3D`, `Ray3D`, `RayHit3D`, slab `ray_aabb3`, `ray_sphere`, Möller–Trumbore `ray_tri`, `raycast_mesh` i `Collider3DPool` (`layer`/`mask`). |
+| Software 3D Pipeline (`"M3D1"`) | [`engine/src/render3d.blood`](../engine/src/render3d.blood), [`web/lab3d.html`](../web/lab3d.html) | Back-face culling, cieniowanie Lamberta, sortowanie Shell *painter's*, enkoder `M3D1` ABI v1, live `Importuj .blvl` i eksport Wavefront `.obj`. |
 | `RandomNumberGenerator` | [`engine/src/rng.blood`](../engine/src/rng.blood) | Deterministyczny SplitMix64, Fisher-Yates, efekt `RngSource` i hasher FNV-1a pod replaye. |
 
 ## Dwa backendy — jedna gra
 
 ```text
-           [ games/horror-cards/  (lub kolejna gra 2D: arcade, roguelike) ]
-                                       │
-                                  [ engine/ ]
-                  SceneTree · InputMap · AssetRegistry · GameApp
-                     Particle.SoA · FixedTimestep · RNG · FX
-                                       │
-                 ┌─────────────────────┴─────────────────────┐
-                 ▼                                           ▼
-     [ WASM + Canvas 2D / Web Audio ]            [ Przyszły backend natywny ]
-        (działa już dziś w web/)                  pkg/ui · pkg/gpu · pkg/audio
+     [ games/lab-3d/, physics-lab/, sector-runner/, sektor-hs/, horror-cards/ ]
+                                        │
+                                   [ engine/ ]
+                 SceneTree · PhysicsWorld2D · Physics3D · BLVL · M3D1
+                      Particle.SoA · FixedTimestep · RNG · FX
+                                        │
+                  ┌─────────────────────┴─────────────────────┐
+                  ▼                                           ▼
+      [ WASM + Canvas 2D / Web Audio ]            [ Natywny host pkg/ui ]
+         (działa już dziś w web/)               games/native-host/ (View.tris)
+                                                1002K ELF (libc.so.6 headless)
 ```
 
-Dzięki takiemu podziałowi zmiana backendu (z przeglądarkowego WASM na natywne okno desktopowe `pkg/gpu` / `pkg/ui`) nie wymaga przepisywania logiki gry, reguł, testów `std.Tape` ani dowodów `pkg/verify`.
+Dzięki takiemu podziałowi zmiana backendu (z przeglądarkowego WASM na natywne okno desktopowe `pkg/ui` / `pkg/ui/app`) nie wymaga przepisywania logiki gry, reguł, testów `std.Tape` ani dowodów `pkg/verify`. Specyfikacja wszystkich formatów binarnych znajduje się w [`docs/abi-spec.md`](abi-spec.md), a opis budowania hosta natywnego w [`docs/native-host.md`](native-host.md).

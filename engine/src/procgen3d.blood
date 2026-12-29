@@ -451,3 +451,167 @@ pub fn extrude_tilemap(
     }
     faces
 }
+
+/// CSG-like box fill on `VoxelGrid3D` (inclusive `[x0..x1]`, `[y0..y1]`, `[z0..z1]`).
+pub fn VoxelGrid3D.fill_box(mut vg: VoxelGrid3D, x0: i32, y0: i32, z0: i32, x1: i32, y1: i32, z1: i32, mat: u8) {
+    let lx = if x0 < x1 { x0 } else { x1 }; let hx = if x0 > x1 { x0 } else { x1 }
+    let ly = if y0 < y1 { y0 } else { y1 }; let hy = if y0 > y1 { y0 } else { y1 }
+    let lz = if z0 < z1 { z0 } else { z1 }; let hz = if z0 > z1 { z0 } else { z1 }
+    let y = ly
+    while y <= hy {
+        let z = lz
+        while z <= hz {
+            let x = lx
+            while x <= hx {
+                vg.set(x, y, z, mat)
+                x += 1
+            }
+            z += 1
+        }
+        y += 1
+    }
+}
+
+/// CSG-like box subtraction (sets matching voxels to air `0`).
+pub fn VoxelGrid3D.carve_box(mut vg: VoxelGrid3D, x0: i32, y0: i32, z0: i32, x1: i32, y1: i32, z1: i32) {
+    vg.fill_box(x0, y0, z0, x1, y1, z1, 0)
+}
+
+/// CSG-like spherical subtraction (carves craters, blast holes, arches, or caves).
+pub fn VoxelGrid3D.carve_sphere(mut vg: VoxelGrid3D, cx: f32, cy: f32, cz: f32, radius: f32) -> u32 {
+    let r = engine.fx.clamp_finite(radius, 0.25, 24.0, 2.0)
+    let rsq = r * r
+    let removed: u32 = 0
+    for y in 0..vg.height.to_i32() {
+        for z in 0..vg.depth.to_i32() {
+            for x in 0..vg.width.to_i32() {
+                if vg.get(x, y, z) == 0 { continue }
+                let dx = x.to_f32() + 0.5 - cx
+                let dy = y.to_f32() + 0.5 - cy
+                let dz = z.to_f32() + 0.5 - cz
+                if dx * dx + dy * dy + dz * dz <= rsq {
+                    vg.set(x, y, z, 0)
+                    removed += 1
+                }
+            }
+        }
+    }
+    removed
+}
+
+/// Appends a low-poly cone / pyramid tier (used for pine foliage, spires, and roofs).
+pub fn build_cone(
+    mut m: engine.mesh3d.Mesh3D
+    base_center: engine.math3d.Vec3
+    radius: f32
+    height: f32
+    segments: u32
+    rgba: u32
+) {
+    let seg = if segments < 5 { 5 } else if segments > 20 { 20 } else { segments }
+    let r = engine.fx.clamp_finite(radius, 0.1, 40.0, 1.0)
+    let h = engine.fx.clamp_finite(height, 0.1, 40.0, 2.0)
+    let tau = std.f32.TAU
+    let apex = engine.math3d.Vec3.new(base_center.x, base_center.y + h, base_center.z)
+    let down = engine.math3d.Vec3.new(0.0, -1.0, 0.0)
+    for i in 0..seg {
+        let a0 = (i.to_f32() / seg.to_f32()) * tau
+        let a1 = ((i + 1).to_f32() / seg.to_f32()) * tau
+        let p0 = engine.math3d.Vec3.new(base_center.x + engine.fx.fast_cos(a0) * r, base_center.y, base_center.z + engine.fx.fast_sin(a0) * r)
+        let p1 = engine.math3d.Vec3.new(base_center.x + engine.fx.fast_cos(a1) * r, base_center.y, base_center.z + engine.fx.fast_sin(a1) * r)
+        let n = engine.math3d.Vec3.cross(engine.math3d.Vec3.sub(p0, p1), engine.math3d.Vec3.sub(apex, p1)).normalize()
+        let iv1 = m.add_vertex(p1, n)
+        let iv0 = m.add_vertex(p0, n)
+        let ia = m.add_vertex(apex, n)
+        m.add_tri(iv1, iv0, ia, rgba)
+
+        let ibc = m.add_vertex(base_center, down)
+        let ib0 = m.add_vertex(p0, down)
+        let ib1 = m.add_vertex(p1, down)
+        m.add_tri(ibc, ib0, ib1, rgba)
+    }
+}
+
+/// Procedural conifer / pine tree with trunk and 3 tiered foliage cones.
+pub fn build_pine_tree(mut m: engine.mesh3d.Mesh3D, base: engine.math3d.Vec3, height: f32, seed: u64) {
+    let rng = engine.rng.StreamRng.seeded(seed ^ 0x5452_4545_5049_4E45)
+    let h = engine.fx.clamp_finite(height, 1.5, 16.0, 4.0)
+    let trunk_h = h * 0.36
+    let trunk_r = h * 0.055
+    build_cylinder(mut m, engine.math3d.Vec3.new(base.x, base.y + trunk_h * 0.5, base.z), trunk_r, trunk_h, 6, 0x5A402DFF)
+    let tiers: u32 = 3
+    for ti in 0..tiers {
+        let tf = ti.to_f32()
+        let rad = h * (0.34 - tf * 0.075) * (0.9 + rng.unit_f32() * 0.2)
+        let cone_h = h * (0.36 - tf * 0.04)
+        let y = base.y + trunk_h * 0.72 + tf * h * 0.22
+        let col: u32 = match ti {
+            0 => 0x204735FF
+            1 => 0x2D5F46FF
+            _ => 0x3F7A5AFF
+        }
+        build_cone(mut m, engine.math3d.Vec3.new(base.x, y, base.z), rad, cone_h, 7, col)
+    }
+}
+
+/// Procedural brutalist concrete archway / bunker gate (2 pillars + lintel + keystone).
+pub fn build_archway(
+    mut m: engine.mesh3d.Mesh3D
+    center: engine.math3d.Vec3
+    span: f32
+    height: f32
+    thickness: f32
+    rgba: u32
+) {
+    let sp = engine.fx.clamp_finite(span, 1.5, 20.0, 4.0)
+    let h = engine.fx.clamp_finite(height, 1.5, 16.0, 3.6)
+    let th = engine.fx.clamp_finite(thickness, 0.25, 4.0, 0.8)
+    let pw = th * 0.55
+    build_box(mut m, engine.math3d.Vec3.new(center.x - sp * 0.5, center.y + h * 0.42, center.z), engine.math3d.Vec3.new(pw, h * 0.42, th * 0.5), rgba)
+    build_box(mut m, engine.math3d.Vec3.new(center.x + sp * 0.5, center.y + h * 0.42, center.z), engine.math3d.Vec3.new(pw, h * 0.42, th * 0.5), rgba)
+    // Lintel beam + amber warning keystone
+    build_box(mut m, engine.math3d.Vec3.new(center.x, center.y + h * 0.90, center.z), engine.math3d.Vec3.new(sp * 0.5 + pw * 1.15, h * 0.14, th * 0.58), rgba)
+    build_box(mut m, engine.math3d.Vec3.new(center.x, center.y + h * 0.96, center.z), engine.math3d.Vec3.new(pw * 0.9, h * 0.18, th * 0.64), 0xE2A03FFF)
+}
+
+/// Complete atmospheric ruins + flora diorama: subdivided floor, voxel-carved monolith, archway, pillars, and trees.
+pub fn build_ruins_scene(mut m: engine.mesh3d.Mesh3D, seed: u64) {
+    let rng = engine.rng.StreamRng.seeded(seed ^ 0x5255_494E_5333_4421)
+    // Subdivided 6x6 dark ground pad (prevents painter-sort overlap!)
+    let gx: i32 = 0
+    while gx < 6 {
+        let gz: i32 = 0
+        while gz < 6 {
+            let x0 = -6.0 + gx.to_f32() * 2.0
+            let z0 = -6.0 + gz.to_f32() * 2.0
+            let acid = (gx == 2 || gx == 3) && (gz == 3 || gz == 4)
+            let col: u32 = if acid { 0x39A875FF } else if ((gx + gz) % 2) == 0 { 0x26322DFF } else { 0x1E2824FF }
+            m.add_flat_quad(
+                engine.math3d.Vec3.new(x0, 0.0, z0 + 2.0)
+                engine.math3d.Vec3.new(x0 + 2.0, 0.0, z0 + 2.0)
+                engine.math3d.Vec3.new(x0 + 2.0, 0.0, z0)
+                engine.math3d.Vec3.new(x0, 0.0, z0)
+                col
+            )
+            gz += 1
+        }
+        gx += 1
+    }
+
+    // Bunker gate archway + broken side columns
+    build_archway(mut m, engine.math3d.Vec3.new(0.0, 0.0, -2.4), 4.2, 3.8, 1.0, 0x55645EFF)
+    build_box(mut m, engine.math3d.Vec3.new(-3.8, 0.9, 1.2), engine.math3d.Vec3.new(0.45, 0.9, 0.45), 0x4C5A54FF)
+    build_box(mut m, engine.math3d.Vec3.new(3.9, 1.35, 1.0), engine.math3d.Vec3.new(0.45, 1.35, 0.45), 0x4C5A54FF)
+    build_box(mut m, engine.math3d.Vec3.new(2.2, 0.45, 3.6), engine.math3d.Vec3.new(0.75, 0.45, 0.45), 0x5E6B64FF)
+
+    // 4 procedural pine trees framing the ruins
+    build_pine_tree(mut m, engine.math3d.Vec3.new(-4.3, 0.0, -3.5), 3.6 + rng.unit_f32() * 1.4, seed + 1)
+    build_pine_tree(mut m, engine.math3d.Vec3.new(4.3, 0.0, -3.4), 3.8 + rng.unit_f32() * 1.5, seed + 2)
+    build_pine_tree(mut m, engine.math3d.Vec3.new(-4.6, 0.0, 3.6), 2.9 + rng.unit_f32() * 1.2, seed + 3)
+    build_pine_tree(mut m, engine.math3d.Vec3.new(4.6, 0.0, 3.5), 3.2 + rng.unit_f32() * 1.2, seed + 4)
+
+    // Small weathered glowing reactor spire in center-back behind archway
+    build_cylinder(mut m, engine.math3d.Vec3.new(0.0, 1.0, -4.4), 0.55, 2.0, 8, 0x3A4F48FF)
+    build_uv_sphere(mut m, engine.math3d.Vec3.new(0.0, 2.35, -4.4), 0.52, 6, 10, 0x6CDBA4FF)
+}
+

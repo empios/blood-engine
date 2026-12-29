@@ -1,4 +1,4 @@
 Workspace {
     toolchain: "0.0.26"
-    members: ["engine", "ui", "games/horror-cards", "games/sektor-hs", "games/sector-runner", "games/physics-lab", "games/lab-3d"]
+    members: ["engine", "ui", "games/horror-cards", "games/sektor-hs", "games/sector-runner", "games/physics-lab", "games/lab-3d", "games/native-host"]
 }

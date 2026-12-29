@@ -2,6 +2,7 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { encodeBlvl, TF_SOLID, TF_HAZARD, OBJ_PLAYER, OBJ_EXIT } from "./editor.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const wasmBytes = fs.readFileSync(path.join(__dirname, "lab3d.wasm"));
@@ -19,7 +20,7 @@ const h = ex.l3d_init(1337, 0);
 assert.ok(h !== 0n);
 
 const summary = [];
-for (const [mode, label] of [[0, "Terrain"], [1, "Voxel"], [2, "Extrude"], [3, "Prim"]]) {
+for (const [mode, label] of [[0, "Terrain"], [1, "Voxel"], [2, "Extrude"], [3, "Prim"], [4, "Ruins"]]) {
   const tris = ex.l3d_set_mode(h, mode, 1337 + mode * 17, 0) >>> 0;
   assert.ok(tris > 50, `${label} expected > 50 tris, got ${tris}`);
   const len = ex.l3d_snapshot_len(h) >>> 0;
@@ -45,10 +46,29 @@ for (const [mode, label] of [[0, "Terrain"], [1, "Voxel"], [2, "Extrude"], [3, "
   summary.push(`${label}(${tris}t→${drawn}d)`);
 }
 
+// Cross-language parity check: JS editor.js encodeBlvl() -> pure Blood WASM l3d_load_blvl()!
+const tiles = new Uint32Array(8 * 6);
+const flags = new Uint8Array(8 * 6);
+for (let x = 0; x < 8; x++) { tiles[x] = 1; flags[x] = TF_SOLID; }
+tiles[2 * 8 + 3] = 2; flags[2 * 8 + 3] = TF_HAZARD;
+const { bytes } = encodeBlvl(8, 6, 48, tiles, flags, [
+  { kind: OBJ_PLAYER, x: 96, y: 144, w: 30, h: 44, param: 0 },
+  { kind: OBJ_EXIT, x: 336, y: 240, w: 48, h: 48, param: 1 },
+]);
+const bPtr = ex.blood_alloc(bytes.length, 4) >>> 0;
+new Uint8Array(ex.memory.buffer, bPtr, bytes.length).set(bytes);
+const blvlTris = ex.l3d_load_blvl(h, bPtr, bytes.length) >>> 0;
+assert.ok(blvlTris > 80, `expected BLVL extruded tris > 80, got ${blvlTris}`);
+// Corrupt 1 byte -> WASM FNV-1a rejects!
+const bad = bytes.slice(); bad[40] ^= 1;
+new Uint8Array(ex.memory.buffer, bPtr, bad.length).set(bad);
+assert.equal(ex.l3d_load_blvl(h, bPtr, bad.length) >>> 0, 0, "tampered BLVL must be rejected");
+ex.blood_free(bPtr, bytes.length);
+
 // Orbit + auto-rotate step check
 assert.ok((ex.l3d_step(h, 16, 1) >>> 0) > 10);
 const cs = BigInt.asUintN(64, ex.l3d_checksum(h));
 assert.equal(ex.l3d_destroy(h) >>> 0, 1);
 ex.blood_free(snapPtr, snapCap * 4);
 ex.blood_free(meshPtr, meshCap * 4);
-console.log(`LAB 3D SMOKE OK: M3D1 ABI v1 + ${summary.join(" · ")} (cs=${cs.toString(16).slice(0, 12)})`);
+console.log(`LAB 3D SMOKE OK: M3D1 ABI v1 + ${summary.join(" · ")} + BLVL→3D(${blvlTris}t, FNV-1a OK) (cs=${cs.toString(16).slice(0, 12)})`);
