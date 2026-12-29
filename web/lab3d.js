@@ -396,7 +396,7 @@ class Lab3dHost {
     }
 
     // Minimalist HUD corner label inside canvas
-    ctx.font = '700 12px "Chakra Petch", sans-serif';
+    ctx.font = '700 12px "Cinzel", Georgia, serif';
     ctx.fillStyle = "#e2a03f";
     ctx.fillText(`TRYB: ${MODE_NAMES[this.mode].toUpperCase()}${this.fogEnabled ? " · FOG3D" : ""}`, 18, 28);
     ctx.font = '600 11px "Kode Mono", monospace';

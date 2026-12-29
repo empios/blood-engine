@@ -37,7 +37,7 @@ const PAL = {
 };
 
 const FONT_MONO = '"Kode Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-const FONT_DISP = '"Chakra Petch", ui-sans-serif, system-ui, sans-serif';
+const FONT_DISP = '"Cinzel", Georgia, serif';
 
 class SectorRunnerHost {
   constructor() {

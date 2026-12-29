@@ -1,94 +1,96 @@
 <!doctype html>
-<html lang="pl" data-ui-theme="bsl4">
+<html lang="pl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark light">
-  <title>BUNKIER 2D: Sector Runner (blood-engine)</title>
+  <meta name="color-scheme" content="dark">
+  <title>Bunkier 2D — Sector Runner (blood-engine)</title>
   <meta name="description" content="Proceduralny survival horror 60 Hz w języku Blood z FlowField AI, FSM zombie, cieniami 25-ray i zapisem F5/F9.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23a82825'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%231b1612' stroke='%23e2b866' stroke-width='2'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23b82927'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
-  <link rel="stylesheet" href="./ui/blood-ui.css">
-  <link rel="stylesheet" href="./bsl4.css">
+  <link rel="stylesheet" href="./ui/dd-fonts.css">
+  <link rel="stylesheet" href="./ui/dd-hs.css">
+  <link rel="stylesheet" href="./ui/dd-game.css">
 </head>
-<body class="bui-body">
-  <div class="bsl-shell">
-    <header class="bsl-topbar" aria-label="Pasek gry Bunkier 2D">
-      <div class="bsl-brand">
-        <a class="bui-brand" href="./hub.html">
-          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" width="28" height="28" alt="">
-          <span class="bui-brand-name">blood-engine</span>
+<body class="dd-body">
+  <div class="dd-game-shell">
+    <header class="dd-topbar dd-game-topbar" aria-label="Pasek gry Bunkier 2D">
+      <div class="dd-game-brand">
+        <a class="dd-brand" href="./hub.html">
+          <img src="./assets/dd/dd_wax_crest.webp" width="32" height="32" alt="">
+          <span class="dd-brand-name">Blood-Engine</span>
         </a>
-        <span class="bui-divider" aria-hidden="true"></span>
-        <h1>BUNKIER 2D</h1>
-        <span id="run-pill" class="bsl-turn-pill" data-phase="title">OCZEKIWANIE</span>
+        <h1>Bunkier 2D</h1>
+        <span id="run-pill" class="dd-turn-badge" data-phase="title">OCZEKIWANIE</span>
       </div>
 
-      <div class="bsl-controls">
-        <a class="bui-btn bui-btn-ghost" href="./hub.html">Hub</a>
-        <a class="bui-btn bui-btn-ghost" href="./index.html">BSL-4</a>
-        <button id="btn-save" type="button" class="bui-btn" title="Szybki zapis (F5)">F5</button>
-        <button id="btn-load" type="button" class="bui-btn" disabled title="Wczytaj zapis (F9)">F9</button>
-        <button id="btn-mute" type="button" class="bui-btn" aria-pressed="false">Audio [M]</button>
-        <button id="btn-replay" type="button" class="bui-btn" disabled>Replay</button>
-        <button id="btn-new" type="button" class="bui-btn">Nowa mapa</button>
-        <button id="btn-dev" type="button" class="bui-btn" aria-expanded="false" aria-controls="dev-drawer">[F1] Dev</button>
+      <div class="dd-game-controls">
+        <a class="dd-plaque-btn ghost" href="./hub.html">Stół</a>
+        <a class="dd-plaque-btn ghost" href="./index.html">BSL-4</a>
+        <button id="btn-save" type="button" class="dd-plaque-btn" title="Szybki zapis (F5)">F5</button>
+        <button id="btn-load" type="button" class="dd-plaque-btn" disabled title="Wczytaj zapis (F9)">F9</button>
+        <button id="btn-mute" type="button" class="dd-plaque-btn" aria-pressed="false">Audio [M]</button>
+        <button id="btn-replay" type="button" class="dd-plaque-btn" disabled>Replay</button>
+        <button id="btn-new" type="button" class="dd-plaque-btn">Nowa mapa</button>
+        <button id="btn-dev" type="button" class="dd-plaque-btn" aria-expanded="false" aria-controls="dev-drawer">[F1] Dev</button>
       </div>
     </header>
 
-    <aside id="dev-drawer" class="bsl-dev-drawer" aria-label="Dane diagnostyczne silnika" hidden>
-      <div class="bsl-dev-group">
-        <span class="bsl-chip">Blood 0.0.26</span>
-        <span class="bsl-chip" id="info-wasm">WASM: ładowanie…</span>
-        <span class="bsl-chip" id="info-seed">SEED: --</span>
-        <span class="bsl-chip" id="info-anim">ANIM: IDLE#0</span>
-        <span class="bsl-chip" id="info-checksum">CRC: --</span>
-        <span class="bsl-chip" id="info-replay">TAPE: 0</span>
-        <span class="bsl-chip" id="info-save">SAVE: brak</span>
+    <aside id="dev-drawer" class="dd-dev-drawer" aria-label="Dane diagnostyczne silnika" hidden>
+      <div class="dd-dev-group">
+        <span class="dd-chip">Blood 0.0.26</span>
+        <span class="dd-chip" id="info-wasm">WASM: ładowanie…</span>
+        <span class="dd-chip" id="info-seed">SEED: --</span>
+        <span class="dd-chip" id="info-anim">ANIM: IDLE#0</span>
+        <span class="dd-chip" id="info-checksum">CRC: --</span>
+        <span class="dd-chip" id="info-replay">TAPE: 0</span>
+        <span class="dd-chip" id="info-save">SAVE: brak</span>
       </div>
-      <div class="bsl-dev-group">
-        <span>[WASD / Strzałki] Ruch</span>
-        <span>[Mysz] Latarka / Cel</span>
-        <span>[LPM / Spacja] Strzał</span>
-        <span>[F5/F9] Zapis / Wczytaj</span>
+      <div class="dd-dev-group">
+        <span><kbd class="dd-kbd">WASD</kbd> Ruch</span>
+        <span><kbd class="dd-kbd">Mysz</kbd> Latarka</span>
+        <span><kbd class="dd-kbd">LPM</kbd> Strzał</span>
+        <span><kbd class="dd-kbd">F5/F9</kbd> Zapis</span>
       </div>
     </aside>
 
-    <main class="bsl-stage-main">
-      <div class="bsl-stage-wrap">
-        <canvas id="game-canvas" width="1280" height="720" aria-label="Bunkier 2D: top-down survival horror na silniku blood-engine"></canvas>
+    <main class="dd-stage-main">
+      <div class="dd-stage-wrap">
+        <div class="dd-canvas-frame">
+          <canvas id="game-canvas" width="1280" height="720" aria-label="Bunkier 2D: top-down survival horror na silniku blood-engine"></canvas>
+        </div>
 
-        <div id="overlay-controls" class="bsl-overlay" aria-live="polite">
-          <div id="title-panel" class="bui-surface bsl-panel" hidden>
-            <div class="bsl-panel-head">
-              <h2>BUNKIER 2D</h2>
-              <p class="bsl-meta-tag">60 HZ / FLOWFIELD / FSM</p>
+        <div id="overlay-controls" class="dd-overlay" aria-live="polite">
+          <div id="title-panel" class="dd-parchment dd-decree-panel" hidden>
+            <div class="dd-decree-head">
+              <h2>Bunkier 2D</h2>
+              <p class="dd-decree-tag">60 Hz / FlowField / FSM</p>
             </div>
-            <p class="bsl-copy">
+            <p class="dd-decree-copy">
               Każde ziarno generuje <strong>nowy połączony bunkier</strong> w czystym Blood (<code>engine.procgen</code>).
-              Skompletuj <strong>3 bio-rdzenie</strong> (każdy uruchamia falę posiłków!) i ucieknij przez <strong>śluzę ewakuacyjną</strong> po prawej.
+              Skompletuj <strong>3 bio-rdzenie</strong> (każdy uruchamia falę posiłków) i ucieknij przez <strong>śluzę ewakuacyjną</strong> po prawej.
             </p>
-            <div class="bsl-rules-grid">
-              <div class="bsl-rule-cell ap"><strong>WASD / Strzałki</strong>: płynny ruch z <code>move_and_slide</code>, <code>AnimPlayer</code> i <code>TimerPool</code>.</div>
-              <div class="bsl-rule-cell fire"><strong>Mysz + LPM / Spacja</strong>: raycast <code>ColliderPool</code>, cienie 25 promieni i <strong>stagger FSM</strong>.</div>
-              <div class="bsl-rule-cell bio"><strong>FlowField AI + TriggerPool</strong>: zombie omijają kwas i sygnalizują atak; strefy <code>Area2D</code>.</div>
-              <div class="bsl-rule-cell alert"><strong>[F5]/[F9] SaveBuf</strong>: zapis binarny FNV-1a z odbudową mapy, AI i stref po seedzie.</div>
+            <div class="dd-rules-grid">
+              <div class="dd-rule-cell ap"><strong>WASD / Strzałki</strong>: płynny ruch z <code>move_and_slide</code>, <code>AnimPlayer</code> i <code>TimerPool</code>.</div>
+              <div class="dd-rule-cell fire"><strong>Mysz + LPM / Spacja</strong>: raycast <code>ColliderPool</code>, cienie 25 promieni i <strong>stagger FSM</strong>.</div>
+              <div class="dd-rule-cell bio"><strong>FlowField + TriggerPool</strong>: zombie omijają kwas i sygnalizują atak; strefy <code>Area2D</code>.</div>
+              <div class="dd-rule-cell alert"><strong>[F5]/[F9] SaveBuf</strong>: zapis binarny FNV-1a z odbudową mapy, AI i stref po seedzie.</div>
             </div>
-            <div class="bsl-actions">
-              <button id="btn-start" type="button" class="bui-btn bui-btn-primary">Wejdź do bunkra</button>
-              <a class="bui-btn bui-btn-ghost" href="./ui-kit.html">BloodUI Kit</a>
+            <div class="dd-decree-actions">
+              <button id="btn-start" type="button" class="dd-plaque-btn crimson">Wejdź do bunkra</button>
+              <span class="dd-banner-btn-wrap"><a class="dd-banner-btn" href="./ui-kit.html">Kodeks UI</a></span>
             </div>
           </div>
 
-          <div id="end-panel" class="bui-surface bsl-panel" hidden>
-            <div class="bsl-panel-head">
+          <div id="end-panel" class="dd-parchment dd-decree-panel" hidden>
+            <div class="dd-decree-head">
               <h2 id="end-title">Raport</h2>
-              <p id="end-eyebrow" class="bsl-meta-tag">KONIEC</p>
+              <p id="end-eyebrow" class="dd-decree-tag">Koniec</p>
             </div>
-            <p id="end-copy" class="bsl-copy">Oczekiwanie na dane.</p>
-            <div class="bsl-actions">
-              <button id="btn-end-replay" type="button" class="bui-btn">Odtwórz replay</button>
-              <button id="btn-end-restart" type="button" class="bui-btn bui-btn-primary">Zagraj ponownie</button>
+            <p id="end-copy" class="dd-decree-copy">Oczekiwanie na dane.</p>
+            <div class="dd-decree-actions">
+              <button id="btn-end-replay" type="button" class="dd-plaque-btn">Odtwórz replay</button>
+              <button id="btn-end-restart" type="button" class="dd-plaque-btn crimson">Zagraj ponownie</button>
             </div>
           </div>
         </div>

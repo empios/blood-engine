@@ -6,7 +6,7 @@ const BUI_MAGIC = 0x42554931;  // "BUI1"
 const W = 1280;
 const H = 720;
 const FONT_MONO = '"Kode Mono", ui-monospace, monospace';
-const FONT_DISPLAY = '"Chakra Petch", system-ui, sans-serif';
+const FONT_DISPLAY = '"Cinzel", Georgia, serif';
 
 const LABELS = {
   1: "PAUZA // BUI1",

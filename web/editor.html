@@ -1,111 +1,106 @@
 <!doctype html>
-<html lang="pl" data-ui-theme="bsl4">
+<html lang="pl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>EDYTOR POZIOMÓW BLVL v1 | blood-engine</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Crect x='7' y='7' width='4' height='4' fill='%234bc48a'/%3E%3Crect x='13' y='13' width='4' height='4' fill='%23e2a03f'/%3E%3C/svg%3E">
+  <title>Edytor Poziomów BLVL v1 — blood-engine</title>
+  <meta name="description" content="Przeglądarkowy edytor poziomów BLVL v1 dla silnika blood-engine z podglądem Greedy Bake i eksportem kodu Blood.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%231b1612' stroke='%23e2b866' stroke-width='2'/%3E%3Crect x='7' y='7' width='4' height='4' fill='%2342b073'/%3E%3Crect x='13' y='13' width='4' height='4' fill='%23e2b866'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
-  <link rel="stylesheet" href="./ui/blood-ui.css">
-  <link rel="stylesheet" href="./bsl4.css">
+  <link rel="stylesheet" href="./ui/dd-fonts.css">
+  <link rel="stylesheet" href="./ui/dd-hs.css">
+  <link rel="stylesheet" href="./ui/dd-game.css">
   <style>
     .ed-layout {
       display: grid;
-      grid-template-columns: 184px minmax(0, 1fr) 292px;
-      gap: 12px;
-      padding: 12px 16px 14px;
+      grid-template-columns: 196px minmax(0, 1fr) 304px;
+      gap: 16px;
+      padding: 14px 18px 20px;
       flex: 1;
       min-height: 0;
       align-items: start;
     }
+    .dd-game-brand h1 { font-size: 17px; }
     .ed-panel {
-      background: var(--bui-surface);
-      border: 1px solid var(--bui-border);
-      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
-      padding: 12px;
+      min-width: 0;
+      background: linear-gradient(180deg, #221a14 0%, #140f0c 100%);
+      border: 2px solid var(--dd-brass-lo);
+      outline: 2px solid #090604;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
     }
     .ed-panel-title {
       margin: 0;
-      font-family: var(--bui-font-display);
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.12em;
+      font-family: var(--dd-display);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--bui-accent-fg);
-      border-bottom: 1px solid var(--bui-border);
+      color: var(--dd-brass-hi);
+      border-bottom: 1.5px solid var(--dd-brass-lo);
       padding-bottom: 6px;
     }
-    .ed-tools {
+    .ed-tools, .ed-tool-group {
       display: flex;
       flex-direction: column;
       gap: 5px;
     }
-    .ed-tool-group {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
     .ed-tool-sep {
       height: 1px;
-      background: transparent;
-      border-top: 1px solid var(--bui-border);
+      border-top: 1px solid rgba(181, 134, 56, 0.3);
       margin: 4px 0;
     }
     .ed-tool-btn {
       display: flex;
       align-items: center;
       gap: 8px;
-      min-block-size: 32px;
-      padding: 4px 8px;
-      border: 1px solid var(--bui-border);
-      background: var(--bui-surface-2);
-      color: var(--bui-text-secondary);
-      font-family: var(--bui-font-sans);
-      font-size: 0.8rem;
+      min-block-size: 34px;
+      padding: 4px 9px;
+      border: 1.5px solid #4a3824;
+      background: #140f0b;
+      color: var(--dd-bone-sec);
+      font-family: var(--dd-body);
+      font-size: 15px;
       font-weight: 600;
       text-align: left;
       cursor: pointer;
+      transition: border-color 120ms var(--dd-ease), color 120ms var(--dd-ease), background-color 120ms var(--dd-ease);
     }
     .ed-tool-btn[aria-pressed="true"] {
-      background: var(--bui-surface-3);
-      border-color: var(--bui-accent);
-      color: var(--bui-text);
-      outline: 1px solid var(--bui-accent);
-      outline-offset: -2px;
+      background: linear-gradient(180deg, #5e1819 0%, #380d0e 100%);
+      border-color: var(--dd-brass-hi);
+      color: #fff3da;
     }
-    @media (hover: hover) {
-      .ed-tool-btn:hover {
-        border-color: var(--bui-border-hi);
-        color: var(--bui-text);
-      }
-    }
-    .ed-tool-btn:focus-visible {
-      outline: 2px solid var(--bui-accent);
-      outline-offset: 2px;
+    .ed-tool-btn:hover {
+      border-color: var(--dd-brass);
+      color: var(--dd-bone);
     }
     .ed-swatch {
       width: 14px;
       height: 14px;
       flex: none;
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      border: 1.5px solid rgba(242, 224, 182, 0.4);
     }
     .ed-key {
       margin-left: auto;
-      font-family: var(--bui-font-mono);
-      font-size: 0.68rem;
-      color: var(--bui-text-muted);
+      font-family: var(--dd-mono);
+      font-size: 12px;
+      color: var(--dd-brass-hi);
     }
     .ed-canvas-wrap {
-      background: var(--bui-canvas);
-      border: 1px solid var(--bui-border-hi);
-      padding: 8px;
+      min-width: 0;
+      background: #0e0a07;
+      border: 3px solid var(--dd-brass);
+      outline: 3px solid #090604;
+      padding: 10px;
       display: flex;
       flex-direction: column;
       gap: 8px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
     }
     #editor-canvas {
       width: 100%;
@@ -113,54 +108,54 @@
       display: block;
       cursor: crosshair;
       touch-action: none;
-      background: #070b09;
+      background: #080604;
     }
     .ed-canvas-bar {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      font-family: var(--bui-font-mono);
-      font-size: 0.72rem;
-      color: var(--bui-text-muted);
-      min-height: 20px;
+      gap: 6px 12px;
+      font-family: var(--dd-mono);
+      font-size: 12px;
+      color: var(--dd-bone-muted);
+      min-height: 22px;
     }
     .ed-status {
       margin: 0;
-      color: var(--bui-ok-fg);
-      font-family: var(--bui-font-mono);
-      font-size: 0.72rem;
+      color: var(--dd-emerald-hi);
+      font-family: var(--dd-mono);
+      font-size: 12px;
     }
-    .ed-status[data-tone="error"] {
-      color: var(--bui-danger-fg);
-    }
+    .ed-status[data-tone="error"] { color: #f48276; }
     .ed-ledger {
       margin: 0;
       display: flex;
       flex-direction: column;
-      gap: 5px;
-      font-family: var(--bui-font-mono);
-      font-size: 0.74rem;
+      gap: 6px;
+      font-family: var(--dd-mono);
+      font-size: 12px;
     }
     .ed-ledger-row {
       display: flex;
       justify-content: space-between;
       gap: 8px;
-      border-bottom: 1px dashed rgba(210, 224, 212, 0.1);
-      padding-bottom: 3px;
+      border-bottom: 1px dashed rgba(181, 134, 56, 0.28);
+      padding-bottom: 4px;
     }
-    .ed-ledger-row dt { color: var(--bui-text-muted); }
+    .ed-ledger-row dt { color: var(--dd-bone-muted); }
     .ed-ledger-row dd {
       margin: 0;
-      color: var(--bui-text);
-      font-weight: 600;
+      color: var(--dd-bone);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
-    .ed-ledger-row dd.ok { color: var(--bui-ok-fg); }
+    .ed-ledger-row dd.ok { color: var(--dd-emerald-hi); }
     .ed-code-box {
-      position: relative;
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
     }
     .ed-code-head {
       display: flex;
@@ -169,35 +164,31 @@
       gap: 8px;
     }
     .ed-copy-wrap {
-      position: relative;
       display: inline-flex;
       align-items: center;
       gap: 6px;
     }
     .ed-copy-tip {
-      font-family: var(--bui-font-mono);
-      font-size: 0.68rem;
-      color: var(--bui-ok-fg);
+      font-family: var(--dd-mono);
+      font-size: 12px;
+      color: var(--dd-emerald-hi);
       opacity: 0;
       transition: opacity 140ms ease;
     }
     .ed-copy-btn[data-copied] + .ed-copy-tip,
-    .ed-copy-btn[data-failed] + .ed-copy-tip {
-      opacity: 1;
-    }
-    .ed-copy-btn[data-failed] + .ed-copy-tip {
-      color: var(--bui-danger-fg);
-    }
+    .ed-copy-btn[data-failed] + .ed-copy-tip { opacity: 1; }
+    .ed-copy-btn[data-failed] + .ed-copy-tip { color: #f48276; }
     pre.ed-code {
       margin: 0;
-      padding: 8px;
-      background: #060908;
-      border: 1px solid var(--bui-border);
-      color: #c8dcd0;
-      font-family: var(--bui-font-mono);
-      font-size: 0.68rem;
+      padding: 10px;
+      max-width: 100%;
+      background: #0a0705;
+      border: 1.5px solid var(--dd-brass-lo);
+      color: #e6d5b4;
+      font-family: var(--dd-mono);
+      font-size: 12px;
       line-height: 1.45;
-      max-height: 310px;
+      max-height: 290px;
       overflow: auto;
       white-space: pre;
       tab-size: 4;
@@ -205,7 +196,12 @@
     .ed-presets {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 6px;
+      gap: 8px;
+    }
+    .ed-presets .dd-plaque-btn {
+      min-height: 36px;
+      padding: 5px 12px;
+      font-size: 12px;
     }
     .ed-file-input {
       position: absolute;
@@ -216,60 +212,53 @@
     }
     @media (max-width: 1120px) {
       .ed-layout { grid-template-columns: 1fr; }
-      .ed-tools { flex-direction: row; flex-wrap: wrap; }
-      .ed-tool-group { flex-direction: row; flex-wrap: wrap; }
+      .ed-tools, .ed-tool-group { flex-direction: row; flex-wrap: wrap; }
     }
     @media (prefers-reduced-motion: reduce) {
       .ed-copy-tip { transition: none; }
     }
-    @media (forced-colors: active) {
-      .ed-tool-btn[aria-pressed="true"] {
-        border-color: Highlight;
-        outline-color: Highlight;
-      }
-    }
   </style>
 </head>
-<body class="bui-body">
-  <div class="bsl-shell">
-    <header class="bsl-topbar" aria-label="Pasek edytora poziomów BLVL">
-      <div class="bsl-brand">
-        <a class="bui-brand" href="./hub.html">
-          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
-          <span class="bui-brand-name">blood-engine</span>
+<body class="dd-body">
+  <div class="dd-game-shell">
+    <header class="dd-topbar dd-game-topbar" aria-label="Pasek edytora poziomów BLVL">
+      <div class="dd-game-brand">
+        <a class="dd-brand" href="./hub.html">
+          <img src="./assets/dd/dd_wax_crest.webp" width="32" height="32" alt="">
+          <span class="dd-brand-name">Blood-Engine</span>
         </a>
-        <span class="bui-divider" aria-hidden="true"></span>
-        <h1>EDYTOR POZIOMÓW</h1>
-        <span class="bsl-turn-pill" data-phase="player">BLVL v1</span>
+        <h1>Edytor poziomów</h1>
+        <span class="dd-turn-badge" data-phase="player">BLVL v1</span>
       </div>
 
-      <div class="bsl-controls">
-        <a class="bui-btn bui-btn-ghost" href="./hub.html">Hub</a>
-        <a class="bui-btn bui-btn-ghost" href="./physics.html">Physics Lab</a>
-        <button id="btn-undo" type="button" class="bui-btn">Cofnij [Z]</button>
-        <button id="btn-bake" type="button" class="bui-btn" aria-pressed="true">Greedy Bake</button>
-        <button id="btn-import" type="button" class="bui-btn">Importuj .blvl</button>
+      <div class="dd-game-controls">
+        <a class="dd-plaque-btn ghost" href="./hub.html">Stół</a>
+        <a class="dd-plaque-btn ghost" href="./lab3d.html">Lab 3D</a>
+        <a class="dd-plaque-btn ghost" href="./physics.html">Physics</a>
+        <button id="btn-undo" type="button" class="dd-plaque-btn">Cofnij [Z]</button>
+        <button id="btn-bake" type="button" class="dd-plaque-btn" aria-pressed="true">Greedy Bake</button>
+        <button id="btn-import" type="button" class="dd-plaque-btn">Import .blvl</button>
         <input id="file-import" type="file" accept=".blvl,application/octet-stream" class="ed-file-input" aria-label="Wybierz plik poziomu .blvl">
-        <button id="btn-export" type="button" class="bui-btn bui-btn-primary">Eksportuj .blvl</button>
+        <button id="btn-export" type="button" class="dd-plaque-btn crimson">Eksport .blvl</button>
       </div>
     </header>
 
     <main class="ed-layout">
       <aside class="ed-panel" aria-label="Paleta narzędzi edytora">
-        <h2 class="ed-panel-title">Paleta kafelków i encji</h2>
+        <h2 class="ed-panel-title">Paleta kafelków</h2>
         <div class="ed-tools" role="toolbar" aria-orientation="vertical" focusgroup="toolbar wrap block" aria-label="Narzędzia malowania" aria-controls="editor-canvas">
           <div class="ed-tool-group" role="group" aria-label="Kafelki mapy">
             <button type="button" class="ed-tool-btn" data-tool="empty" aria-pressed="false">
               <span class="ed-swatch" style="background:#0c120f"></span>Puste<span class="ed-key">1</span>
             </button>
             <button type="button" class="ed-tool-btn" data-tool="solid" aria-pressed="true">
-              <span class="ed-swatch" style="background:#2d4239"></span>Ściana<span class="ed-key">2</span>
+              <span class="ed-swatch" style="background:#46382b"></span>Ściana<span class="ed-key">2</span>
             </button>
             <button type="button" class="ed-tool-btn" data-tool="hazard" aria-pressed="false">
-              <span class="ed-swatch" style="background:#4bc48a"></span>Kwas<span class="ed-key">3</span>
+              <span class="ed-swatch" style="background:#42b073"></span>Kwas<span class="ed-key">3</span>
             </button>
             <button type="button" class="ed-tool-btn" data-tool="trigger" aria-pressed="false">
-              <span class="ed-swatch" style="background:#e2a03f"></span>Trigger<span class="ed-key">4</span>
+              <span class="ed-swatch" style="background:#e2a246"></span>Trigger<span class="ed-key">4</span>
             </button>
           </div>
           <span class="ed-tool-sep" role="separator" aria-orientation="horizontal"></span>
@@ -284,19 +273,19 @@
               <span class="ed-swatch" style="background:#a3743b"></span>Skrzynka<span class="ed-key">7</span>
             </button>
             <button type="button" class="ed-tool-btn" data-tool="orb" aria-pressed="false">
-              <span class="ed-swatch" style="background:#e8645a"></span>Cel / Kula<span class="ed-key">8</span>
+              <span class="ed-swatch" style="background:#d9493f"></span>Cel / Kula<span class="ed-key">8</span>
             </button>
             <button type="button" class="ed-tool-btn" data-tool="spawn" aria-pressed="false">
-              <span class="ed-swatch" style="background:#d4423b"></span>Spawner<span class="ed-key">9</span>
+              <span class="ed-swatch" style="background:#9c1c1e"></span>Spawner<span class="ed-key">9</span>
             </button>
           </div>
         </div>
 
         <h2 class="ed-panel-title" style="margin-top:4px">Presety</h2>
         <div class="ed-presets">
-          <button id="btn-preset-lab" type="button" class="bui-btn">Arena Lab</button>
-          <button id="btn-preset-bunker" type="button" class="bui-btn">Bunkier</button>
-          <button id="btn-clear" type="button" class="bui-btn">Wyczyść siatkę</button>
+          <button id="btn-preset-lab" type="button" class="dd-plaque-btn brass">Arena Lab</button>
+          <button id="btn-preset-bunker" type="button" class="dd-plaque-btn">Bunkier</button>
+          <button id="btn-clear" type="button" class="dd-plaque-btn ghost">Wyczyść siatkę</button>
         </div>
       </aside>
 
@@ -324,7 +313,7 @@
           <div class="ed-code-head">
             <h2 class="ed-panel-title" style="border:none;padding:0">Kod Blood (level_fmt)</h2>
             <span class="ed-copy-wrap">
-              <button id="btn-copy" type="button" class="bui-btn ed-copy-btn" command="--copy" commandfor="blood-code" aria-label="Kopiuj wygenerowany kod Blood">Kopiuj</button>
+              <button id="btn-copy" type="button" class="dd-plaque-btn ed-copy-btn" command="--copy" commandfor="blood-code" aria-label="Kopiuj wygenerowany kod Blood" style="min-height:30px;padding:3px 10px;font-size:12px">Kopiuj</button>
               <span class="ed-copy-tip" role="status"></span>
             </span>
           </div>
