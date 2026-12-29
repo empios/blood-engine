@@ -38,9 +38,9 @@ const PAL = {
 };
 
 const FONTS = {
-  display: '"Barlow Condensed", "Chakra Petch", "Bahnschrift", "DIN Condensed", "Roboto Condensed", system-ui, sans-serif',
-  sans: '"IBM Plex Sans", "Inter", system-ui, -apple-system, sans-serif',
-  mono: '"IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+  display: '"Chakra Petch", ui-sans-serif, system-ui, sans-serif',
+  sans: '"Saira", ui-sans-serif, system-ui, sans-serif',
+  mono: '"Kode Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
 };
 
 const CAT_INFO = {

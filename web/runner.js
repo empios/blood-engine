@@ -28,8 +28,8 @@ const PAL = {
   bio: "#7fa335",
 };
 
-const FONT_MONO = '"IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace';
-const FONT_DISP = '"Barlow Condensed", "Chakra Petch", "Bahnschrift", system-ui, sans-serif';
+const FONT_MONO = '"Kode Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+const FONT_DISP = '"Chakra Petch", ui-sans-serif, system-ui, sans-serif';
 
 class SectorRunnerHost {
   constructor() {
