@@ -450,3 +450,71 @@ pub fn PhysicsWorld2D.checksum(w: PhysicsWorld2D) -> u64 {
     }
     h.finish()
 }
+
+@derive(Copy, std.Eq, std.Show)
+pub struct BodyRayHit {
+    handle: engine.handles.Handle
+    tag: u32
+    dist: f32
+    hx: f32
+    hy: f32
+}
+
+priv fn ray_circle(ox: f32, oy: f32, dx: f32, dy: f32, max_dist: f32, cx: f32, cy: f32, r: f32) -> Option<f32> {
+    let mx = ox - cx
+    let my = oy - cy
+    let b = mx * dx + my * dy
+    let c = mx * mx + my * my - r * r
+    if c > 0.0 && b > 0.0 { return .None }
+    let disc = b * b - c
+    if disc < 0.0 { return .None }
+    let t = -b - std.f32.sqrt(disc)
+    let hit_t = if t < 0.0 { 0.0 } else { t }
+    if hit_t <= max_dist { .Some(hit_t) } else { .None }
+}
+
+/// Casts a normalized ray across active Box and Circle bodies matching `mask`.
+pub fn PhysicsWorld2D.raycast(
+    w: PhysicsWorld2D
+    ox: f32
+    oy: f32
+    dir_x: f32
+    dir_y: f32
+    max_dist: f32
+    mask: u32
+) -> Option<BodyRayHit> {
+    if !std.f32.is_finite(ox) || !std.f32.is_finite(oy) || !std.f32.is_finite(dir_x) || !std.f32.is_finite(dir_y) {
+        return .None
+    }
+    let d_sq = dir_x * dir_x + dir_y * dir_y
+    if d_sq < 0.00001 { return .None }
+    let inv = 1.0 / std.f32.sqrt(d_sq)
+    let ndx = dir_x * inv
+    let ndy = dir_y * inv
+    let best_d = engine.fx.clamp_finite(max_dist, 0.0, 40000.0, 0.0)
+    let found = false
+    let best = BodyRayHit { handle: engine.handles.Handle.invalid(), tag: 0, dist: 0.0, hx: 0.0, hy: 0.0 }
+
+    for i in 0..w.bodies.len() {
+        let b = w.bodies[i]
+        if !b.active || (b.layer & mask) == 0 { continue }
+        let hit: Option<f32> = match b.shape {
+            .Box => engine.physics.raycast_rect(ox, oy, ndx, ndy, best_d, body_aabb(b))
+            .Circle => ray_circle(ox, oy, ndx, ndy, best_d, b.x, b.y, b.hw)
+        }
+        if hit is .Some(t) {
+            if t < best_d || !found {
+                best_d = t
+                found = true
+                best = BodyRayHit {
+                    handle: engine.handles.Handle { idx: i.to_u32(), gen: w.handles.slots[i].gen }
+                    tag: b.tag
+                    dist: t
+                    hx: ox + ndx * t
+                    hy: oy + ndy * t
+                }
+            }
+        }
+    }
+    if found { .Some(best) } else { .None }
+}

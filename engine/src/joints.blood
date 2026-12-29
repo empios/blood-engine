@@ -1,0 +1,137 @@
+namespace engine.joints
+
+/// Rigid distance constraint connecting two PhysicsWorld2D bodies (ropes, pendulums, chains).
+@derive(Copy, std.Eq, std.Show)
+pub struct DistanceJoint {
+    body_a: engine.handles.Handle
+    body_b: engine.handles.Handle
+    rest_len: f32
+    stiffness: f32 // 0..1 position correction fraction per solver iteration
+}
+
+/// Damped Hooke spring constraint (grappling hooks, suspension, bungee cords).
+@derive(Copy, std.Eq, std.Show)
+pub struct SpringJoint {
+    body_a: engine.handles.Handle
+    body_b: engine.handles.Handle
+    rest_len: f32
+    k: f32         // spring stiffness
+    damping: f32   // velocity damping along spring axis
+}
+
+/// Solves a rigid distance constraint directly on two bodies inside `PhysicsWorld2D`.
+pub fn solve_distance_joint(mut world: engine.rigidbody.PhysicsWorld2D, j: DistanceJoint) -> bool {
+    let ra = world.handles.resolve(j.body_a)
+    let rb = world.handles.resolve(j.body_b)
+    if ra is .Some(ia) {
+        if rb is .Some(ib) {
+            if ia == ib || ia >= world.bodies.len() || ib >= world.bodies.len() { return false }
+            let a = world.bodies[ia]
+            let b = world.bodies[ib]
+            if !a.active || !b.active { return false }
+            let inv_sum = a.inv_mass + b.inv_mass
+            if inv_sum <= 0.0 { return false }
+
+            let dx = b.x - a.x
+            let dy = b.y - a.y
+            let d_sq = dx * dx + dy * dy
+            if !std.f32.is_finite(d_sq) || d_sq < 0.00001 { return false }
+            let dist = std.f32.sqrt(d_sq)
+            let rest = engine.fx.clamp_finite(j.rest_len, 1.0, 10000.0, 32.0)
+            let stiff = engine.fx.clamp_finite(j.stiffness, 0.0, 1.0, 0.8)
+            let diff = (dist - rest) / dist * stiff / inv_sum
+
+            a.x = engine.fx.clamp_finite(a.x + dx * diff * a.inv_mass, -40000.0, 40000.0, 0.0)
+            a.y = engine.fx.clamp_finite(a.y + dy * diff * a.inv_mass, -40000.0, 40000.0, 0.0)
+            b.x = engine.fx.clamp_finite(b.x - dx * diff * b.inv_mass, -40000.0, 40000.0, 0.0)
+            b.y = engine.fx.clamp_finite(b.y - dy * diff * b.inv_mass, -40000.0, 40000.0, 0.0)
+            world.bodies[ia] = a
+            world.bodies[ib] = b
+            return true
+        }
+    }
+    false
+}
+
+/// Applies damped Hooke spring forces to both bodies (call before `world.step(dt, ...)`).
+pub fn apply_spring_joint(mut world: engine.rigidbody.PhysicsWorld2D, j: SpringJoint) -> bool {
+    let ra = world.handles.resolve(j.body_a)
+    let rb = world.handles.resolve(j.body_b)
+    if ra is .Some(ia) {
+        if rb is .Some(ib) {
+            if ia == ib || ia >= world.bodies.len() || ib >= world.bodies.len() { return false }
+            let a = world.bodies[ia]
+            let b = world.bodies[ib]
+            if !a.active || !b.active { return false }
+
+            let dx = b.x - a.x
+            let dy = b.y - a.y
+            let d_sq = dx * dx + dy * dy
+            if !std.f32.is_finite(d_sq) || d_sq < 0.00001 { return false }
+            let dist = std.f32.sqrt(d_sq)
+            let nx = dx / dist
+            let ny = dy / dist
+
+            let rest = engine.fx.clamp_finite(j.rest_len, 0.0, 10000.0, 32.0)
+            let k = engine.fx.clamp_finite(j.k, 0.0, 5000.0, 40.0)
+            let damp = engine.fx.clamp_finite(j.damping, 0.0, 200.0, 4.0)
+            let rel_vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
+            let force = (dist - rest) * k + rel_vn * damp
+
+            let fx = engine.fx.clamp_finite(nx * force, -20000.0, 20000.0, 0.0)
+            let fy = engine.fx.clamp_finite(ny * force, -20000.0, 20000.0, 0.0)
+            let _ = world.apply_force(j.body_a, fx, fy)
+            let _ = world.apply_force(j.body_b, -fx, -fy)
+            return true
+        }
+    }
+    false
+}
+
+/// Platformer one-way ledge check: collides only when falling from above the platform surface.
+pub fn should_collide_one_way(prev_bottom: f32, next_bottom: f32, vy: f32, platform_top: f32) -> bool {
+    if !std.f32.is_finite(prev_bottom) || !std.f32.is_finite(next_bottom) || !std.f32.is_finite(vy) {
+        return false
+    }
+    vy >= 0.0 && prev_bottom <= platform_top + 2.0 && next_bottom >= platform_top
+}
+
+/// Ping-pong moving platform helper returning frame displacement `(dx, dy)` to carry riders.
+@derive(Copy, std.Eq, std.Show)
+pub struct MovingPlatform {
+    x0: f32
+    y0: f32
+    x1: f32
+    y1: f32
+    x: f32
+    y: f32
+    t: f32        // 0..1 along segment
+    dir: f32      // +1.0 or -1.0
+    speed: f32    // cycles per second along segment
+}
+
+pub fn MovingPlatform.new(x0: f32, y0: f32, x1: f32, y1: f32, speed: f32) -> MovingPlatform {
+    MovingPlatform {
+        x0, y0, x1, y1, x: x0, y: y0, t: 0.0, dir: 1.0
+        speed: engine.fx.clamp_finite(speed, 0.0, 10.0, 0.5)
+    }
+}
+
+pub fn MovingPlatform.step(mut mp: MovingPlatform, dt_raw: f32) -> (f32, f32) {
+    let dt = engine.fx.clamp_finite(dt_raw, 0.0, 0.1, 0.0)
+    let prev_x = mp.x
+    let prev_y = mp.y
+    let next_t = mp.t + mp.dir * mp.speed * dt
+    if next_t >= 1.0 {
+        mp.t = 1.0
+        mp.dir = -1.0
+    } else if next_t <= 0.0 {
+        mp.t = 0.0
+        mp.dir = 1.0
+    } else {
+        mp.t = next_t
+    }
+    mp.x = mp.x0 + (mp.x1 - mp.x0) * mp.t
+    mp.y = mp.y0 + (mp.y1 - mp.y0) * mp.t
+    (mp.x - prev_x, mp.y - prev_y)
+}

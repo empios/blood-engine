@@ -456,6 +456,71 @@ test "prop: DialogueRunner never accepts out-of-bounds or locked choices" (_seed
     }
 }
 
+test "prop: A* returns connected non-solid paths matching valid steps across random mazes" (_seed: u64, mut t: std.Tape) {
+    let tm = engine.tilemap.TileMap2D.new(10, 8, 32.0)
+    for ty in 0..8 {
+        for tx in 0..10 {
+            if (tx == 0 && ty == 0) || (tx == 9 && ty == 7) { continue }
+            if t.pick(4) == 0 {
+                tm.set_cell(tx.to_i32(), ty.to_i32(), 1, engine.tilemap.TF_SOLID)
+            }
+        }
+    }
+    let path: Vec<engine.astar.GridCell> = Vec.with_capacity<engine.astar.GridCell>(64)
+    let n = engine.astar.find_path(tm, engine.astar.GridCell { x: 0, y: 0 }, engine.astar.GridCell { x: 9, y: 7 }, engine.astar.default_config(), mut path)
+    assert n == path.len().to_u32()
+    if n > 0 {
+        assert path[0] == engine.astar.GridCell { x: 0, y: 0 }
+        assert path[path.len() - 1] == engine.astar.GridCell { x: 9, y: 7 }
+        for k in 1..path.len() {
+            let a = path[k - 1]
+            let b = path[k]
+            assert !tm.is_solid(b.x, b.y)
+            let dx = if b.x > a.x { b.x - a.x } else { a.x - b.x }
+            let dy = if b.y > a.y { b.y - a.y } else { a.y - b.y }
+            assert dx <= 1 && dy <= 1
+        }
+    }
+}
+
+test "prop: steering forces never exceed max_force or produce NaN/Inf" (_seed: u64, mut t: std.Tape) {
+    let px = t.pick(500).to_f32() - 250.0
+    let py = t.pick(500).to_f32() - 250.0
+    let tx = t.pick(500).to_f32() - 250.0
+    let ty = t.pick(500).to_f32() - 250.0
+    let max_f = 5.0 + t.pick(80).to_f32()
+    let f = engine.steering.seek(engine.steering.Vec2.new(px, py), engine.steering.Vec2.zero(), engine.steering.Vec2.new(tx, ty), 150.0, max_f)
+    assert std.f32.is_finite(f.x) && std.f32.is_finite(f.y)
+    assert engine.steering.length(f) <= max_f + 0.05
+}
+
+test "prop: DistanceJoint and SpringJoint keep physics bodies strictly finite across steps" (_seed: u64, mut t: std.Tape) {
+    let w = engine.rigidbody.PhysicsWorld2D.new(8, 0.0, 980.0)
+    let a = w.add_circle(.Static, 200.0, 100.0, 8.0, 0.0, 0.0, 0.5, 1, 1, 1)
+    let b = w.add_circle(.Dynamic, 200.0 + t.pick(120).to_f32(), 140.0, 12.0, 1.0, 0.2, 0.2, 1, 1, 2)
+    let rest = 30.0 + t.pick(80).to_f32()
+    let dj = engine.joints.DistanceJoint { body_a: a, body_b: b, rest_len: rest, stiffness: 0.9 }
+    let sj = engine.joints.SpringJoint { body_a: a, body_b: b, rest_len: rest, k: 40.0, damping: 3.0 }
+    for _ in 0..25 {
+        let _ = engine.joints.apply_spring_joint(mut w, sj)
+        let _ = w.step(0.016, 2)
+        let _ = engine.joints.solve_distance_joint(mut w, dj)
+        assert w.all_finite()
+    }
+}
+
+test "prop: MovingPlatform stays strictly inside its endpoint segment across arbitrary steps" (_seed: u64, mut t: std.Tape) {
+    let x1 = 100.0 + t.pick(400).to_f32()
+    let mp = engine.joints.MovingPlatform.new(0.0, 0.0, x1, 0.0, 0.2 + t.pick(30).to_f32() * 0.1)
+    let steps = t.pick(30) + 5
+    for _ in 0..steps {
+        let _ = mp.step(0.04)
+        assert mp.x >= -0.01 && mp.x <= x1 + 0.01
+        assert mp.t >= 0.0 && mp.t <= 1.0
+    }
+}
+
+
 
 
 

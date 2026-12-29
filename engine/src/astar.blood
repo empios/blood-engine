@@ -1,0 +1,210 @@
+namespace engine.astar
+
+@derive(Copy, std.Eq, std.Show)
+struct HeapNode {
+    f: u32
+    idx: u32
+}
+
+priv fn heap_push(mut h: Vec<HeapNode>, item: HeapNode) {
+    let i = h.len()
+    h.push(item)
+    let cur = i
+    while cur > 0 {
+        let parent = (cur - 1) / 2
+        if h[cur].f < h[parent].f {
+            let tmp = h[cur]
+            h[cur] = h[parent]
+            h[parent] = tmp
+            cur = parent
+        } else {
+            break
+        }
+    }
+}
+
+priv fn heap_pop(mut h: Vec<HeapNode>) -> Option<HeapNode> {
+    if h.len() == 0 { return .None }
+    let top = h[0]
+    let last_idx = h.len() - 1
+    if last_idx == 0 {
+        h.truncate(0)
+        return .Some(top)
+    }
+    h[0] = h[last_idx]
+    h.truncate(last_idx)
+    let cur: u64 = 0
+    let n = h.len()
+    while true {
+        let left = cur * 2 + 1
+        let right = cur * 2 + 2
+        let best = cur
+        if left < n && h[left].f < h[best].f { best = left }
+        if right < n && h[right].f < h[best].f { best = right }
+        if best != cur {
+            let tmp = h[cur]
+            h[cur] = h[best]
+            h[best] = tmp
+            cur = best
+        } else {
+            break
+        }
+    }
+    .Some(top)
+}
+
+priv fn abs_i32(v: i32) -> u32 {
+    if v < 0 { (-v).to_u32() } else { v.to_u32() }
+}
+
+priv fn heuristic(ax: i32, ay: i32, bx: i32, by: i32, allow_diag: bool) -> u32 {
+    let dx = abs_i32(ax - bx)
+    let dy = abs_i32(ay - by)
+    if !allow_diag {
+        return (dx + dy) * 10
+    }
+    let lo = if dx < dy { dx } else { dy }
+    let hi = if dx > dy { dx } else { dy }
+    lo * 14 + (hi - lo) * 10
+}
+
+/// Grid waypoint coordinate.
+@derive(Copy, std.Eq, std.Show)
+pub struct GridCell {
+    x: i32
+    y: i32
+}
+
+/// Configuration for weighted A* search (avoids multi-bool parameter lint).
+@derive(Copy, std.Eq, std.Show)
+pub struct AStarConfig {
+    hazard_cost: u32
+    allow_diag: bool
+    max_expansions: u32
+}
+
+pub fn default_config() -> AStarConfig {
+    AStarConfig { hazard_cost: 60, allow_diag: true, max_expansions: 2048 }
+}
+
+/// Weighted point-to-point A* pathfinder on `TileMap2D` using a binary min-heap.
+/// Writes path from start (exclusive or inclusive) to goal into `out_path` and returns waypoint count.
+/// Blocks diagonal corner-clipping across solid tiles and avoids `TF_HAZARD` via `cfg.hazard_cost`.
+pub fn find_path(
+    tm: engine.tilemap.TileMap2D
+    start: GridCell
+    goal: GridCell
+    cfg: AStarConfig
+    mut out_path: Vec<GridCell>
+) -> u32 {
+    out_path.clear()
+    if !tm.in_bounds(start.x, start.y) || !tm.in_bounds(goal.x, goal.y) { return 0 }
+    if tm.is_solid(goal.x, goal.y) { return 0 }
+    if start.x == goal.x && start.y == goal.y {
+        out_path.push(goal)
+        return 1
+    }
+
+    let w = tm.width
+    let h = tm.height
+    let n = w.to_u64() * h.to_u64()
+    let inf: u32 = 0x3FFF_FFFF
+
+    let g_score = Vec.with_capacity<u32>(n)
+    let came_from = Vec.with_capacity<i32>(n)
+    let closed = Vec.with_capacity<bool>(n)
+    for _ in 0..n {
+        g_score.push(inf)
+        came_from.push(-1)
+        closed.push(false)
+    }
+
+    let safe_haz: u32 = if cfg.hazard_cost == 0 { 10 } else if cfg.hazard_cost > 1000 { 1000 } else { cfg.hazard_cost }
+    let s_idx = (start.y.to_u64() * w.to_u64() + start.x.to_u64()).to_u32()
+    let g_idx = (goal.y.to_u64() * w.to_u64() + goal.x.to_u64()).to_u32()
+    g_score[s_idx.to_u64()] = 0
+
+    let open = Vec.with_capacity<HeapNode>(n)
+    heap_push(mut open, HeapNode { f: heuristic(start.x, start.y, goal.x, goal.y, cfg.allow_diag), idx: s_idx })
+
+    let max_exp = if cfg.max_expansions == 0 { 2048 } else { cfg.max_expansions }
+    let expansions: u32 = 0
+    let found = false
+
+    while expansions < max_exp {
+        let popped = heap_pop(mut open)
+        if popped is .None { break }
+        if popped is .Some(cur) {
+            let ci = cur.idx.to_u64()
+            if closed[ci] { continue }
+            if cur.idx == g_idx {
+                found = true
+                break
+            }
+            closed[ci] = true
+            expansions += 1
+
+            let cx = (cur.idx % w).to_i32()
+            let cy = (cur.idx / w).to_i32()
+            let d_count: i32 = if cfg.allow_diag { 8 } else { 4 }
+            let di: i32 = 0
+            while di < d_count {
+                let (ox, oy, diag): (i32, i32, bool) = match di {
+                    0 => (1, 0, false)
+                    1 => (-1, 0, false)
+                    2 => (0, 1, false)
+                    3 => (0, -1, false)
+                    4 => (1, 1, true)
+                    5 => (-1, 1, true)
+                    6 => (1, -1, true)
+                    _ => (-1, -1, true)
+                }
+                let nx = cx + ox
+                let ny = cy + oy
+                if tm.in_bounds(nx, ny) && !tm.is_solid(nx, ny) {
+                    let corner_ok = if diag {
+                        !tm.is_solid(cx + ox, cy) && !tm.is_solid(cx, cy + oy)
+                    } else { true }
+                    if corner_ok {
+                        let ni = ny.to_u64() * w.to_u64() + nx.to_u64()
+                        if !closed[ni] {
+                            let step_cost: u32 = if tm.is_hazard(nx, ny) {
+                                if diag { (safe_haz * 14) / 10 } else { safe_haz }
+                            } else if diag { 14 } else { 10 }
+                            let tentative = g_score[ci] + step_cost
+                            if tentative < g_score[ni] {
+                                g_score[ni] = tentative
+                                came_from[ni] = cur.idx.to_i32()
+                                let f = tentative + heuristic(nx, ny, goal.x, goal.y, cfg.allow_diag)
+                                heap_push(mut open, HeapNode { f, idx: ni.to_u32() })
+                            }
+                        }
+                    }
+                }
+                di += 1
+            }
+        }
+    }
+
+    if !found { return 0 }
+
+    // Reconstruct path backwards then reverse into start -> goal order (includes start and goal)
+    let rev = Vec.with_capacity<GridCell>(64)
+    let trace = g_idx.to_i32()
+    let guard: u64 = 0
+    while trace >= 0 && guard < n {
+        let tid = trace.to_u32()
+        rev.push(GridCell { x: (tid % w).to_i32(), y: (tid / w).to_i32() })
+        if tid == s_idx { break }
+        trace = came_from[tid.to_u64()]
+        guard += 1
+    }
+
+    let rlen = rev.len()
+    let k = rlen
+    while k > 0 {
+        k -= 1
+        out_path.push(rev[k])
+    }
+    out_path.len().to_u32()
+}

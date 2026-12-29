@@ -724,6 +724,90 @@ test "dialogue runner gates choices on story flags and emits events deterministi
     assert dr.last_event == 88
 }
 
+test "weighted A* detours around acid hazards and blocks diagonal corner clipping" {
+    let tm = engine.tilemap.TileMap2D.new(7, 5, 32.0)
+    // Acid hazard right in the direct line (3,2); detour via row 1 is cheaper than hazard_cost 80!
+    tm.set_cell(3, 2, 2, engine.tilemap.TF_HAZARD)
+    let out: Vec<engine.astar.GridCell> = Vec.with_capacity<engine.astar.GridCell>(32)
+    let cfg = engine.astar.AStarConfig { hazard_cost: 80, allow_diag: false, max_expansions: 512 }
+    let n = engine.astar.find_path(tm, engine.astar.GridCell { x: 1, y: 2 }, engine.astar.GridCell { x: 5, y: 2 }, cfg, mut out)
+    assert n >= 5
+    assert out[0] == engine.astar.GridCell { x: 1, y: 2 }
+    assert out[n.to_u64() - 1] == engine.astar.GridCell { x: 5, y: 2 }
+    for step in out {
+        assert !tm.is_hazard(step.x, step.y)
+    }
+
+    // Diagonal corner-clip blocked by two adjacent solid walls (1,0) and (0,1)
+    let tm2 = engine.tilemap.TileMap2D.new(4, 4, 32.0)
+    tm2.set_cell(1, 0, 1, engine.tilemap.TF_SOLID)
+    tm2.set_cell(0, 1, 1, engine.tilemap.TF_SOLID)
+    assert engine.astar.find_path(tm2, engine.astar.GridCell { x: 0, y: 0 }, engine.astar.GridCell { x: 1, y: 1 }, engine.astar.default_config(), mut out) == 0
+}
+
+test "steering behaviors produce bounded finite forces toward/away from targets and boids" {
+    let p = engine.steering.Vec2.new(0.0, 0.0)
+    let v = engine.steering.Vec2.new(0.0, 0.0)
+    let tgt = engine.steering.Vec2.new(200.0, 0.0)
+    let sk = engine.steering.seek(p, v, tgt, 100.0, 40.0)
+    assert sk.x > 39.0 && std.f32.abs(sk.y) < 0.01
+
+    let fl = engine.steering.flee(p, v, tgt, 100.0, 40.0)
+    assert fl.x < -39.0
+
+    let arr = engine.steering.arrive(engine.steering.Vec2.new(190.0, 0.0), v, tgt, 100.0, 50.0, 40.0)
+    assert arr.x > 0.0 && arr.x < 40.0 // slowed smoothly inside slow_radius
+
+    let n_pos = Vec.with_capacity<engine.steering.Vec2>(2)
+    n_pos.push(engine.steering.Vec2.new(0.0, 100.0))
+    n_pos.push(engine.steering.Vec2.new(0.0, 120.0))
+    let coh = engine.steering.cohesion(p, v, n_pos.view_of(), 100.0, 30.0)
+    assert coh.y > 29.0
+
+    let rng = engine.rng.StreamRng.seeded(42)
+    let (wf, _) = engine.steering.wander(v, 0.0, 36.0, 20.0, 0.4, mut rng)
+    assert std.f32.is_finite(wf.x) && std.f32.is_finite(wf.y)
+}
+
+test "distance joint, spring joint, one-way platform, moving platform, and physics raycast work" {
+    let w = engine.rigidbody.PhysicsWorld2D.new(16, 0.0, 980.0)
+    let anchor = w.add_circle(.Static, 100.0, 100.0, 8.0, 0.0, 0.0, 0.5, 1, 1, 1)
+    let bob = w.add_circle(.Dynamic, 220.0, 100.0, 12.0, 1.0, 0.0, 0.2, 2, 2, 2)
+    let target_box = w.add_box(.Static, 300.0, 100.0, 40.0, 40.0, 0.0, 0.0, 0.5, 4, 4, 99)
+
+    // DistanceJoint pulls bob from 120px distance back to 60px rest length
+    let dj = engine.joints.DistanceJoint { body_a: anchor, body_b: bob, rest_len: 60.0, stiffness: 1.0 }
+    assert engine.joints.solve_distance_joint(mut w, dj)
+    assert w.body(bob) is .Some(b1) && std.f32.abs(b1.x - 160.0) < 0.5
+
+    // SpringJoint pulls bob toward anchor across physics step
+    let sj = engine.joints.SpringJoint { body_a: anchor, body_b: bob, rest_len: 40.0, k: 80.0, damping: 4.0 }
+    assert engine.joints.apply_spring_joint(mut w, sj)
+    let _ = w.step(0.016, 2)
+    assert w.all_finite()
+
+    // PhysicsWorld2D.raycast hits Circle (layer 2) and Box (layer 4) respecting mask!
+    assert w.raycast(0.0, 100.0, 1.0, 0.0, 500.0, 4) is .Some(rh) && rh.tag == 99 && std.f32.abs(rh.dist - 280.0) < 0.5
+    assert w.raycast(0.0, 100.0, 1.0, 0.0, 500.0, 2) is .Some(rc) && rc.tag == 2
+    let _ = target_box
+
+    // One-way platform blocks falling downward from above, allows jumping upward through
+    assert engine.joints.should_collide_one_way(95.0, 104.0, 120.0, 100.0)
+    assert !engine.joints.should_collide_one_way(105.0, 95.0, -200.0, 100.0)
+
+    // MovingPlatform clamps spike dt to 0.1s and ping-pongs cleanly at endpoints
+    let mp = engine.joints.MovingPlatform.new(0.0, 0.0, 100.0, 0.0, 1.0)
+    let (dx1, _) = mp.step(0.1)
+    assert std.f32.abs(dx1 - 10.0) < 0.1
+    for _ in 0..9 {
+        let _ = mp.step(0.1)
+    }
+    assert std.f32.abs(mp.x - 100.0) < 0.1 && mp.dir < 0.0
+    let (dx_back, _) = mp.step(0.1)
+    assert dx_back < -9.0
+}
+
+
 
 
 

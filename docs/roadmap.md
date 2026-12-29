@@ -2,16 +2,16 @@
 
 Ten dokument uczciwie oddziela to, co **już działa w czystym Blood (`caps: []`)**, od brakujących elementów wymaganych przed uznaniem silnika za gotowy do `1.0`.
 
-## Gotowe (`v0.1` – `v0.10`)
-- **Rdzeń (`engine/`, 32 moduły):** `SceneTree` + `Camera2D`, `CameraRig` (deadzone/lookahead/trauma²/hitstop/parallax), `physics` (`Rect2`/`Circle`/slab raycast/`ColliderPool`), `collision` (MTV/`sweep_rect_rect`/`SpatialHash2D`), `rigidbody` (`PhysicsWorld2D` z impulsami, tarciem Coulomba i flagami `on_ground`/`on_wall`), `world_bake` (zachłanny baker + `PlatformerFeel`), `tilemap`, `path` (`FlowField` Dijkstra), `procgen`, `triggers` (`Area2D` u64), `fsm`, `timer`, `particles` (`ParticleSystem2D` SoA, 6 presetów), `events` (`Particle.SoA`), `anim`, `tween`, `lighting` (25-ray), `spatial`, `save` (FNV-1a), `replay` (`ReplayTape`), `ecs` (`EntityPool` + generyczny `SparseSet<T>`), `mixer` (5 szyn audio, ducking, limiter głosów i cooldowny), `inventory` (stacki, atomic remove, `LootTable`), `dialogue` (graf narracyjny z 64 flagami fabularnymi), `assets`, `input`, `backend`, `clock`, `handles`, `fx`, `rng`, `snapshot`.
+## Gotowe (`v0.1` – `v0.11`)
+- **Rdzeń (`engine/`, 35 modułów):** `SceneTree` + `Camera2D`, `CameraRig` (deadzone/lookahead/trauma²/hitstop/parallax), `physics` (`Rect2`/`Circle`/slab raycast/`ColliderPool`), `collision` (MTV/`sweep_rect_rect`/`SpatialHash2D`), `rigidbody` (`PhysicsWorld2D` z impulsami, tarciem Coulomba, flagami `on_ground`/`on_wall` i **`raycast`**), `joints` (`DistanceJoint`, `SpringJoint`, `OneWayPlatform`, `MovingPlatform`), `world_bake` (zachłanny baker + `PlatformerFeel`), `tilemap`, `path` (`FlowField` Dijkstra), `astar` (ważony point-to-point A*), `steering` (`seek`/`flee`/`arrive`/`pursuit`/`evade`/`wander`/boids), `procgen`, `triggers` (`Area2D` u64), `fsm`, `timer`, `particles` (`ParticleSystem2D` SoA, 6 presetów), `events` (`Particle.SoA`), `anim`, `tween`, `lighting` (25-ray), `spatial`, `save` (FNV-1a), `replay` (`ReplayTape`), `ecs` (`EntityPool` + generyczny `SparseSet<T>`), `mixer` (5 szyn audio, ducking, limiter głosów i cooldowny), `inventory` (stacki, atomic remove, `LootTable`), `dialogue` (graf narracyjny z 64 flagami fabularnymi), `assets`, `input`, `backend`, `clock`, `handles`, `fx`, `rng`, `snapshot`.
 - **UI (`ui/`, 4 moduły):** `theme` (4 motywy WCAG AA), `layout` (kotwice, `hbox`/`vbox`/`grid`), `widgets` (`UiTree`, enkoder `BUI1`), `menu` (`MenuBuilder`, 5 presetów, routing klawiatury/myszy).
 - **4 grywalne dema WASM:** `physics-lab`, `sector-runner`, `sektor-hs`, `horror-cards`.
 
 ## Co nadal brakuje przed `1.0`
-### `v0.11` — Zaawansowana fizyka i nawigacja AI
-- [ ] **Point-to-point A*** (`engine/src/astar.blood`) z wagami terenu (dla pojedynczych bossów i patroli NPC).
-- [ ] **Steering / Boids** (`engine/src/steering.blood`: `seek`, `flee`, `arrive`, `wander`, `pursuit`, `evade`, `obstacle_avoid`).
-- [ ] **Rozszerzenia fizyki:** platformy jednokierunkowe (*one-way*), platformy ruchome z przenoszeniem prędkości, `raycast` bezpośrednio po `PhysicsWorld2D` oraz proste wiązania `DistanceJoint` / `SpringJoint`.
+### `v0.11` — Zaawansowana fizyka i nawigacja AI *(zrobione)*
+- [x] **Point-to-point A*** (`engine/src/astar.blood`) z wagami terenu (dla pojedynczych bossów i patroli NPC).
+- [x] **Steering / Boids** (`engine/src/steering.blood`: `seek`, `flee`, `arrive`, `wander`, `pursuit`, `evade`, `cohesion`, `alignment`).
+- [x] **Rozszerzenia fizyki:** platformy jednokierunkowe (*one-way*), platformy ruchome z przenoszeniem prędkości, `raycast` bezpośrednio po `PhysicsWorld2D` oraz wiązania `DistanceJoint` / `SpringJoint`.
 
 ### `v0.12` — Kompletna biblioteka widgetów `engine_ui`
 - [ ] Interaktywny **`Slider`** (drag + klawisze lewo/prawo pod głośność w `USTAWIENIA // AUDIO`).

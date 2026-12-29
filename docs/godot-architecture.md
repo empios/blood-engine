@@ -40,6 +40,9 @@ Rdzeń `engine/` (`caps: []`) oddziela symulację i scenę od konkretnego backen
 | `AudioServer` / Bus Mixer | [`engine/src/mixer.blood`](../engine/src/mixer.blood) | 5 szyn audio (`Master`/`Music`/`SFX`/`UI`/`Ambient`), mute, ducking envelope, per-cue cooldown i limit polifonii na tick. |
 | Inventory / Equipment / LootTable | [`engine/src/inventory.blood`](../engine/src/inventory.blood) | Stackowalny `Inventory` z atomowym `remove`, ścisłą konserwacją liczby przedmiotów oraz deterministycznym `LootTable`. |
 | Dialogue / Quest Graph | [`engine/src/dialogue.blood`](../engine/src/dialogue.blood) | Płaski `DialogueRunner` z 64 flagami fabularnymi (`u64`), warunkowymi wyborami i zdarzeniami questów bez alokacji stringów. |
+| `AStarGrid2D` (point-to-point A*) | [`engine/src/astar.blood`](../engine/src/astar.blood) | Ważony A* z kolejką min-heap, unikaniem `TF_HAZARD` i blokadą ściskania narożników na przekątnych. |
+| Steering / Boids AI | [`engine/src/steering.blood`](../engine/src/steering.blood) | `seek`, `flee`, `arrive`, `pursuit`, `evade`, `wander`, `cohesion`, `alignment`, `truncate` bez `libm`. |
+| `Joint2D` / One-Way & Moving Platforms | [`engine/src/joints.blood`](../engine/src/joints.blood) | `DistanceJoint`, `SpringJoint` (Hooke + tłumienie), `should_collide_one_way` i `MovingPlatform` (ping-pong carry). |
 | `RandomNumberGenerator` | [`engine/src/rng.blood`](../engine/src/rng.blood) | Deterministyczny SplitMix64, Fisher-Yates, efekt `RngSource` i hasher FNV-1a pod replaye. |
 
 ## Dwa backendy — jedna gra

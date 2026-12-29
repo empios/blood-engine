@@ -1,0 +1,125 @@
+namespace engine.steering
+
+/// 2D vector used by steering behaviors (Copy, finite via constructors/helpers).
+@derive(Copy, std.Eq, std.Show)
+pub struct Vec2 {
+    x: f32
+    y: f32
+}
+
+pub fn Vec2.zero() -> Vec2 {
+    Vec2 { x: 0.0, y: 0.0 }
+}
+
+pub fn Vec2.new(x: f32, y: f32) -> Vec2 {
+    Vec2 {
+        x: engine.fx.clamp_finite(x, -40000.0, 40000.0, 0.0)
+        y: engine.fx.clamp_finite(y, -40000.0, 40000.0, 0.0)
+    }
+}
+
+pub fn length(v: Vec2) -> f32 {
+    let sq = v.x * v.x + v.y * v.y
+    if !std.f32.is_finite(sq) || sq <= 0.000001 { return 0.0 }
+    std.f32.sqrt(sq)
+}
+
+pub fn normalize(v: Vec2) -> Vec2 {
+    let d = length(v)
+    if d <= 0.00001 { return Vec2.zero() }
+    Vec2 { x: v.x / d, y: v.y / d }
+}
+
+pub fn truncate(v: Vec2, max_len: f32) -> Vec2 {
+    let lim = engine.fx.clamp_finite(max_len, 0.0, 20000.0, 0.0)
+    let sq = v.x * v.x + v.y * v.y
+    if !std.f32.is_finite(sq) || sq <= lim * lim || sq <= 0.000001 {
+        return Vec2 { x: engine.fx.clamp_finite(v.x, -20000.0, 20000.0, 0.0), y: engine.fx.clamp_finite(v.y, -20000.0, 20000.0, 0.0) }
+    }
+    let scale = lim / std.f32.sqrt(sq)
+    Vec2 { x: v.x * scale, y: v.y * scale }
+}
+
+/// Steering force toward `target` at `max_speed`.
+pub fn seek(pos: Vec2, vel: Vec2, target: Vec2, max_speed: f32, max_force: f32) -> Vec2 {
+    let dir = normalize(Vec2.new(target.x - pos.x, target.y - pos.y))
+    let desired = Vec2.new(dir.x * max_speed, dir.y * max_speed)
+    truncate(Vec2.new(desired.x - vel.x, desired.y - vel.y), max_force)
+}
+
+/// Steering force directly away from `threat`.
+pub fn flee(pos: Vec2, vel: Vec2, threat: Vec2, max_speed: f32, max_force: f32) -> Vec2 {
+    let dir = normalize(Vec2.new(pos.x - threat.x, pos.y - threat.y))
+    let desired = Vec2.new(dir.x * max_speed, dir.y * max_speed)
+    truncate(Vec2.new(desired.x - vel.x, desired.y - vel.y), max_force)
+}
+
+/// Steering force toward `target` that decelerates smoothly inside `slow_radius`.
+pub fn arrive(pos: Vec2, vel: Vec2, target: Vec2, max_speed: f32, slow_radius: f32, max_force: f32) -> Vec2 {
+    let diff = Vec2.new(target.x - pos.x, target.y - pos.y)
+    let dist = length(diff)
+    if dist <= 0.5 {
+        return truncate(Vec2.new(-vel.x, -vel.y), max_force)
+    }
+    let sr = engine.fx.clamp_finite(slow_radius, 1.0, 10000.0, 64.0)
+    let speed = if dist < sr { max_speed * (dist / sr) } else { max_speed }
+    let desired = Vec2.new((diff.x / dist) * speed, (diff.y / dist) * speed)
+    truncate(Vec2.new(desired.x - vel.x, desired.y - vel.y), max_force)
+}
+
+/// Predicts moving target position ahead by distance / max_speed and seeks it.
+pub fn pursuit(pos: Vec2, vel: Vec2, target_pos: Vec2, target_vel: Vec2, max_speed: f32, max_force: f32) -> Vec2 {
+    let dist = length(Vec2.new(target_pos.x - pos.x, target_pos.y - pos.y))
+    let spd = engine.fx.clamp_finite(max_speed, 1.0, 5000.0, 100.0)
+    let ahead = engine.fx.clamp_finite(dist / spd, 0.0, 1.5, 0.0)
+    let pred = Vec2.new(target_pos.x + target_vel.x * ahead, target_pos.y + target_vel.y * ahead)
+    seek(pos, vel, pred, max_speed, max_force)
+}
+
+/// Predicts threat position ahead and flees away from the intercept point.
+pub fn evade(pos: Vec2, vel: Vec2, threat_pos: Vec2, threat_vel: Vec2, max_speed: f32, max_force: f32) -> Vec2 {
+    let dist = length(Vec2.new(threat_pos.x - pos.x, threat_pos.y - pos.y))
+    let spd = engine.fx.clamp_finite(max_speed, 1.0, 5000.0, 100.0)
+    let ahead = engine.fx.clamp_finite(dist / spd, 0.0, 1.5, 0.0)
+    let pred = Vec2.new(threat_pos.x + threat_vel.x * ahead, threat_pos.y + threat_vel.y * ahead)
+    flee(pos, vel, pred, max_speed, max_force)
+}
+
+/// Deterministic wander circle steering (returns updated wander angle alongside steering force).
+pub fn wander(vel: Vec2, wander_angle: f32, circle_dist: f32, circle_radius: f32, jitter: f32, mut rng: engine.rng.StreamRng) -> (Vec2, f32) {
+    let next_ang = wander_angle + (rng.unit_f32() * 2.0 - 1.0) * engine.fx.clamp_finite(jitter, 0.0, 3.14, 0.35)
+    let fwd = if length(vel) > 0.1 { normalize(vel) } else { Vec2 { x: 1.0, y: 0.0 } }
+    let cd = engine.fx.clamp_finite(circle_dist, 0.0, 500.0, 36.0)
+    let cr = engine.fx.clamp_finite(circle_radius, 0.0, 500.0, 20.0)
+    let cx = fwd.x * cd + engine.fx.fast_cos(next_ang) * cr
+    let cy = fwd.y * cd + engine.fx.fast_sin(next_ang) * cr
+    (Vec2.new(cx, cy), next_ang)
+}
+
+/// Boids cohesion force pulling agent toward average neighbor position.
+pub fn cohesion(self_pos: Vec2, self_vel: Vec2, neighbors: [Vec2], max_speed: f32, max_force: f32) -> Vec2 {
+    if neighbors.len == 0 { return Vec2.zero() }
+    let sx: f32 = 0.0
+    let sy: f32 = 0.0
+    for i in 0..neighbors.len {
+        sx += neighbors[i].x
+        sy += neighbors[i].y
+    }
+    let inv = 1.0 / neighbors.len.to_f32()
+    seek(self_pos, self_vel, Vec2.new(sx * inv, sy * inv), max_speed, max_force)
+}
+
+/// Boids alignment force matching average neighbor velocity heading.
+pub fn alignment(self_vel: Vec2, neighbor_vels: [Vec2], max_speed: f32, max_force: f32) -> Vec2 {
+    if neighbor_vels.len == 0 { return Vec2.zero() }
+    let sx: f32 = 0.0
+    let sy: f32 = 0.0
+    for i in 0..neighbor_vels.len {
+        sx += neighbor_vels[i].x
+        sy += neighbor_vels[i].y
+    }
+    let inv = 1.0 / neighbor_vels.len.to_f32()
+    let desired_dir = normalize(Vec2.new(sx * inv, sy * inv))
+    let desired = Vec2.new(desired_dir.x * max_speed, desired_dir.y * max_speed)
+    truncate(Vec2.new(desired.x - self_vel.x, desired.y - self_vel.y), max_force)
+}
