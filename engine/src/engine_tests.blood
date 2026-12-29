@@ -321,4 +321,133 @@ test "sprite atlas and anim player handle looping and one-shot clips finitely" {
     assert ap.is_finite()
 }
 
+test "timer pool handles OneShot, Repeating, pause/resume, reset, cancel, and NaN dt" {
+    let tp = engine.timer.TimerPool.new(8)
+    let h_once = tp.start(10, 0.5, .OneShot)
+    let h_rep = tp.start(20, 0.4, .Repeating)
+
+    assert tp.step(0.2) == 0
+    assert !tp.just_finished(h_once)
+    assert tp.progress(h_once) > 0.35 && tp.progress(h_once) < 0.45
+
+    // Pause h_once and pass NaN dt -> zero crash, still finite, h_once stays paused
+    assert tp.pause(h_once)
+    assert tp.step(std.f32.NAN) == 0
+    assert tp.step(0.3) == 1 // h_rep fires once (0.2 + 0.3 >= 0.4)
+    assert tp.just_finished(h_rep)
+    assert tp.fire_count(h_rep) == 1
+    assert !tp.just_finished(h_once)
+
+    assert tp.resume(h_once)
+    assert tp.step(0.35) == 2 // t=0.85: h_once completes (0.5s active) & h_rep fires #2 (0.8s)
+    assert tp.just_finished(h_once)
+    assert tp.just_finished(h_rep)
+    assert !tp.is_active(h_once)
+    assert tp.fire_count(h_once) == 1
+    assert tp.fire_count(h_rep) == 2
+
+    // OneShot never double-fires on subsequent ticks
+    assert tp.step(0.5) == 1 // t=1.35: only h_rep fires #3 (1.2s)
+    assert tp.fire_count(h_once) == 1
+    assert tp.fire_count(h_rep) == 3
+
+    // Reset reactivates OneShot cleanly; cancel invalidates handle
+    assert tp.reset(h_once)
+    assert tp.is_active(h_once)
+    assert tp.cancel(h_once)
+    assert !tp.is_active(h_once)
+    assert tp.all_finite()
+}
+
+test "state machine enforces transition table and minimum state duration locks" {
+    let sm = engine.fsm.StateMachine.new(0, 8)
+    // 0=Idle, 1=Chase, 2=Attack, 3=Dead | events: 1=Spot, 2=Strike, 3=Kill
+    sm.add_transition(0, 1, 1, 0.0)
+    sm.add_transition(1, 2, 2, 0.5)
+    sm.add_transition(2, 3, 3, 0.0)
+
+    // Forbidden jump Idle -> Attack fails silently without mutating state
+    assert !sm.can_send(2)
+    assert !sm.send(2)
+    assert sm.current_state() == 0
+    assert sm.count() == 0
+
+    // Valid transition Idle -> Chase
+    assert sm.send(1)
+    assert sm.current_state() == 1
+    assert sm.previous_state() == 0
+
+    // Locked transition Chase -> Attack before min_time=0.5 fails
+    sm.tick(0.25)
+    assert !sm.send(2)
+    assert sm.current_state() == 1
+
+    // After ticking past 0.5s, Attack succeeds
+    sm.tick(0.30)
+    assert sm.send(2)
+    assert sm.current_state() == 2
+    assert sm.count() == 2
+    assert std.f32.is_finite(sm.elapsed())
+}
+
+test "flow field routes around walls and acid hazards and blocks diagonal corner clipping" {
+    let tm = engine.tilemap.TileMap2D.new(7, 5, 32.0)
+    // Outer walls
+    for x in 0..7 {
+        tm.set_cell(x.to_i32(), 0, 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+        tm.set_cell(x.to_i32(), 4, 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+    }
+    for y in 0..5 {
+        tm.set_cell(0, y.to_i32(), 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+        tm.set_cell(6, y.to_i32(), 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+    }
+    // Put high-cost acid pool right on the direct middle row (3,2)
+    tm.set_cell(3, 2, 2, engine.tilemap.TF_HAZARD)
+    let ff = engine.path.FlowField.build(tm, 5, 2, 80, false)
+    // From (1,2) goal is (5,2): safe detour through y=1 or y=3 (cost 60) beats acid (cost 110)
+    let d_start = ff.distance(1, 2)
+    assert d_start == 60
+    assert ff.next_step(1, 2) is .Some((nx, ny)) && (nx != 2 || ny != 2) || (ff.distance(2, 2) == 50)
+    assert ff.distance(3, 2) == 20 // acid itself is reachable, entering it costs 80 from (2,2)
+
+    // Diagonal corner-clip test: two solid walls touching diagonally at (2,1) and (1,2)
+    let tc = engine.tilemap.TileMap2D.new(5, 5, 32.0)
+    tc.set_cell(2, 1, 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+    tc.set_cell(1, 2, 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+    tc.set_cell(0, 2, 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+    tc.set_cell(2, 0, 1, engine.tilemap.TF_SOLID | engine.tilemap.TF_OPAQUE)
+    let ffc = engine.path.FlowField.build(tc, 3, 3, 40, true)
+    assert ffc.distance(1, 1) == engine.path.FLOW_UNREACHABLE
+    assert ffc.next_step(1, 1).is_none()
+}
+
+test "trigger pool emits exact Entered and Exited edge events respecting masks" {
+    let tp = engine.triggers.TriggerPool.new(4, 16)
+    let zone = tp.add_zone(engine.physics.Rect2.new(100.0, 100.0, 80.0, 80.0), 1, 2, 77)
+    let r_in = engine.physics.Rect2.new(120.0, 120.0, 20.0, 20.0)
+    let r_out = engine.physics.Rect2.new(0.0, 0.0, 20.0, 20.0)
+
+    // Actor 3 enters matching mask (layer 2) -> Entered
+    tp.begin_frame()
+    tp.probe_actor(3, r_in, 2)
+    tp.probe_actor(4, r_in, 4) // wrong mask -> ignored
+    assert tp.end_frame() == 1
+    assert tp.is_actor_inside(zone, 3)
+    assert !tp.is_actor_inside(zone, 4)
+    assert tp.event_at(0) is .Some(ev0) && ev0.kind == .Entered && ev0.actor_id == 3 && ev0.zone_tag == 77
+
+    // Stay frame -> zero duplicate events
+    tp.begin_frame()
+    tp.probe_actor(3, r_in, 2)
+    assert tp.end_frame() == 0
+
+    // Exit frame -> Exited
+    tp.begin_frame()
+    tp.probe_actor(3, r_out, 2)
+    assert tp.end_frame() == 1
+    assert !tp.is_actor_inside(zone, 3)
+    assert tp.event_at(0) is .Some(ev1) && ev1.kind == .Exited && ev1.actor_id == 3
+}
+
+
 

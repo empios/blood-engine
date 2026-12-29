@@ -1,0 +1,172 @@
+namespace engine.path
+
+pub const FLOW_UNREACHABLE: u32 = 0xFFFF_FFFF
+
+/// Binary min-heap entry for deterministic weighted Dijkstra flow-field generation.
+@derive(Copy, std.Eq, std.Show)
+priv struct HeapItem {
+    dist: u32
+    idx: u32
+}
+
+priv fn heap_push(mut h: Vec<HeapItem>, item: HeapItem) {
+    h.push(item)
+    let cur = h.len() - 1
+    while cur > 0 {
+        let parent = (cur - 1) / 2
+        if h[cur].dist < h[parent].dist || (h[cur].dist == h[parent].dist && h[cur].idx < h[parent].idx) {
+            let tmp = h[parent]
+            h[parent] = h[cur]
+            h[cur] = tmp
+            cur = parent
+        } else {
+            break
+        }
+    }
+}
+
+priv fn heap_pop(mut h: Vec<HeapItem>) -> Option<HeapItem> {
+    if h.len() == 0 { return .None }
+    let top = h[0]
+    let last_idx = h.len() - 1
+    if last_idx == 0 {
+        h.truncate(0)
+        return .Some(top)
+    }
+    h[0] = h[last_idx]
+    h.truncate(last_idx)
+    let n = h.len()
+    let cur: u64 = 0
+    while true {
+        let l = cur * 2 + 1
+        let r = l + 1
+        let best = cur
+        if l < n && (h[l].dist < h[best].dist || (h[l].dist == h[best].dist && h[l].idx < h[best].idx)) {
+            best = l
+        }
+        if r < n && (h[r].dist < h[best].dist || (h[r].dist == h[best].dist && h[r].idx < h[best].idx)) {
+            best = r
+        }
+        if best != cur {
+            let tmp = h[best]
+            h[best] = h[cur]
+            h[cur] = tmp
+            cur = best
+        } else {
+            break
+        }
+    }
+    .Some(top)
+}
+
+/// Godot AStarGrid2D-inspired weighted FlowField over a TileMap2D.
+/// Built once per goal change; O(1) zero-allocation next_step queries for entire enemy swarms.
+/// Prevents corner-clipping through solid walls and routes around hazard tiles via hazard_cost.
+pub struct FlowField {
+    width: u32
+    height: u32
+    goal_x: i32
+    goal_y: i32
+    dists: Vec<u32>
+    next_idx: Vec<u32>
+}
+
+pub fn FlowField.build(
+    tm: engine.tilemap.TileMap2D
+    goal_x: i32
+    goal_y: i32
+    hazard_cost: u32
+    allow_diag: bool
+) -> FlowField {
+    let w = tm.width
+    let h = tm.height
+    let n = w.to_u64() * h.to_u64()
+    let dists = Vec.with_capacity<u32>(n)
+    let next_idx = Vec.with_capacity<u32>(n)
+    for _ in 0..n {
+        dists.push(FLOW_UNREACHABLE)
+        next_idx.push(FLOW_UNREACHABLE)
+    }
+    if !tm.in_bounds(goal_x, goal_y) || tm.is_solid(goal_x, goal_y) {
+        return FlowField { width: w, height: h, goal_x, goal_y, dists, next_idx }
+    }
+
+    let safe_haz: u32 = if hazard_cost == 0 { 10 } else if hazard_cost > 1000 { 1000 } else { hazard_cost }
+    let g_idx = (goal_y.to_u64() * w.to_u64() + goal_x.to_u64()).to_u32()
+    dists[g_idx.to_u64()] = 0
+    next_idx[g_idx.to_u64()] = g_idx
+
+    let pq = Vec.with_capacity<HeapItem>(n)
+    heap_push(mut pq, HeapItem { dist: 0, idx: g_idx })
+
+    while true {
+        let popped = heap_pop(mut pq)
+        if popped is .None { break }
+        if popped is .Some(cur) {
+            let ci = cur.idx.to_u64()
+            if cur.dist > dists[ci] { continue }
+            let cx = (cur.idx % w).to_i32()
+            let cy = (cur.idx / w).to_i32()
+            let enter_cost: u32 = if tm.is_hazard(cx, cy) { safe_haz } else { 10 }
+
+            let d_count: i32 = if allow_diag { 8 } else { 4 }
+            let di: i32 = 0
+            while di < d_count {
+                let (ox, oy, diag): (i32, i32, bool) = match di {
+                    0 => (1, 0, false)
+                    1 => (-1, 0, false)
+                    2 => (0, 1, false)
+                    3 => (0, -1, false)
+                    4 => (1, 1, true)
+                    5 => (-1, 1, true)
+                    6 => (1, -1, true)
+                    _ => (-1, -1, true)
+                }
+                let nx = cx + ox
+                let ny = cy + oy
+                if tm.in_bounds(nx, ny) && !tm.is_solid(nx, ny) {
+                    // Strictly prevent diagonal corner-cutting across two adjacent solid walls
+                    let corner_ok = if diag {
+                        !tm.is_solid(cx + ox, cy) && !tm.is_solid(cx, cy + oy)
+                    } else {
+                        true
+                    }
+                    if corner_ok {
+                        let base_step: u32 = if diag { 14 } else { 10 }
+                        let step_cost = if tm.is_hazard(cx, cy) {
+                            if diag { (safe_haz * 14) / 10 } else { enter_cost }
+                        } else {
+                            base_step
+                        }
+                        let nd = cur.dist + step_cost
+                        let ni = ny.to_u64() * w.to_u64() + nx.to_u64()
+                        if nd < dists[ni] {
+                            dists[ni] = nd
+                            next_idx[ni] = cur.idx
+                            heap_push(mut pq, HeapItem { dist: nd, idx: ni.to_u32() })
+                        }
+                    }
+                }
+                di += 1
+            }
+        }
+    }
+
+    FlowField { width: w, height: h, goal_x, goal_y, dists, next_idx }
+}
+
+pub fn FlowField.in_bounds(ff: FlowField, cx: i32, cy: i32) -> bool {
+    cx >= 0 && cy >= 0 && cx < ff.width.to_i32() && cy < ff.height.to_i32()
+}
+
+pub fn FlowField.distance(ff: FlowField, cx: i32, cy: i32) -> u32 {
+    if !ff.in_bounds(cx, cy) { return FLOW_UNREACHABLE }
+    ff.dists[cy.to_u64() * ff.width.to_u64() + cx.to_u64()]
+}
+
+pub fn FlowField.next_step(ff: FlowField, cx: i32, cy: i32) -> Option<(i32, i32)> {
+    if !ff.in_bounds(cx, cy) { return .None }
+    let ni = ff.next_idx[cy.to_u64() * ff.width.to_u64() + cx.to_u64()]
+    if ni == FLOW_UNREACHABLE { return .None }
+    .Some(((ni % ff.width).to_i32(), (ni / ff.width).to_i32()))
+}

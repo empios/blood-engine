@@ -1,0 +1,213 @@
+namespace engine.timer
+
+/// Execution mode for deterministic timers (mirrors Godot's Timer node).
+@derive(Copy, std.Eq, std.Show)
+pub enum TimerMode {
+    OneShot
+    Repeating
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct TimerEntry {
+    tag: u32
+    duration: f32
+    remaining: f32
+    mode: TimerMode
+    paused: bool
+    active: bool
+    just_finished: bool
+    fire_count: u32
+}
+
+/// Fixed-capacity deterministic TimerPool backed by generational handles (zero per-frame allocs).
+pub struct TimerPool {
+    handles: engine.handles.SlotPool
+    entries: Vec<TimerEntry>
+}
+
+pub fn TimerPool.new(capacity: u64) -> TimerPool {
+    TimerPool {
+        handles: engine.handles.SlotPool.new(capacity)
+        entries: Vec.with_capacity<TimerEntry>(capacity)
+    }
+}
+
+pub fn TimerPool.start(mut tp: TimerPool, tag: u32, duration: f32, mode: TimerMode) -> engine.handles.Handle {
+    let dur = engine.fx.clamp_finite(duration, 0.001, 36000.0, 1.0)
+    let h = tp.handles.alloc()
+    let entry = TimerEntry {
+        tag
+        duration: dur
+        remaining: dur
+        mode
+        paused: false
+        active: true
+        just_finished: false
+        fire_count: 0
+    }
+    let idx = h.idx.to_u64()
+    if idx < tp.entries.len() {
+        tp.entries[idx] = entry
+    } else {
+        tp.entries.push(entry)
+    }
+    h
+}
+
+pub fn TimerPool.pause(mut tp: TimerPool, h: engine.handles.Handle) -> bool {
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.entries.len() {
+            tp.entries[i].paused = true
+            return true
+        }
+    }
+    false
+}
+
+pub fn TimerPool.resume(mut tp: TimerPool, h: engine.handles.Handle) -> bool {
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.entries.len() {
+            tp.entries[i].paused = false
+            return true
+        }
+    }
+    false
+}
+
+pub fn TimerPool.reset(mut tp: TimerPool, h: engine.handles.Handle) -> bool {
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.entries.len() {
+            let e = tp.entries[i]
+            tp.entries[i] = TimerEntry {
+                tag: e.tag
+                duration: e.duration
+                remaining: e.duration
+                mode: e.mode
+                paused: false
+                active: true
+                just_finished: false
+                fire_count: 0
+            }
+            return true
+        }
+    }
+    false
+}
+
+pub fn TimerPool.cancel(mut tp: TimerPool, h: engine.handles.Handle) -> bool {
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.entries.len() {
+            tp.entries[i].active = false
+            tp.entries[i].just_finished = false
+        }
+    }
+    tp.handles.free(h)
+}
+
+/// Steps all active non-paused timers by dt (clamped finite >= 0). Returns number of timeouts this tick.
+pub fn TimerPool.step(mut tp: TimerPool, dt_raw: f32) -> u32 {
+    let dt = engine.fx.clamp_finite(dt_raw, 0.0, 10.0, 0.0)
+    let fired: u32 = 0
+    for i in 0..tp.entries.len() {
+        let e = tp.entries[i]
+        if !e.active {
+            if e.just_finished {
+                tp.entries[i].just_finished = false
+            }
+            continue
+        }
+        e.just_finished = false
+        if !e.paused && dt > 0.0 {
+            let rem = e.remaining - dt
+            if rem <= 0.0 {
+                e.just_finished = true
+                e.fire_count += 1
+                fired += 1
+                match e.mode {
+                    .OneShot => {
+                        e.remaining = 0.0
+                        e.active = false
+                    }
+                    .Repeating => {
+                        // Advance cleanly without negative drift or runaway loops
+                        let next_rem = rem + e.duration
+                        e.remaining = if next_rem <= 0.0 { e.duration } else { next_rem }
+                    }
+                }
+            } else {
+                e.remaining = rem
+            }
+        }
+        tp.entries[i] = e
+    }
+    fired
+}
+
+pub fn TimerPool.just_finished(tp: TimerPool, h: engine.handles.Handle) -> bool {
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.entries.len() {
+            return tp.entries[i].just_finished
+        }
+    }
+    false
+}
+
+pub fn TimerPool.remaining(tp: TimerPool, h: engine.handles.Handle) -> f32 {
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.entries.len() {
+            return tp.entries[i].remaining
+        }
+    }
+    0.0
+}
+
+pub fn TimerPool.progress(tp: TimerPool, h: engine.handles.Handle) -> f32 {
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.entries.len() {
+            let e = tp.entries[i]
+            if e.duration <= 0.0 { return 1.0 }
+            return engine.fx.clamp_finite(1.0 - e.remaining / e.duration, 0.0, 1.0, 0.0)
+        }
+    }
+    0.0
+}
+
+pub fn TimerPool.fire_count(tp: TimerPool, h: engine.handles.Handle) -> u32 {
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.entries.len() {
+            return tp.entries[i].fire_count
+        }
+    }
+    0
+}
+
+pub fn TimerPool.is_active(tp: TimerPool, h: engine.handles.Handle) -> bool {
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.entries.len() {
+            return tp.entries[i].active
+        }
+    }
+    false
+}
+
+pub fn TimerPool.all_finite(tp: TimerPool) -> bool {
+    for i in 0..tp.entries.len() {
+        let e = tp.entries[i]
+        if !std.f32.is_finite(e.duration) || !std.f32.is_finite(e.remaining) {
+            return false
+        }
+        if e.remaining < 0.0 || e.remaining > e.duration {
+            return false
+        }
+    }
+    true
+}

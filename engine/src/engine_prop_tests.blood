@@ -92,4 +92,115 @@ test "prop: procedural bunkers always connect spawn to extraction across seeds" 
     }
 }
 
+test "prop: timer pool stays finite and OneShot never fires more than once" (_seed: u64, mut t: std.Tape) {
+    let tp = engine.timer.TimerPool.new(10)
+    let n = t.pick(6) + 1
+    let hs: Vec<engine.handles.Handle> = Vec.with_capacity<engine.handles.Handle>(n)
+    for i in 0..n {
+        let dur = (t.pick(15) + 1).to_f32() * 0.08
+        hs.push(tp.start(i.to_u32(), dur, .OneShot))
+    }
+    let ticks = t.pick(40) + 1
+    for _ in 0..ticks {
+        let dt = (t.pick(8) + 1).to_f32() * 0.04
+        let _ = tp.step(dt)
+        assert tp.all_finite()
+        for h in hs {
+            assert tp.fire_count(h) <= 1
+        }
+    }
+}
+
+test "prop: state machine never executes forbidden transitions across random events" (_seed: u64, mut t: std.Tape) {
+    let sm = engine.fsm.StateMachine.new(0, 6)
+    // Only valid chain: 0 --(1)--> 1 --(2)--> 2 --(3)--> 0 (events 0, 4, 5 are always forbidden)
+    sm.add_transition(0, 1, 1, 0.0)
+    sm.add_transition(1, 2, 2, 0.0)
+    sm.add_transition(2, 3, 0, 0.0)
+    let steps = t.pick(50) + 1
+    for _ in 0..steps {
+        let before = sm.current_state()
+        let ev = t.pick(6).to_u32()
+        let ok = sm.send(ev)
+        if !ok {
+            assert sm.current_state() == before
+        } else {
+            assert sm.current_state() <= 2
+            assert (before == 0 && ev == 1) || (before == 1 && ev == 2) || (before == 2 && ev == 3)
+        }
+    }
+}
+
+test "prop: flow field steps strictly reduce distance and never enter solid tiles" (seed: u64, mut t: std.Tape) {
+    let tm = engine.tilemap.TileMap2D.new(24, 15, 48.0)
+    let rooms = engine.procgen.generate_bunker(mut tm, seed, 5 + t.pick(4).to_u32(), 1, 0, 2, 4)
+    let (gx, gy) = rooms[rooms.len() - 1].center()
+    let ff = engine.path.FlowField.build(tm, gx, gy, 50, false)
+    let (sx, sy) = rooms[0].center()
+    let cur_x = sx
+    let cur_y = sy
+    let prev_d = ff.distance(cur_x, cur_y)
+    assert prev_d != engine.path.FLOW_UNREACHABLE
+    let guard: u32 = 0
+    while (cur_x != gx || cur_y != gy) && guard < 400 {
+        let step = ff.next_step(cur_x, cur_y)
+        assert step.is_some()
+        if step is .Some((nx, ny)) {
+            assert !tm.is_solid(nx, ny)
+            let nd = ff.distance(nx, ny)
+            assert nd < prev_d
+            prev_d = nd
+            cur_x = nx
+            cur_y = ny
+        }
+        guard += 1
+    }
+    assert cur_x == gx && cur_y == gy
+}
+
+test "prop: trigger pool emits strictly alternating Entered and Exited events per actor" (_seed: u64, mut t: std.Tape) {
+    let tp = engine.triggers.TriggerPool.new(2, 64)
+    let zone = tp.add_zone(engine.physics.Rect2.new(50.0, 50.0, 100.0, 100.0), 1, 1, 1)
+    let inside: Vec<bool> = Vec.with_capacity<bool>(4)
+    let wanted: Vec<bool> = Vec.with_capacity<bool>(4)
+    for _ in 0..4 {
+        inside.push(false)
+        wanted.push(false)
+    }
+    let frames = t.pick(30) + 1
+    for _ in 0..frames {
+        tp.begin_frame()
+        for aid in 0..4 {
+            let want_in = t.pick(2) == 1
+            wanted[aid] = want_in
+            let x = if want_in { 80.0 } else { 0.0 }
+            tp.probe_actor(aid.to_u32(), engine.physics.Rect2.new(x, x, 16.0, 16.0), 1)
+        }
+        let n = tp.end_frame()
+        for ei in 0..n.to_u64() {
+            let eopt = tp.event_at(ei)
+            assert eopt is .Some
+            if eopt is .Some(ev) {
+                let ai = ev.actor_id.to_u64()
+                match ev.kind {
+                    .Entered => {
+                        assert !inside[ai]
+                        inside[ai] = true
+                    }
+                    .Exited => {
+                        assert inside[ai]
+                        inside[ai] = false
+                    }
+                }
+            }
+        }
+        for aid in 0..4 {
+            let actual = tp.is_actor_inside(zone, aid.to_u32())
+            assert actual == wanted[aid]
+            assert inside[aid] == actual
+        }
+    }
+}
+
+
 

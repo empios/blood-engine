@@ -1,0 +1,178 @@
+namespace engine.triggers
+
+/// Edge transition emitted when an actor enters or exits a TriggerZone (Godot Area2D signals).
+@derive(Copy, std.Eq, std.Show)
+pub enum TriggerKind {
+    Entered
+    Exited
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct TriggerEvent {
+    kind: TriggerKind
+    zone_idx: u32
+    zone_tag: u32
+    actor_id: u32
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct TriggerZone {
+    rect: engine.physics.Rect2
+    layer: u32
+    mask: u32
+    tag: u32
+    prev_actors: u64
+    curr_actors: u64
+    active: bool
+}
+
+/// Fixed-capacity Area2D overlap sensor supporting up to 64 actors (actor_id 0..63) per zone.
+/// Zero allocations per query; emits strictly balanced Entered/Exited edge events.
+pub struct TriggerPool {
+    handles: engine.handles.SlotPool
+    zones: Vec<TriggerZone>
+    events: Vec<TriggerEvent>
+}
+
+pub fn TriggerPool.new(zone_cap: u64, event_cap: u64) -> TriggerPool {
+    TriggerPool {
+        handles: engine.handles.SlotPool.new(zone_cap)
+        zones: Vec.with_capacity<TriggerZone>(zone_cap)
+        events: Vec.with_capacity<TriggerEvent>(event_cap)
+    }
+}
+
+pub fn TriggerPool.add_zone(
+    mut tp: TriggerPool
+    rect: engine.physics.Rect2
+    layer: u32
+    mask: u32
+    tag: u32
+) -> engine.handles.Handle {
+    let h = tp.handles.alloc()
+    let z = TriggerZone {
+        rect
+        layer
+        mask
+        tag
+        prev_actors: 0
+        curr_actors: 0
+        active: true
+    }
+    let idx = h.idx.to_u64()
+    if idx < tp.zones.len() {
+        tp.zones[idx] = z
+    } else {
+        tp.zones.push(z)
+    }
+    h
+}
+
+pub fn TriggerPool.remove_zone(mut tp: TriggerPool, h: engine.handles.Handle) -> bool {
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.zones.len() {
+            tp.zones[i].active = false
+            tp.zones[i].prev_actors = 0
+            tp.zones[i].curr_actors = 0
+        }
+    }
+    tp.handles.free(h)
+}
+
+pub fn TriggerPool.set_zone_rect(mut tp: TriggerPool, h: engine.handles.Handle, rect: engine.physics.Rect2) -> bool {
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.zones.len() {
+            tp.zones[i].rect = rect
+            return true
+        }
+    }
+    false
+}
+
+/// Clears current-frame overlaps and previous edge event queue before feeding actor positions.
+pub fn TriggerPool.begin_frame(mut tp: TriggerPool) {
+    tp.events.truncate(0)
+    for i in 0..tp.zones.len() {
+        tp.zones[i].curr_actors = 0
+    }
+}
+
+/// Records overlap for actor_id (0..63) against all active matching zones.
+pub fn TriggerPool.probe_actor(
+    mut tp: TriggerPool
+    actor_id: u32
+    actor_rect: engine.physics.Rect2
+    actor_layer: u32
+) {
+    if actor_id >= 64 { return }
+    let bit: u64 = 1 << actor_id.to_u64()
+    for i in 0..tp.zones.len() {
+        let z = tp.zones[i]
+        if !z.active { continue }
+        if (z.mask & actor_layer) == 0 { continue }
+        if engine.physics.Rect2.intersects(z.rect, actor_rect) {
+            tp.zones[i].curr_actors = z.curr_actors | bit
+        }
+    }
+}
+
+/// Compares curr_actors vs prev_actors and emits strictly balanced Entered / Exited transitions.
+pub fn TriggerPool.end_frame(mut tp: TriggerPool) -> u32 {
+    for zi in 0..tp.zones.len() {
+        let z = tp.zones[zi]
+        if !z.active { continue }
+        let changed = z.curr_actors ^ z.prev_actors
+        let entered = z.curr_actors & changed
+        let exited = z.prev_actors & changed
+        if entered != 0 || exited != 0 {
+            let aid: u32 = 0
+            while aid < 64 {
+                let bit: u64 = 1 << aid.to_u64()
+                if (entered & bit) != 0 {
+                    tp.events.push(TriggerEvent {
+                        kind: .Entered
+                        zone_idx: zi.to_u32()
+                        zone_tag: z.tag
+                        actor_id: aid
+                    })
+                } else if (exited & bit) != 0 {
+                    tp.events.push(TriggerEvent {
+                        kind: .Exited
+                        zone_idx: zi.to_u32()
+                        zone_tag: z.tag
+                        actor_id: aid
+                    })
+                }
+                aid += 1
+            }
+        }
+        tp.zones[zi].prev_actors = z.curr_actors
+    }
+    tp.events.len().to_u32()
+}
+
+pub fn TriggerPool.event_count(tp: TriggerPool) -> u64 {
+    tp.events.len()
+}
+
+pub fn TriggerPool.event_at(tp: TriggerPool, idx: u64) -> Option<TriggerEvent> {
+    if idx < tp.events.len() {
+        .Some(tp.events[idx])
+    } else {
+        .None
+    }
+}
+
+pub fn TriggerPool.is_actor_inside(tp: TriggerPool, h: engine.handles.Handle, actor_id: u32) -> bool {
+    if actor_id >= 64 { return false }
+    let r = tp.handles.resolve(h)
+    if r is .Some(i) {
+        if i < tp.zones.len() {
+            let bit: u64 = 1 << actor_id.to_u64()
+            return (tp.zones[i].prev_actors & bit) != 0
+        }
+    }
+    false
+}

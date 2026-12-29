@@ -56,3 +56,21 @@ test "UiTree hit-test, click-release activation, disabled guard, and keyboard fo
     assert snap.get(1) == engine_ui.widgets.UI_ABI_VERSION
     assert snap.get(3) == cmds.len().to_u32()
 }
+
+test "all four BloodUI v3.0 themes map cleanly and keep distinct primary surfaces" {
+    let bsl = engine_ui.theme.theme_by_id(.Bsl4Bunker)
+    let amb = engine_ui.theme.theme_by_id(.ClinicalAmber)
+    let sig = engine_ui.theme.theme_by_id(.SignalObsidian)
+    let pap = engine_ui.theme.theme_by_id(.LabPaper)
+
+    assert engine_ui.theme.theme_to_u32(bsl.id) == 0
+    assert engine_ui.theme.theme_to_u32(amb.id) == 1
+    assert engine_ui.theme.theme_to_u32(sig.id) == 2
+    assert engine_ui.theme.theme_to_u32(pap.id) == 3
+
+    assert bsl.bg_void != pap.bg_void
+    assert bsl.bg_void != amb.bg_void
+    assert bsl.border_accent == engine_ui.theme.Color.hex(0xE2A03FFF)
+    assert pap.text_primary == engine_ui.theme.Color.hex(0x141816FF)
+}
+

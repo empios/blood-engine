@@ -1,12 +1,12 @@
 namespace engine_ui.theme
 
-/// Built-in diegetic design themes matching web/ui/blood-ui.css.
+/// Built-in diegetic design themes matching BloodUI v3.0 (web/ui/blood-ui.{css,js}).
 @derive(Copy, std.Eq, std.Show)
 pub enum ThemeId {
     Bsl4Bunker
     ClinicalAmber
-    ArchiveSepia
-    BiohazardCrt
+    SignalObsidian
+    LabPaper
 }
 
 /// Packed RGBA color (0xRRGGBBAA) usable by Canvas 2D, GPU, or TUI backends without allocation.
@@ -19,7 +19,7 @@ pub fn Color.hex(rgba: u32) -> Color {
     Color { rgba }
 }
 
-/// 3-tier diegetic UI theme tokens shared across Blood and web renderers.
+/// 3-tier diegetic UI theme tokens shared across pure Blood and web renderers.
 @derive(Copy, std.Eq, std.Show)
 pub struct UiTheme {
     id: ThemeId
@@ -44,74 +44,74 @@ pub fn theme_by_id(id: ThemeId) -> UiTheme {
     match id {
         .Bsl4Bunker => UiTheme {
             id
-            bg_void: Color.hex(0x070A08FF)
-            bg_panel: Color.hex(0x131916FF)
-            bg_elevated: Color.hex(0x1D2520FF)
-            border_edge: Color.hex(0x344038FF)
-            border_accent: Color.hex(0x5EC29FFF)
-            text_primary: Color.hex(0xD8D5C8FF)
-            text_muted: Color.hex(0x929A8DFF)
-            accent_primary: Color.hex(0x5EC29FFF)
-            accent_warn: Color.hex(0xD99C26FF)
-            accent_danger: Color.hex(0xD13E34FF)
-            accent_bio: Color.hex(0x92B83BFF)
-            pad_px: 12.0
-            gap_px: 8.0
-            bevel_px: 8.0
+            bg_void: Color.hex(0x080C0AFF)
+            bg_panel: Color.hex(0x0D1311E0)
+            bg_elevated: Color.hex(0x161F1BFF)
+            border_edge: Color.hex(0xD2E0D429)
+            border_accent: Color.hex(0xE2A03FFF)
+            text_primary: Color.hex(0xEBE6D6FF)
+            text_muted: Color.hex(0x93A090FF)
+            accent_primary: Color.hex(0xA82825FF)
+            accent_warn: Color.hex(0xE2A03FFF)
+            accent_danger: Color.hex(0xD4423BFF)
+            accent_bio: Color.hex(0x4BC48AFF)
+            pad_px: 20.0
+            gap_px: 16.0
+            bevel_px: 10.0
             slice_px: 34.0
         }
         .ClinicalAmber => UiTheme {
             id
             bg_void: Color.hex(0x0C0A07FF)
-            bg_panel: Color.hex(0x1B1610FF)
-            bg_elevated: Color.hex(0x282016FF)
-            border_edge: Color.hex(0x4E3F2AFF)
-            border_accent: Color.hex(0xE8A838FF)
-            text_primary: Color.hex(0xF0DFB8FF)
-            text_muted: Color.hex(0xB39E76FF)
-            accent_primary: Color.hex(0xE8A838FF)
-            accent_warn: Color.hex(0xF2CA52FF)
-            accent_danger: Color.hex(0xD94B38FF)
-            accent_bio: Color.hex(0x88B852FF)
-            pad_px: 12.0
-            gap_px: 8.0
-            bevel_px: 6.0
+            bg_panel: Color.hex(0x14100BE6)
+            bg_elevated: Color.hex(0x1F1911FF)
+            border_edge: Color.hex(0xF2CD8C33)
+            border_accent: Color.hex(0xEFAA3EFF)
+            text_primary: Color.hex(0xF5E6C8FF)
+            text_muted: Color.hex(0xA69373FF)
+            accent_primary: Color.hex(0xA86416FF)
+            accent_warn: Color.hex(0xEFAA3EFF)
+            accent_danger: Color.hex(0xD94F3DFF)
+            accent_bio: Color.hex(0x78B865FF)
+            pad_px: 20.0
+            gap_px: 16.0
+            bevel_px: 10.0
             slice_px: 34.0
         }
-        .ArchiveSepia => UiTheme {
+        .SignalObsidian => UiTheme {
             id
-            bg_void: Color.hex(0x120E0BFF)
-            bg_panel: Color.hex(0x211913FF)
-            bg_elevated: Color.hex(0x2E231BFF)
-            border_edge: Color.hex(0x5C4834FF)
-            border_accent: Color.hex(0xC9A25EFF)
-            text_primary: Color.hex(0xE9DEC8FF)
-            text_muted: Color.hex(0xAC9A7EFF)
-            accent_primary: Color.hex(0xC9A25EFF)
-            accent_warn: Color.hex(0xD9822BFF)
-            accent_danger: Color.hex(0xA8322EFF)
-            accent_bio: Color.hex(0x7E9C48FF)
-            pad_px: 14.0
-            gap_px: 10.0
-            bevel_px: 8.0
+            bg_void: Color.hex(0x09090BFF)
+            bg_panel: Color.hex(0x100F12E6)
+            bg_elevated: Color.hex(0x1B191EFF)
+            border_edge: Color.hex(0xF4F0E829)
+            border_accent: Color.hex(0xE5484DFF)
+            text_primary: Color.hex(0xF2EEE6FF)
+            text_muted: Color.hex(0x98928AFF)
+            accent_primary: Color.hex(0xB8292FFF)
+            accent_warn: Color.hex(0xE09F2DFF)
+            accent_danger: Color.hex(0xE5484DFF)
+            accent_bio: Color.hex(0x46B57EFF)
+            pad_px: 20.0
+            gap_px: 16.0
+            bevel_px: 10.0
             slice_px: 34.0
         }
-        .BiohazardCrt => UiTheme {
+        .LabPaper => UiTheme {
             id
-            bg_void: Color.hex(0x040A06FF)
-            bg_panel: Color.hex(0x0B160FFF)
-            bg_elevated: Color.hex(0x122318FF)
-            border_edge: Color.hex(0x234D34FF)
-            border_accent: Color.hex(0x5CE08AFF)
-            text_primary: Color.hex(0xCCF2D6FF)
-            text_muted: Color.hex(0x6BA37CFF)
-            accent_primary: Color.hex(0x5CE08AFF)
-            accent_warn: Color.hex(0xD9D045FF)
-            accent_danger: Color.hex(0xE85348FF)
-            accent_bio: Color.hex(0xA5E83AFF)
-            pad_px: 10.0
-            gap_px: 6.0
-            bevel_px: 4.0
+            bg_void: Color.hex(0xEFEDE6FF)
+            bg_panel: Color.hex(0xFAF8F3F2)
+            bg_elevated: Color.hex(0xE6E2D8FF)
+            border_edge: Color.hex(0x181C1838)
+            border_accent: Color.hex(0x9E2421FF)
+            text_primary: Color.hex(0x141816FF)
+            text_muted: Color.hex(0x515852FF)
+            accent_primary: Color.hex(0x9E2421FF)
+            accent_warn: Color.hex(0xB45309FF)
+            accent_danger: Color.hex(0x9E2421FF)
+            accent_bio: Color.hex(0x15803DFF)
+            pad_px: 20.0
+            gap_px: 16.0
+            bevel_px: 10.0
             slice_px: 34.0
         }
     }
@@ -121,7 +121,7 @@ pub fn theme_to_u32(id: ThemeId) -> u32 {
     match id {
         .Bsl4Bunker => 0
         .ClinicalAmber => 1
-        .ArchiveSepia => 2
-        .BiohazardCrt => 3
+        .SignalObsidian => 2
+        .LabPaper => 3
     }
 }

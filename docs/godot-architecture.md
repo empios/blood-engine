@@ -28,6 +28,10 @@ Rdzeń `engine/` (`caps: []`) oddziela symulację i scenę od konkretnego backen
 | `_ready` / `_physics_process` / `_process` / `_draw` | [`engine/src/backend.blood`](../engine/src/backend.blood) | Trait `GameApp<Action>` oraz granica efektu `RenderBackend` (`RenderBackend.Headless` dla testów i serwerów dedykowanych). |
 | `Engine.physics_ticks_per_second` | [`engine/src/clock.blood`](../engine/src/clock.blood) | Akumulator fixed-timestep 60 Hz z ochroną przed spiralą śmierci i `NaN`/`Inf`. |
 | `CPUParticles2D` / `AudioStreamPlayer` / Signals | [`engine/src/events.blood`](../engine/src/events.blood), [`engine/src/fx.blood`](../engine/src/fx.blood) | Bufor zdarzeń `AudioEvent` / `FxEvent`, `Particle.SoA` (`@derive(Copy, std.SoA)`), drgania kamery, światło i mgła. |
+| `Timer` (OneShot / Repeating) | [`engine/src/timer.blood`](../engine/src/timer.blood) | Generational `TimerPool` (`start`, `pause`, `resume`, `reset`, `cancel`, `step`, `just_finished`, `progress`, `fire_count`) z ochroną przed `NaN`/`Inf` i brakiem dryfu powtórzeń. |
+| `AnimationTree` / StateMachine | [`engine/src/fsm.blood`](../engine/src/fsm.blood) | Płaska maszyna stanów `StateMachine` z tabelą przejść `(from, event -> to)`, blokadą `min_time` przed zbyt wczesną zmianą stanu i jawnym `force_state`. |
+| `NavigationAgent2D` / Weighted Flow Field | [`engine/src/path.blood`](../engine/src/path.blood) | `FlowField` z kolejką binarną min-heap (Dijkstra) na `TileMap2D`: unika `TF_HAZARD` przez `hazard_cost` i blokuje ściskanie narożników na przekątnych. |
+| `Area2D` (enter/exit signals) | [`engine/src/triggers.blood`](../engine/src/triggers.blood) | `TriggerPool` z maską bitową `u64` (do 64 aktorów `0..63` bez alokacji per klatka) i ściśle naprzemiennymi zdarzeniami krawędziowymi `Entered`/`Exited`. |
 | `RandomNumberGenerator` | [`engine/src/rng.blood`](../engine/src/rng.blood) | Deterministyczny SplitMix64, Fisher-Yates, efekt `RngSource` i hasher FNV-1a pod replaye. |
 
 ## Dwa backendy — jedna gra

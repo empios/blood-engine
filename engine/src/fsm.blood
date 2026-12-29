@@ -1,0 +1,88 @@
+namespace engine.fsm
+
+/// Declarative transition edge in a flat finite state machine.
+@derive(Copy, std.Eq, std.Show)
+pub struct Transition {
+    from_state: u32
+    event_id: u32
+    to_state: u32
+    min_time: f32
+}
+
+/// Godot-inspired flat data-oriented FSM with explicit transition table and min-duration locks.
+/// Ideal for AI brains, combat phases, or character state controllers without closures/allocs.
+pub struct StateMachine {
+    current: u32
+    previous: u32
+    state_time: f32
+    transitions_taken: u32
+    rules: Vec<Transition>
+}
+
+pub fn StateMachine.new(initial_state: u32, rule_cap: u64) -> StateMachine {
+    StateMachine {
+        current: initial_state
+        previous: initial_state
+        state_time: 0.0
+        transitions_taken: 0
+        rules: Vec.with_capacity<Transition>(rule_cap)
+    }
+}
+
+pub fn StateMachine.add_transition(
+    mut sm: StateMachine
+    from_state: u32
+    event_id: u32
+    to_state: u32
+    min_time: f32
+) {
+    let lock = engine.fx.clamp_finite(min_time, 0.0, 3600.0, 0.0)
+    sm.rules.push(Transition {
+        from_state
+        event_id
+        to_state
+        min_time: lock
+    })
+}
+
+pub fn StateMachine.tick(mut sm: StateMachine, dt_raw: f32) {
+    let dt = engine.fx.clamp_finite(dt_raw, 0.0, 10.0, 0.0)
+    sm.state_time = engine.fx.clamp_finite(sm.state_time + dt, 0.0, 86400.0, 0.0)
+}
+
+pub fn StateMachine.can_send(sm: StateMachine, event_id: u32) -> bool {
+    for i in 0..sm.rules.len() {
+        let r = sm.rules[i]
+        if r.from_state == sm.current && r.event_id == event_id && sm.state_time >= r.min_time {
+            return true
+        }
+    }
+    false
+}
+
+/// Dispatches an event. Forbidden or locked transitions leave state strictly unchanged.
+pub fn StateMachine.send(mut sm: StateMachine, event_id: u32) -> bool {
+    for i in 0..sm.rules.len() {
+        let r = sm.rules[i]
+        if r.from_state == sm.current && r.event_id == event_id && sm.state_time >= r.min_time {
+            sm.previous = sm.current
+            sm.current = r.to_state
+            sm.state_time = 0.0
+            sm.transitions_taken += 1
+            return true
+        }
+    }
+    false
+}
+
+pub fn StateMachine.force_state(mut sm: StateMachine, next_state: u32) {
+    sm.previous = sm.current
+    sm.current = next_state
+    sm.state_time = 0.0
+    sm.transitions_taken += 1
+}
+
+pub fn StateMachine.current_state(sm: StateMachine) -> u32 { sm.current }
+pub fn StateMachine.previous_state(sm: StateMachine) -> u32 { sm.previous }
+pub fn StateMachine.elapsed(sm: StateMachine) -> f32 { sm.state_time }
+pub fn StateMachine.count(sm: StateMachine) -> u32 { sm.transitions_taken }
