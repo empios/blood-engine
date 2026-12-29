@@ -1,12 +1,12 @@
 namespace engine_ui.theme
 
-/// Built-in diegetic design themes matching BloodUI v3.0 (web/ui/blood-ui.{css,js}).
+/// Built-in diegetic design themes matching web/ui/blood-ui.{css,js} and BUI1 ABI IDs.
 @derive(Copy, std.Eq, std.Show)
 pub enum ThemeId {
-    Bsl4Bunker
-    ClinicalAmber
-    SignalObsidian
-    LabPaper
+    Bsl4
+    Amber
+    Signal
+    Paper
 }
 
 /// Packed RGBA color (0xRRGGBBAA) usable by Canvas 2D, GPU, or TUI backends without allocation.
@@ -19,18 +19,45 @@ pub fn Color.hex(rgba: u32) -> Color {
     Color { rgba }
 }
 
-/// 3-tier diegetic UI theme tokens shared across pure Blood and web renderers.
-@derive(Copy, std.Eq, std.Show)
+pub fn Color.r(c: Color) -> u8 {
+    ((c.rgba >> 24) & 0xFF).to_u8()
+}
+
+pub fn Color.g(c: Color) -> u8 {
+    ((c.rgba >> 16) & 0xFF).to_u8()
+}
+
+pub fn Color.b(c: Color) -> u8 {
+    ((c.rgba >> 8) & 0xFF).to_u8()
+}
+
+pub fn Color.a(c: Color) -> u8 {
+    (c.rgba & 0xFF).to_u8()
+}
+
+pub fn Color.is_opaque(c: Color) -> bool {
+    (c.rgba & 0xFF) == 0xFF
+}
+
+/// 3-tier diegetic UI theme tokens shared across pure Blood (`engine_ui`) and web renderers.
+@derive(std.Eq, std.Show)
 pub struct UiTheme {
     id: ThemeId
     bg_void: Color
     bg_panel: Color
     bg_elevated: Color
+    surface_3: Color
+    track: Color
     border_edge: Color
     border_accent: Color
     text_primary: Color
+    text_secondary: Color
     text_muted: Color
+    primary_bg: Color
+    primary_hover: Color
+    primary_fg: Color
     accent_primary: Color
+    accent_ok: Color
     accent_warn: Color
     accent_danger: Color
     accent_bio: Color
@@ -40,75 +67,134 @@ pub struct UiTheme {
     slice_px: f32
 }
 
+/// Pure-Blood sRGB-to-linear transfer approximation (zero `libm`, max error < 0.002 on [0, 1]).
+priv fn srgb_to_linear(chan: u8) -> f32 {
+    let c = chan.to_f32() / 255.0
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878)
+    }
+}
+
+/// WCAG 2.1 relative luminance for an opaque sRGB color in [0.0, 1.0].
+pub fn relative_luminance(c: Color) -> f32 {
+    let r = srgb_to_linear(Color.r(c))
+    let g = srgb_to_linear(Color.g(c))
+    let b = srgb_to_linear(Color.b(c))
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/// WCAG 2.1 contrast ratio in [1.0, 21.0].
+pub fn contrast_ratio(fg: Color, bg: Color) -> f32 {
+    let lf = relative_luminance(fg)
+    let lb = relative_luminance(bg)
+    let hi = if lf > lb { lf } else { lb }
+    let lo = if lf > lb { lb } else { lf }
+    (hi + 0.05) / (lo + 0.05)
+}
+
+pub fn theme_count() -> u32 {
+    4
+}
+
 pub fn theme_by_id(id: ThemeId) -> UiTheme {
     match id {
-        .Bsl4Bunker => UiTheme {
+        .Bsl4 => UiTheme {
             id
             bg_void: Color.hex(0x080C0AFF)
-            bg_panel: Color.hex(0x0D1311E0)
+            bg_panel: Color.hex(0x0D1311FF)
             bg_elevated: Color.hex(0x161F1BFF)
-            border_edge: Color.hex(0xD2E0D429)
+            surface_3: Color.hex(0x212D27FF)
+            track: Color.hex(0xFFFFFF14)
+            border_edge: Color.hex(0x2F3B35FF)
             border_accent: Color.hex(0xE2A03FFF)
             text_primary: Color.hex(0xEBE6D6FF)
-            text_muted: Color.hex(0x93A090FF)
-            accent_primary: Color.hex(0xA82825FF)
+            text_secondary: Color.hex(0xB4BEB1FF)
+            text_muted: Color.hex(0x9AA898FF)
+            primary_bg: Color.hex(0xA82825FF)
+            primary_hover: Color.hex(0xBE2E2AFF)
+            primary_fg: Color.hex(0xF7F3E6FF)
+            accent_primary: Color.hex(0xE2A03FFF)
+            accent_ok: Color.hex(0x4BC48AFF)
             accent_warn: Color.hex(0xE2A03FFF)
-            accent_danger: Color.hex(0xD4423BFF)
-            accent_bio: Color.hex(0x4BC48AFF)
+            accent_danger: Color.hex(0xE8645AFF)
+            accent_bio: Color.hex(0x5EC29FFF)
             pad_px: 20.0
             gap_px: 16.0
             bevel_px: 10.0
             slice_px: 34.0
         }
-        .ClinicalAmber => UiTheme {
+        .Amber => UiTheme {
             id
             bg_void: Color.hex(0x0C0A07FF)
-            bg_panel: Color.hex(0x14100BE6)
+            bg_panel: Color.hex(0x14100BFF)
             bg_elevated: Color.hex(0x1F1911FF)
-            border_edge: Color.hex(0xF2CD8C33)
+            surface_3: Color.hex(0x2D2418FF)
+            track: Color.hex(0xF2CD8C1A)
+            border_edge: Color.hex(0x4A3C28FF)
             border_accent: Color.hex(0xEFAA3EFF)
             text_primary: Color.hex(0xF5E6C8FF)
-            text_muted: Color.hex(0xA69373FF)
-            accent_primary: Color.hex(0xA86416FF)
+            text_secondary: Color.hex(0xC9B592FF)
+            text_muted: Color.hex(0xB09C7BFF)
+            primary_bg: Color.hex(0x8F530EFF)
+            primary_hover: Color.hex(0xA46113FF)
+            primary_fg: Color.hex(0xFFF7E6FF)
+            accent_primary: Color.hex(0xEFAA3EFF)
+            accent_ok: Color.hex(0x78B865FF)
             accent_warn: Color.hex(0xEFAA3EFF)
-            accent_danger: Color.hex(0xD94F3DFF)
-            accent_bio: Color.hex(0x78B865FF)
+            accent_danger: Color.hex(0xE86654FF)
+            accent_bio: Color.hex(0x8DB86CFF)
             pad_px: 20.0
             gap_px: 16.0
             bevel_px: 10.0
             slice_px: 34.0
         }
-        .SignalObsidian => UiTheme {
+        .Signal => UiTheme {
             id
             bg_void: Color.hex(0x09090BFF)
-            bg_panel: Color.hex(0x100F12E6)
-            bg_elevated: Color.hex(0x1B191EFF)
-            border_edge: Color.hex(0xF4F0E829)
+            bg_panel: Color.hex(0x100F12FF)
+            bg_elevated: Color.hex(0x19171BFF)
+            surface_3: Color.hex(0x242126FF)
+            track: Color.hex(0xFFFFFF14)
+            border_edge: Color.hex(0x38343CFF)
             border_accent: Color.hex(0xE5484DFF)
             text_primary: Color.hex(0xF2EEE6FF)
-            text_muted: Color.hex(0x98928AFF)
-            accent_primary: Color.hex(0xB8292FFF)
+            text_secondary: Color.hex(0xBAB4ABFF)
+            text_muted: Color.hex(0xA39D94FF)
+            primary_bg: Color.hex(0xB0262CFF)
+            primary_hover: Color.hex(0xC82D34FF)
+            primary_fg: Color.hex(0xFAF6EFFF)
+            accent_primary: Color.hex(0xF06266FF)
+            accent_ok: Color.hex(0x46B57EFF)
             accent_warn: Color.hex(0xE09F2DFF)
-            accent_danger: Color.hex(0xE5484DFF)
+            accent_danger: Color.hex(0xF06266FF)
             accent_bio: Color.hex(0x46B57EFF)
             pad_px: 20.0
             gap_px: 16.0
             bevel_px: 10.0
             slice_px: 34.0
         }
-        .LabPaper => UiTheme {
+        .Paper => UiTheme {
             id
             bg_void: Color.hex(0xEFEDE6FF)
-            bg_panel: Color.hex(0xFAF8F3F2)
-            bg_elevated: Color.hex(0xE6E2D8FF)
-            border_edge: Color.hex(0x181C1838)
+            bg_panel: Color.hex(0xFAF8F3FF)
+            bg_elevated: Color.hex(0xEBE8DFFF)
+            surface_3: Color.hex(0xDCD8CEFF)
+            track: Color.hex(0x1418141F)
+            border_edge: Color.hex(0xBEB9ADFF)
             border_accent: Color.hex(0x9E2421FF)
             text_primary: Color.hex(0x141816FF)
-            text_muted: Color.hex(0x515852FF)
+            text_secondary: Color.hex(0x383E39FF)
+            text_muted: Color.hex(0x4F5650FF)
+            primary_bg: Color.hex(0x9E2421FF)
+            primary_hover: Color.hex(0x7D1B18FF)
+            primary_fg: Color.hex(0xFBF9F4FF)
             accent_primary: Color.hex(0x9E2421FF)
-            accent_warn: Color.hex(0xB45309FF)
+            accent_ok: Color.hex(0x157338FF)
+            accent_warn: Color.hex(0x9C4607FF)
             accent_danger: Color.hex(0x9E2421FF)
-            accent_bio: Color.hex(0x15803DFF)
+            accent_bio: Color.hex(0x157338FF)
             pad_px: 20.0
             gap_px: 16.0
             bevel_px: 10.0
@@ -119,9 +205,25 @@ pub fn theme_by_id(id: ThemeId) -> UiTheme {
 
 pub fn theme_to_u32(id: ThemeId) -> u32 {
     match id {
-        .Bsl4Bunker => 0
-        .ClinicalAmber => 1
-        .SignalObsidian => 2
-        .LabPaper => 3
+        .Bsl4 => 0
+        .Amber => 1
+        .Signal => 2
+        .Paper => 3
     }
+}
+
+pub fn theme_from_u32(code: u32) -> ThemeId {
+    match code {
+        1 => .Amber
+        2 => .Signal
+        3 => .Paper
+        _ => .Bsl4
+    }
+}
+
+pub fn metrics_in_range(t: UiTheme) -> bool {
+    std.f32.is_finite(t.pad_px) && t.pad_px >= 8.0 && t.pad_px <= 48.0 &&
+    std.f32.is_finite(t.gap_px) && t.gap_px >= 4.0 && t.gap_px <= 32.0 &&
+    std.f32.is_finite(t.bevel_px) && t.bevel_px >= 0.0 && t.bevel_px <= 24.0 &&
+    std.f32.is_finite(t.slice_px) && t.slice_px >= 16.0 && t.slice_px <= 96.0
 }

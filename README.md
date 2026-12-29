@@ -53,7 +53,7 @@ blood-engine/
     src/snapshot.blood     # płaski bufor u32 pod pamięć liniową WASM
     src/engine_prop_tests.blood # testy std.Tape samego silnika
   ui/                      # dedykowana pure biblioteka UI (engine_ui, caps: [], 3 moduły)
-    src/theme.blood        # 4 diegetyczne motywy (Bsl4Bunker, ClinicalAmber, ArchiveSepia, BiohazardCrt)
+    src/theme.blood        # 4 diegetyczne motywy (Bsl4, Amber, Signal, Paper) + testy kontrastu AA
     src/layout.blood       # AnchorPreset, hbox/vbox/grid, split_*, clamp_rect_inside
     src/widgets.blood      # płaski UiTree, hit_test, fokus, UiDrawCmd, enkoder BUI1
     src/ui_tests.blood     # testy jednostkowe i focus/click-release

@@ -251,6 +251,7 @@ priv fn resolve_accent(theme: engine_ui.theme.UiTheme, role: u8) -> u32 {
         2 => theme.accent_danger.rgba
         3 => theme.accent_bio.rgba
         4 => theme.text_muted.rgba
+        5 => theme.accent_ok.rgba
         _ => theme.accent_primary.rgba
     }
 }

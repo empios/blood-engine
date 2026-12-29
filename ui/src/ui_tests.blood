@@ -19,13 +19,63 @@ test "layout anchors and splits stay strictly inside parent bounds" {
     assert !engine_ui.layout.rects_overlap_strict(top, body)
 }
 
+test "all 4 BloodUI v3.0 themes satisfy WCAG AA contrast, metric bounds, and BUI1 round-trip" {
+    let min_aa: f32 = 4.5
+    let count = engine_ui.theme.theme_count()
+    assert count == 4
+
+    for code in 0..count {
+        let id = engine_ui.theme.theme_from_u32(code)
+        assert engine_ui.theme.theme_to_u32(id) == code
+        let th = engine_ui.theme.theme_by_id(id)
+        assert engine_ui.theme.metrics_in_range(th)
+
+        // All core surface and text colors must be opaque sRGB for deterministic luminance checks.
+        assert engine_ui.theme.Color.is_opaque(th.bg_void)
+        assert engine_ui.theme.Color.is_opaque(th.bg_panel)
+        assert engine_ui.theme.Color.is_opaque(th.bg_elevated)
+        assert engine_ui.theme.Color.is_opaque(th.surface_3)
+        assert engine_ui.theme.Color.is_opaque(th.text_primary)
+        assert engine_ui.theme.Color.is_opaque(th.text_secondary)
+        assert engine_ui.theme.Color.is_opaque(th.text_muted)
+
+        // Text hierarchy across every surface (including inactive Canvas slots on bg_void).
+        assert engine_ui.theme.contrast_ratio(th.text_primary, th.bg_void) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.text_primary, th.bg_panel) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.text_primary, th.bg_elevated) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.text_primary, th.surface_3) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.text_secondary, th.bg_panel) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.text_secondary, th.bg_elevated) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.text_muted, th.bg_void) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.text_muted, th.bg_panel) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.text_muted, th.bg_elevated) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.text_muted, th.surface_3) >= min_aa
+
+        // Primary trigger button text contrast (default & hover).
+        assert engine_ui.theme.contrast_ratio(th.primary_fg, th.primary_bg) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.primary_fg, th.primary_hover) >= min_aa
+
+        // Semantic telemetry & Canvas badge text colors on panel and elevated surfaces.
+        assert engine_ui.theme.contrast_ratio(th.accent_primary, th.bg_panel) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.accent_primary, th.bg_elevated) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.accent_ok, th.bg_panel) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.accent_ok, th.bg_elevated) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.accent_warn, th.bg_panel) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.accent_warn, th.bg_elevated) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.accent_danger, th.bg_panel) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.accent_danger, th.bg_elevated) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.accent_bio, th.bg_panel) >= min_aa
+        assert engine_ui.theme.contrast_ratio(th.accent_bio, th.bg_elevated) >= min_aa
+    }
+}
+
 test "UiTree hit-test, click-release activation, disabled guard, and keyboard focus" {
     let tree = engine_ui.widgets.UiTree.new(1280.0, 720.0, 16)
     let _ = tree.add_panel(engine.physics.Rect2.new(10.0, 10.0, 320.0, 160.0))
     let b1 = tree.add_button(engine.physics.Rect2.new(24.0, 24.0, 120.0, 40.0), 101, 1, 0, 0, true)
     let _ = tree.add_button(engine.physics.Rect2.new(160.0, 24.0, 120.0, 40.0), 102, 2, 0, 2, false)
     let _ = tree.add_led_strip(engine.physics.Rect2.new(24.0, 84.0, 160.0, 18.0), 3, 5, 1)
-    let _ = tree.add_bar(engine.physics.Rect2.new(24.0, 114.0, 240.0, 22.0), 0.72, 3, 1, 0)
+    let _ = tree.add_bar(engine.physics.Rect2.new(24.0, 114.0, 240.0, 22.0), 0.72, 3, 1, 5)
     assert b1 == 1
 
     // Press & release inside enabled button fires action 101
@@ -45,32 +95,18 @@ test "UiTree hit-test, click-release activation, disabled guard, and keyboard fo
     assert tree.move_focus(1) == .Some(b1)
     assert tree.is_finite()
 
-    // Draw list + SnapshotBuf round-trip
+    // Draw list + SnapshotBuf round-trip for every BloodUI theme (BUI1 ABI parity)
     let cmds: Vec<engine_ui.widgets.UiDrawCmd> = Vec.with_capacity<engine_ui.widgets.UiDrawCmd>(32)
-    let theme = engine_ui.theme.theme_by_id(.Bsl4Bunker)
-    engine_ui.widgets.build_draw_list(tree, theme, mut cmds)
-    assert cmds.len() >= 9 // panel + 2*3 btn + 5 leds + bar
     let snap = engine.snapshot.SnapshotBuf.new(256)
-    engine_ui.widgets.encode_ui_snapshot(cmds, .Bsl4Bunker, mut snap)
-    assert snap.get(0) == engine_ui.widgets.UI_SNAP_MAGIC
-    assert snap.get(1) == engine_ui.widgets.UI_ABI_VERSION
-    assert snap.get(3) == cmds.len().to_u32()
+    for code in 0..engine_ui.theme.theme_count() {
+        let tid = engine_ui.theme.theme_from_u32(code)
+        let theme = engine_ui.theme.theme_by_id(tid)
+        engine_ui.widgets.build_draw_list(tree, theme, mut cmds)
+        assert cmds.len() >= 9 // panel + 2*3 btn + 5 leds + bar
+        engine_ui.widgets.encode_ui_snapshot(cmds, tid, mut snap)
+        assert snap.get(0) == engine_ui.widgets.UI_SNAP_MAGIC
+        assert snap.get(1) == engine_ui.widgets.UI_ABI_VERSION
+        assert snap.get(2) == code
+        assert snap.get(3) == cmds.len().to_u32()
+    }
 }
-
-test "all four BloodUI v3.0 themes map cleanly and keep distinct primary surfaces" {
-    let bsl = engine_ui.theme.theme_by_id(.Bsl4Bunker)
-    let amb = engine_ui.theme.theme_by_id(.ClinicalAmber)
-    let sig = engine_ui.theme.theme_by_id(.SignalObsidian)
-    let pap = engine_ui.theme.theme_by_id(.LabPaper)
-
-    assert engine_ui.theme.theme_to_u32(bsl.id) == 0
-    assert engine_ui.theme.theme_to_u32(amb.id) == 1
-    assert engine_ui.theme.theme_to_u32(sig.id) == 2
-    assert engine_ui.theme.theme_to_u32(pap.id) == 3
-
-    assert bsl.bg_void != pap.bg_void
-    assert bsl.bg_void != amb.bg_void
-    assert bsl.border_accent == engine_ui.theme.Color.hex(0xE2A03FFF)
-    assert pap.text_primary == engine_ui.theme.Color.hex(0x141816FF)
-}
-

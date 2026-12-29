@@ -607,26 +607,26 @@ class SectorRunnerHost {
       const cui = this.cui;
       const th = cui.theme;
       const hpCol = s.hp <= 30 ? th.danger : s.hp <= 60 ? th.warn : th.ok;
-      cui.panel(ctx, 16, 16, 356, 146, { header: "OPERATOR // RIG-04" });
-      cui.bar(ctx, 30, 48, 326, 28, s.hp / 100, hpCol, {
+      cui.panel(ctx, 16, 16, 372, 152, { header: "OPERATOR // RIG-04" });
+      cui.bar(ctx, 30, 50, 342, 30, s.hp / 100, hpCol, {
         label: "Zdrowie operatywy",
         valueText: `${s.hp} / 100`,
         icon: "hp",
         segments: 20,
       });
-      cui.ecg(ctx, 30, 82, 198, 28, nowMs, s.hp / 100, hpCol);
-      cui.badge(ctx, 238, 86, s.hp <= 30 ? "KRYTYCZNY" : s.hp <= 60 ? "UWAGA" : "STABILNY", hpCol);
-      cui.ledStrip(ctx, 30, 120, 152, 11, s.reload > 0 ? 0 : s.ammo, 8, s.reload > 0 ? th.warn : th.accent);
-      ctx.font = `600 11px ${FONT_MONO}`;
+      cui.ecg(ctx, 30, 86, 200, 28, nowMs, s.hp / 100, hpCol);
+      cui.badge(ctx, 240, 89, s.hp <= 30 ? "KRYTYCZNY" : s.hp <= 60 ? "UWAGA" : "STABILNY", hpCol);
+      cui.ledStrip(ctx, 30, 124, 152, 11, s.reload > 0 ? 0 : s.ammo, 8, s.reload > 0 ? th.warn : th.accent);
+      ctx.font = `600 12px ${FONT_MONO}`;
       ctx.textAlign = "right";
       ctx.fillStyle = s.reload > 0 ? th.warn : th.muted;
-      ctx.fillText(s.reload > 0 ? "PRZEŁADOWANIE…" : `AMMO ${s.ammo}/8`, 356, 129.5);
+      ctx.fillText(s.reload > 0 ? "PRZEŁADOWANIE…" : `AMMO ${s.ammo}/8`, 372, 134);
       ctx.textAlign = "left";
       ctx.fillStyle = th.text;
-      ctx.fillText(`RDZENIE ${s.cores}/3 · FALA ${s.wave}`, 30, 150);
+      ctx.fillText(`RDZENIE ${s.cores}/3 · FALA ${s.wave}`, 30, 155);
       ctx.textAlign = "right";
       ctx.fillStyle = th.muted;
-      ctx.fillText(`WYNIK ${s.score}`, 356, 150);
+      ctx.fillText(`WYNIK ${s.score}`, 372, 155);
 
       // Integrated radar minimap (bottom-right) with docked bezel header & live sweep cone
       let ex = s.mapW - 2;
@@ -638,7 +638,7 @@ class SectorRunnerHost {
           break;
         }
       }
-      cui.minimap(ctx, W - 208, H - 150, 192, 134, s.tiles, s.mapW, s.mapH, s.px / ts, s.py / ts, ex, ey, s.exitOpen, {
+      cui.minimap(ctx, W - 216, H - 154, 200, 138, s.tiles, s.mapW, s.mapH, s.px / ts, s.py / ts, ex, ey, s.exitOpen, {
         title: s.exitOpen ? "ŚLUZA OTWARTA" : "MINIMAPA // S01",
         sweepTime: nowMs,
       });
@@ -646,11 +646,11 @@ class SectorRunnerHost {
       if (this.toastTimer > 0 && this.toastText) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, this.toastTimer);
-        cui.panel(ctx, W - 276, 16, 260, 40, { chamfer: 6, accentBorder: th.accent });
-        ctx.font = `600 11.5px ${FONT_MONO}`;
+        cui.panel(ctx, W - 284, 16, 268, 42, { chamfer: 6, accentBorder: th.accent });
+        ctx.font = `600 12px ${FONT_MONO}`;
         ctx.textAlign = "center";
         ctx.fillStyle = th.text;
-        ctx.fillText(this.toastText.toUpperCase(), W - 146, 40);
+        ctx.fillText(this.toastText.toUpperCase(), W - 150, 41);
         ctx.restore();
       }
     }

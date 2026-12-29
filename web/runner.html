@@ -1,32 +1,37 @@
 <!doctype html>
-<html lang="pl">
+<html lang="pl" data-ui-theme="bsl4">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <title>BUNKIER 2D — Sector Runner · blood-engine</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='4,2 28,2 30,4 30,28 28,30 4,30 2,28 2,4' fill='%23111513' stroke='%235ec29f' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23c9d955'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23a82825'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
+  <link rel="stylesheet" href="./ui/blood-ui.css">
   <link rel="stylesheet" href="./bsl4.css">
 </head>
-<body>
+<body class="bui-body">
   <div class="bsl-shell">
     <header class="bsl-topbar" aria-label="Pasek gry Bunkier 2D">
       <div class="bsl-brand">
-        <span class="bsl-dot" style="background: var(--serum)" aria-hidden="true"></span>
+        <a class="bui-brand" href="./hub.html">
+          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
+          <span class="bui-brand-name">blood-engine</span>
+        </a>
+        <span class="bui-divider" aria-hidden="true"></span>
         <h1>BUNKIER 2D</h1>
         <span id="run-pill" class="bsl-turn-pill" data-phase="title">OCZEKIWANIE</span>
       </div>
 
       <div class="bsl-controls">
-        <a class="bsl-btn" href="./hub.html">⇄ Hub</a>
-        <a class="bsl-btn" href="./index.html">⇄ BSL-4</a>
-        <button id="btn-save" type="button" class="bsl-btn" title="Szybki zapis (F5)">F5</button>
-        <button id="btn-load" type="button" class="bsl-btn" disabled title="Wczytaj zapis (F9)">F9</button>
-        <button id="btn-mute" type="button" class="bsl-btn" aria-pressed="false">Audio [M]</button>
-        <button id="btn-replay" type="button" class="bsl-btn" disabled>↺ Replay</button>
-        <button id="btn-new" type="button" class="bsl-btn">↻ Nowa mapa</button>
-        <button id="btn-dev" type="button" class="bsl-btn" aria-expanded="false" aria-controls="dev-drawer">[F1] Dev</button>
+        <a class="bui-btn bui-btn-ghost" href="./hub.html">Hub</a>
+        <a class="bui-btn bui-btn-ghost" href="./index.html">BSL-4</a>
+        <button id="btn-save" type="button" class="bui-btn" title="Szybki zapis (F5)">F5</button>
+        <button id="btn-load" type="button" class="bui-btn" disabled title="Wczytaj zapis (F9)">F9</button>
+        <button id="btn-mute" type="button" class="bui-btn" aria-pressed="false">Audio [M]</button>
+        <button id="btn-replay" type="button" class="bui-btn" disabled>Replay</button>
+        <button id="btn-new" type="button" class="bui-btn">Nowa mapa</button>
+        <button id="btn-dev" type="button" class="bui-btn" aria-expanded="false" aria-controls="dev-drawer">[F1] Dev</button>
       </div>
     </header>
 
@@ -53,9 +58,11 @@
         <canvas id="game-canvas" width="1280" height="720" aria-label="Bunkier 2D — top-down survival horror na silniku blood-engine"></canvas>
 
         <div id="overlay-controls" class="bsl-overlay" aria-live="polite">
-          <div id="title-panel" class="bsl-panel" hidden>
-            <p class="bsl-eyebrow">REAL-TIME 60 HZ · FLOWFIELD AI · FSM · TIMER &amp; TRIGGER POOL</p>
-            <h2>BUNKIER 2D</h2>
+          <div id="title-panel" class="bui-surface bsl-panel" hidden>
+            <div class="bsl-panel-head">
+              <h2>BUNKIER 2D</h2>
+              <p class="bsl-meta-tag">60 HZ · FLOWFIELD · FSM</p>
+            </div>
             <p class="bsl-copy">
               Każde ziarno generuje <strong>nowy połączony bunkier</strong> w czystym Blood (<code>engine.procgen</code>).
               Skompletuj <strong>3 bio-rdzenie</strong> (każdy uruchamia falę posiłków!) i ucieknij przez <strong>śluzę ewakuacyjną</strong> po prawej.
@@ -67,17 +74,20 @@
               <div class="bsl-rule-cell alert"><strong>[F5]/[F9] SaveBuf</strong>: zapis binarny FNV-1a z odbudową mapy, AI i stref po seedzie.</div>
             </div>
             <div class="bsl-actions">
-              <button id="btn-start" type="button" class="bsl-btn bsl-btn-primary">Wejdź do bunkra</button>
+              <button id="btn-start" type="button" class="bui-btn bui-btn-primary">Wejdź do bunkra</button>
+              <a class="bui-btn bui-btn-ghost" href="./ui-kit.html">BloodUI Kit</a>
             </div>
           </div>
 
-          <div id="end-panel" class="bsl-panel" hidden>
-            <p id="end-eyebrow" class="bsl-eyebrow">KONIEC</p>
-            <h2 id="end-title">—</h2>
+          <div id="end-panel" class="bui-surface bsl-panel" hidden>
+            <div class="bsl-panel-head">
+              <h2 id="end-title">—</h2>
+              <p id="end-eyebrow" class="bsl-meta-tag">KONIEC</p>
+            </div>
             <p id="end-copy" class="bsl-copy">—</p>
             <div class="bsl-actions">
-              <button id="btn-end-replay" type="button" class="bsl-btn">↺ Odtwórz replay</button>
-              <button id="btn-end-restart" type="button" class="bsl-btn bsl-btn-primary">Zagraj ponownie</button>
+              <button id="btn-end-replay" type="button" class="bui-btn">Odtwórz replay</button>
+              <button id="btn-end-restart" type="button" class="bui-btn bui-btn-primary">Zagraj ponownie</button>
             </div>
           </div>
         </div>

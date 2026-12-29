@@ -91,7 +91,7 @@
       width: 100%;
       height: auto;
       display: block;
-      background: #060a08;
+      background: var(--bui-canvas);
       border: 1px solid var(--bui-border);
     }
     .kit-stage-bar {
@@ -117,6 +117,7 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+      min-width: 0;
     }
     .kit-row {
       display: flex;
@@ -131,6 +132,7 @@
     }
     .kit-inline-meta {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
@@ -176,6 +178,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      min-width: 0;
     }
     .kit-raster-img {
       height: 84px;
@@ -194,7 +197,9 @@
     }
     .kit-raster-meta {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
+      gap: 4px;
       font-family: var(--bui-font-mono);
       font-size: 12px;
       color: var(--bui-text-muted);
@@ -208,6 +213,18 @@
       .kit-grid-2, .kit-cards-grid { grid-template-columns: 1fr; }
       .kit-icons-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
       .kit-raster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .kit-shell { padding: 20px 14px 56px; gap: 24px; }
+      .kit-hero-id { flex-direction: column; align-items: flex-start; gap: 12px; }
+      .kit-crest { width: 56px; height: 56px; }
+      .kit-hero-actions { flex-wrap: wrap; }
+      .kit-section-head { flex-wrap: wrap; gap: 4px 12px; }
+      .kit-icons-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .kit-raster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .bui-surface { padding: 14px; }
+      .bui-seg-btn { padding: 3px 8px; }
+      .bui-slot { width: 54px; height: 54px; }
     }
   </style>
 </head>
@@ -654,33 +671,33 @@
       // Top-left operator RIG panel
       const hpCol = simHp <= 30 ? th.danger : simHp <= 60 ? th.warn : th.ok;
       cui.panel(ctx, 20, 20, 420, 170, { header: "OPERATOR // RIG-04" });
-      cui.bar(ctx, 36, 54, 388, 30, simHp / 100, hpCol, {
+      cui.bar(ctx, 36, 56, 388, 30, simHp / 100, hpCol, {
         label: "Zdrowie operatywy",
         valueText: `${Math.round(simHp)} / 100`,
         icon: "hp",
         segments: 20,
         ghostRatio: simGhost / 100,
       });
-      cui.ecg(ctx, 36, 94, 240, 44, t, simHp / 100, hpCol);
-      cui.badge(ctx, 294, 106, simHp <= 30 ? "KRYTYCZNY" : simHp <= 60 ? "UWAGA" : "STABILNY", hpCol);
+      cui.ecg(ctx, 36, 95, 236, 44, t, simHp / 100, hpCol);
+      cui.badge(ctx, 288, 106, simHp <= 30 ? "KRYTYCZNY" : simHp <= 60 ? "UWAGA" : "STABILNY", hpCol);
       cui.ledStrip(ctx, 36, 152, 168, 13, simAmmo, 8, simAmmo <= 2 ? th.danger : th.accent);
-      ctx.font = `600 11.5px "Kode Mono", monospace`;
+      ctx.font = `600 12px "Kode Mono", monospace`;
       ctx.textAlign = "right";
       ctx.fillStyle = simAmmo === 0 ? th.danger : th.muted;
-      ctx.fillText(simAmmo === 0 ? "BRAK AMUNICJI" : `AMMO ${simAmmo} / 8`, 424, 163);
+      ctx.fillText(simAmmo === 0 ? "BRAK AMUNICJI" : `AMMO ${simAmmo} / 8`, 424, 163.5);
 
       // Center live beacon card
       cui.panel(ctx, 464, 20, 344, 170, { header: "TELEMETRIA SEKTORA" });
       const pulse = 0.56 + Math.sin(t * 0.0022) * 0.24;
       cui.bar(ctx, 480, 56, 312, 28, pulse, th.accent, { label: "Reaktor", valueText: `${Math.round(pulse * 100)}%`, icon: "power", segments: 16 });
-      cui.bar(ctx, 480, 98, 312, 28, 0.6, th.warn, { label: "Poziom hałasu", valueText: "6 / 10", icon: "noise", segments: 10 });
-      ctx.font = `500 11.5px "Kode Mono", monospace`;
+      cui.bar(ctx, 480, 99, 312, 28, 0.6, th.warn, { label: "Poziom hałasu", valueText: "6 / 10", icon: "noise", segments: 10 });
+      ctx.font = `500 12px "Kode Mono", monospace`;
       ctx.textAlign = "left";
       ctx.fillStyle = th.muted;
-      ctx.fillText("XY 24.8 / 12.1", 480, 162);
+      ctx.fillText("XY 24.8 / 12.1", 480, 163);
       ctx.textAlign = "right";
       ctx.fillStyle = th.bio;
-      ctx.fillText("FALA 2 · RDZENIE 1/3", 792, 162);
+      ctx.fillText("FALA 2 · RDZENIE 1/3", 792, 163);
 
       // Integrated radar minimap (right)
       cui.minimap(ctx, 832, 20, 248, 170, map, 14, 8, 3.2 + Math.sin(t * 0.001) * 1.1, 2.5, 11, 2, simHp > 30, {
@@ -698,7 +715,7 @@
 
       const loadVal = 0.35 + Math.sin(t * 0.0012) * 0.1;
       cui.bar(ctx, 380, 232, 340, 28, loadVal, th.bio, { label: "Obciążenie bufora BUI1", valueText: `${Math.round(loadVal * 100)}%`, segments: 20 });
-      ctx.font = `600 11.5px "Kode Mono", monospace`;
+      ctx.font = `600 12px "Kode Mono", monospace`;
       ctx.textAlign = "right";
       ctx.fillStyle = th.text;
       ctx.fillText("60 FPS · 0.4 ms/kl", 1060, 254);

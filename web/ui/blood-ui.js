@@ -3,82 +3,124 @@
 
 export const BUI_MAGIC = 0x42554931; // "BUI1"
 
+export const BUI_THEME_IDS = ["bsl4", "amber", "signal", "paper"];
+
 export const BUI_THEMES = {
   bsl4: {
+    id: 0,
     name: "BSL-4",
     bgVoid: "#080c0a",
-    bgPanel: "rgba(13, 19, 17, 0.88)",
+    bgPanel: "#0d1311",
+    bgPanelAlpha: "rgba(13, 19, 17, 0.90)",
     bgElevated: "#161f1b",
+    surface3: "#212d27",
     track: "rgba(255, 255, 255, 0.08)",
-    edge: "rgba(210, 224, 212, 0.16)",
+    edge: "#2f3b35",
     bracket: "#e2a03f",
     specular: "rgba(235, 230, 214, 0.1)",
     text: "#ebe6d6",
+    textSecondary: "#b4beb1",
     muted: "#9aa898",
     brass: "#d9b46c",
+    primaryBg: "#a82825",
+    primaryHover: "#be2e2a",
+    primaryFg: "#f7f3e6",
     accent: "#e2a03f",
     ap: "#e2a03f",
     ok: "#4bc48a",
     warn: "#e2a03f",
-    danger: "#d4423b",
+    danger: "#e8645a",
     bio: "#5ec29f",
+    ghostFill: "rgba(232, 100, 90, 0.36)",
+    sweepOk: "rgba(75, 196, 138, 0.16)",
+    sweepWarn: "rgba(226, 160, 63, 0.14)",
   },
   amber: {
+    id: 1,
     name: "Amber CRT",
     bgVoid: "#0c0a07",
-    bgPanel: "rgba(20, 16, 11, 0.9)",
+    bgPanel: "#14100b",
+    bgPanelAlpha: "rgba(20, 16, 11, 0.92)",
     bgElevated: "#1f1911",
-    track: "rgba(242, 205, 140, 0.1)",
-    edge: "rgba(242, 205, 140, 0.2)",
+    surface3: "#2d2418",
+    track: "rgba(242, 205, 140, 0.10)",
+    edge: "#4a3c28",
     bracket: "#efaa3e",
     specular: "rgba(245, 230, 200, 0.1)",
     text: "#f5e6c8",
-    muted: "#b5a07d",
+    textSecondary: "#c9b592",
+    muted: "#b09c7b",
     brass: "#efaa3e",
+    primaryBg: "#8f530e",
+    primaryHover: "#a46113",
+    primaryFg: "#fff7e6",
     accent: "#efaa3e",
     ap: "#f8c873",
     ok: "#78b865",
     warn: "#efaa3e",
-    danger: "#d94f3d",
+    danger: "#e86654",
     bio: "#8db86c",
+    ghostFill: "rgba(232, 102, 84, 0.36)",
+    sweepOk: "rgba(120, 184, 101, 0.16)",
+    sweepWarn: "rgba(239, 170, 62, 0.14)",
   },
   signal: {
+    id: 2,
     name: "Signal",
     bgVoid: "#09090b",
-    bgPanel: "rgba(16, 15, 18, 0.9)",
-    bgElevated: "#1b191e",
+    bgPanel: "#100f12",
+    bgPanelAlpha: "rgba(16, 15, 18, 0.92)",
+    bgElevated: "#19171b",
+    surface3: "#242126",
     track: "rgba(255, 255, 255, 0.08)",
-    edge: "rgba(244, 240, 232, 0.16)",
+    edge: "#38343c",
     bracket: "#e5484d",
     specular: "rgba(242, 238, 230, 0.09)",
     text: "#f2eee6",
+    textSecondary: "#bab4ab",
     muted: "#a39d94",
     brass: "#d4d0c8",
-    accent: "#e5484d",
-    ap: "#e5484d",
+    primaryBg: "#b0262c",
+    primaryHover: "#c82d34",
+    primaryFg: "#faf6ef",
+    accent: "#f06266",
+    ap: "#f06266",
     ok: "#46b57e",
     warn: "#e09f2d",
-    danger: "#e5484d",
+    danger: "#f06266",
     bio: "#46b57e",
+    ghostFill: "rgba(240, 98, 102, 0.36)",
+    sweepOk: "rgba(70, 181, 126, 0.16)",
+    sweepWarn: "rgba(240, 98, 102, 0.14)",
   },
   paper: {
+    id: 3,
     name: "Paper",
     bgVoid: "#efede6",
-    bgPanel: "rgba(250, 248, 243, 0.95)",
-    bgElevated: "#e6e2d8",
+    bgPanel: "#faf8f3",
+    bgPanelAlpha: "rgba(250, 248, 243, 0.95)",
+    bgElevated: "#ebe8df",
+    surface3: "#dcd8ce",
     track: "rgba(20, 24, 20, 0.12)",
-    edge: "rgba(20, 24, 20, 0.22)",
+    edge: "#beb9ad",
     bracket: "#9e2421",
     specular: "rgba(255, 255, 255, 0.9)",
     text: "#141816",
-    muted: "#515852",
+    textSecondary: "#383e39",
+    muted: "#4f5650",
     brass: "#78350f",
+    primaryBg: "#9e2421",
+    primaryHover: "#7d1b18",
+    primaryFg: "#fbf9f4",
     accent: "#9e2421",
     ap: "#9e2421",
-    ok: "#15803d",
-    warn: "#b45309",
+    ok: "#157338",
+    warn: "#9c4607",
     danger: "#9e2421",
-    bio: "#15803d",
+    bio: "#157338",
+    ghostFill: "rgba(158, 36, 33, 0.28)",
+    sweepOk: "rgba(21, 115, 56, 0.16)",
+    sweepWarn: "rgba(158, 36, 33, 0.13)",
   },
 };
 
@@ -240,7 +282,7 @@ export function drawNineSlice(ctx, img, x, y, w, h, slicePx = 34, dstSlicePx = 1
   return true;
 }
 
-function traceChamferRect(ctx, x, y, w, h, cut = 9) {
+export function traceChamferRect(ctx, x, y, w, h, cut = 9) {
   const c = Math.min(cut, w * 0.25, h * 0.25);
   ctx.beginPath();
   ctx.moveTo(x, y);
@@ -270,7 +312,7 @@ export class BloodCanvasUI {
   panel(ctx, x, y, w, h, { chamfer = 10, accentBorder = null, brackets = true, header = null, headerColor = null } = {}) {
     ctx.save();
     traceChamferRect(ctx, x, y, w, h, chamfer);
-    ctx.fillStyle = this.theme.bgPanel;
+    ctx.fillStyle = this.theme.bgPanelAlpha || this.theme.bgPanel;
     ctx.fill();
     ctx.strokeStyle = accentBorder || this.theme.edge;
     ctx.lineWidth = 1;
@@ -298,17 +340,17 @@ export class BloodCanvasUI {
     // Optional docked tactical bezel header
     if (header) {
       ctx.beginPath();
-      ctx.moveTo(x + 1, y + 22);
-      ctx.lineTo(x + w - 1, y + 22);
+      ctx.moveTo(x + 1, y + 24);
+      ctx.lineTo(x + w - 1, y + 24);
       ctx.strokeStyle = this.theme.edge;
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.fillStyle = headerColor || this.theme.muted;
-      ctx.font = `600 10.5px ${FONT_DISPLAY}`;
+      ctx.font = `600 12px ${FONT_DISPLAY}`;
       ctx.textAlign = "left";
-      ctx.fillText(header.toUpperCase(), x + 10, y + 14.5);
+      ctx.fillText(header.toUpperCase(), x + 10, y + 16);
       ctx.fillStyle = headerColor || this.theme.bracket;
-      ctx.fillRect(x + w - chamfer - 12, y + 8, 5, 5);
+      ctx.fillRect(x + w - chamfer - 12, y + 9, 5, 5);
     }
     ctx.restore();
   }
@@ -317,19 +359,19 @@ export class BloodCanvasUI {
   bar(ctx, x, y, w, h, ratio, color, { label = "", valueText = "", icon = null, segments = 20, ghostRatio = 0 } = {}) {
     const r = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
     const gr = Math.max(r, Math.min(1, Number.isFinite(ghostRatio) ? ghostRatio : 0));
-    const headOffset = label || icon || valueText ? 17 : 0;
-    if (icon) drawIcon(ctx, icon, x + 6, y + 5, 12, this.theme.muted);
+    const headOffset = label || icon || valueText ? 18 : 0;
+    if (icon) drawIcon(ctx, icon, x + 6, y + 5.5, 13, this.theme.muted);
     if (label) {
-      ctx.font = `600 11px ${FONT_DISPLAY}`;
+      ctx.font = `600 12px ${FONT_DISPLAY}`;
       ctx.textAlign = "left";
       ctx.fillStyle = this.theme.muted;
-      ctx.fillText(label.toUpperCase(), x + (icon ? 18 : 0), y + 9.5);
+      ctx.fillText(label.toUpperCase(), x + (icon ? 18 : 0), y + 10.5);
     }
     if (valueText) {
-      ctx.font = `600 11.5px ${FONT_MONO}`;
+      ctx.font = `600 12px ${FONT_MONO}`;
       ctx.textAlign = "right";
       ctx.fillStyle = this.theme.text;
-      ctx.fillText(valueText, x + w, y + 9.5);
+      ctx.fillText(valueText, x + w, y + 10.5);
     }
     const by = y + headOffset;
     const bh = Math.max(7, Math.min(11, h - headOffset));
@@ -350,7 +392,7 @@ export class BloodCanvasUI {
       if (i < lit) {
         ctx.fillStyle = color;
       } else if (i < ghostLit) {
-        ctx.fillStyle = "rgba(212, 66, 59, 0.35)";
+        ctx.fillStyle = this.theme.ghostFill || "rgba(232, 100, 90, 0.36)";
       } else {
         ctx.fillStyle = this.theme.track;
       }
@@ -430,29 +472,29 @@ export class BloodCanvasUI {
     }
     ctx.restore();
 
-    if (icon) drawIcon(ctx, icon, x + size * 0.5, y + size * 0.5, Math.round(size * 0.36), active ? this.theme.text : this.theme.muted);
+    if (icon) drawIcon(ctx, icon, x + size * 0.5, y + size * 0.52, Math.round(size * 0.33), active ? this.theme.text : this.theme.muted);
     if (hotkey) {
-      ctx.font = `600 10px ${FONT_MONO}`;
+      ctx.font = `600 12px ${FONT_MONO}`;
       ctx.textAlign = "left";
       ctx.fillStyle = active ? this.theme.accent : this.theme.muted;
-      ctx.fillText(hotkey, x + 6, y + 13);
+      ctx.fillText(hotkey, x + 6, y + 14.5);
     }
     if (qty !== null) {
-      ctx.font = `600 10px ${FONT_MONO}`;
+      ctx.font = `600 12px ${FONT_MONO}`;
       ctx.textAlign = "right";
       ctx.fillStyle = this.theme.text;
-      ctx.fillText(String(qty), x + size - 7, y + size - 6);
+      ctx.fillText(String(qty), x + size - 6, y + size - 6);
     }
   }
 
   /** Crisp angular tactical tag (no round SaaS pill). */
   badge(ctx, x, y, text, color) {
     const label = text.toUpperCase();
-    ctx.font = `700 10px ${FONT_DISPLAY}`;
+    ctx.font = `700 12px ${FONT_DISPLAY}`;
     const tw = ctx.measureText(label).width;
     const bw = tw + 16;
     ctx.save();
-    traceChamferRect(ctx, x, y, bw, 20, 4);
+    traceChamferRect(ctx, x, y, bw, 22, 4);
     ctx.fillStyle = this.theme.bgElevated;
     ctx.fill();
     ctx.strokeStyle = color;
@@ -461,12 +503,12 @@ export class BloodCanvasUI {
     ctx.restore();
     ctx.textAlign = "left";
     ctx.fillStyle = color;
-    ctx.fillText(label, x + 8, y + 13.5);
+    ctx.fillText(label, x + 8, y + 15);
   }
 
   /** Integrated radar minimap with docked bezel header and live sweep cone. */
   minimap(ctx, x, y, w, h, tiles, mapW, mapH, px, py, exitX, exitY, exitOpen, { title = null, sweepTime = 0 } = {}) {
-    const headH = title ? 22 : 0;
+    const headH = title ? 24 : 0;
     this.panel(ctx, x, y, w, h, { chamfer: 8, header: title, headerColor: exitOpen ? this.theme.ok : this.theme.muted });
     const pad = 8;
     const ix = x + pad;
@@ -493,7 +535,7 @@ export class BloodCanvasUI {
         const raw = tiles[ty * mapW + tx] || 0;
         const tid = raw & 0xf;
         if (tid === 1) continue;
-        ctx.fillStyle = tid === 2 ? "rgba(94, 194, 159, 0.35)" : tid === 3 ? (exitOpen ? this.theme.ok : this.theme.danger) : this.theme.track;
+        ctx.fillStyle = tid === 2 ? this.theme.bio : tid === 3 ? (exitOpen ? this.theme.ok : this.theme.danger) : this.theme.track;
         ctx.fillRect(ix + tx * cw, iy + ty * ch, Math.ceil(cw), Math.ceil(ch));
       }
     }
@@ -508,7 +550,7 @@ export class BloodCanvasUI {
       ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, r, ang - 0.5, ang);
       ctx.closePath();
-      ctx.fillStyle = exitOpen ? "rgba(75, 196, 138, 0.16)" : "rgba(226, 160, 63, 0.13)";
+      ctx.fillStyle = exitOpen ? (this.theme.sweepOk || "rgba(75, 196, 138, 0.16)") : (this.theme.sweepWarn || "rgba(226, 160, 63, 0.14)");
       ctx.fill();
     }
 

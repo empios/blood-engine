@@ -68,7 +68,9 @@ test "prop: UiTree draw commands stay finite across random bars, leds, and click
     }
     assert tree.is_finite()
     let cmds: Vec<engine_ui.widgets.UiDrawCmd> = Vec.with_capacity<engine_ui.widgets.UiDrawCmd>(64)
-    let theme = engine_ui.theme.theme_by_id(.ClinicalAmber)
+    let tid = engine_ui.theme.theme_from_u32(t.pick(engine_ui.theme.theme_count().to_u64()).to_u32())
+    let theme = engine_ui.theme.theme_by_id(tid)
+    assert engine_ui.theme.metrics_in_range(theme)
     engine_ui.widgets.build_draw_list(tree, theme, mut cmds)
     for c in cmds {
         assert engine_ui.layout.rect_is_finite(c.rect)

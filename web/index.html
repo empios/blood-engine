@@ -1,31 +1,36 @@
 <!doctype html>
-<html lang="pl">
+<html lang="pl" data-ui-theme="bsl4">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <title>PROTOKÓŁ KWARANTANNY — Stół Dowodzenia BSL-4 · blood-engine</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='4,2 28,2 30,4 30,28 28,30 4,30 2,28 2,4' fill='%23111513' stroke='%23d99c26' stroke-width='2'/%3E%3Crect x='9' y='9' width='14' height='14' fill='none' stroke='%237fa335' stroke-width='2'/%3E%3Cpath d='M16 11v10M11 16h10' stroke='%23c9d955' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23a82825'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
+  <link rel="stylesheet" href="./ui/blood-ui.css">
   <link rel="stylesheet" href="./bsl4.css">
 </head>
-<body>
+<body class="bui-body">
   <div class="bsl-shell">
     <header class="bsl-topbar" aria-label="Pasek dowodzenia BSL-4">
       <div class="bsl-brand">
-        <span class="bsl-dot" aria-hidden="true"></span>
-        <h1>SEKTOR ZERO · PROTOKÓŁ BSL-4</h1>
+        <a class="bui-brand" href="./hub.html">
+          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
+          <span class="bui-brand-name">blood-engine</span>
+        </a>
+        <span class="bui-divider" aria-hidden="true"></span>
+        <h1>PROTOKÓŁ BSL-4</h1>
         <span id="turn-pill" class="bsl-turn-pill" data-phase="title">OCZEKIWANIE</span>
       </div>
 
       <div class="bsl-controls">
-        <a class="bsl-btn" href="./hub.html">⇄ Hub</a>
-        <a class="bsl-btn" href="./runner.html">⇄ Bunkier 2D</a>
-        <a class="bsl-btn" href="./classic.html">⇄ Kampania</a>
-        <button id="btn-mute" type="button" class="bsl-btn" aria-pressed="false">Audio: Wł. [M]</button>
-        <button id="btn-replay" type="button" class="bsl-btn" disabled>↺ Replay</button>
-        <button id="btn-new" type="button" class="bsl-btn">↻ Reset [R]</button>
-        <button id="btn-dev" type="button" class="bsl-btn" aria-expanded="false" aria-controls="dev-drawer">[F1] Dev</button>
+        <a class="bui-btn bui-btn-ghost" href="./hub.html">Hub</a>
+        <a class="bui-btn bui-btn-ghost" href="./runner.html">Bunkier 2D</a>
+        <a class="bui-btn bui-btn-ghost" href="./classic.html">Kampania</a>
+        <button id="btn-mute" type="button" class="bui-btn" aria-pressed="false">Audio: Wł. [M]</button>
+        <button id="btn-replay" type="button" class="bui-btn" disabled>Replay</button>
+        <button id="btn-new" type="button" class="bui-btn">Reset [R]</button>
+        <button id="btn-dev" type="button" class="bui-btn" aria-expanded="false" aria-controls="dev-drawer">[F1] Dev</button>
       </div>
     </header>
 
@@ -52,9 +57,11 @@
         <canvas id="game-canvas" width="1280" height="720" aria-label="Stół dowodzenia BSL-4 — 5 kolumn korytarza kwarantanny"></canvas>
 
         <div id="overlay-controls" class="bsl-overlay" aria-live="polite">
-          <div id="title-panel" class="bsl-panel" hidden>
-            <p class="bsl-eyebrow">STÓŁ OPERACYJNY · 5 KOLUMN KWARANTANNY · BLOOD 0.0.26</p>
-            <h2>PROTOKÓŁ KWARANTANNY</h2>
+          <div id="title-panel" class="bui-surface bsl-panel" hidden>
+            <div class="bsl-panel-head">
+              <h2>PROTOKÓŁ KWARANTANNY</h2>
+              <p class="bsl-meta-tag">5 KOLUMN · BSL-4</p>
+            </div>
             <p class="bsl-copy">
               Zabezpiecz 5-kolumnowy korytarz przed <strong>Pacjentem Zero</strong> (30 HP).
               Każdy mutant uderza wyłącznie w swoją kolumnę — pusta linia to bezpośredni <strong>wyłom</strong>.
@@ -66,22 +73,25 @@
               <div class="bsl-rule-cell alert"><strong>HAŁAS (0–10)</strong>: Cicha tura = −2. Próg 10 odpala wyłom i zrzut Awatara Zero.</div>
             </div>
             <div class="bsl-actions">
-              <button id="btn-start" type="button" class="bsl-btn bsl-btn-primary">Uruchom protokół</button>
+              <button id="btn-start" type="button" class="bui-btn bui-btn-primary">Uruchom protokół</button>
+              <a class="bui-btn bui-btn-ghost" href="./ui-kit.html">BloodUI Kit</a>
             </div>
           </div>
 
-          <div id="end-panel" class="bsl-panel" hidden>
-            <p id="end-eyebrow" class="bsl-eyebrow">RAPORT KOŃCOWY</p>
-            <h2 id="end-title">—</h2>
+          <div id="end-panel" class="bui-surface bsl-panel" hidden>
+            <div class="bsl-panel-head">
+              <h2 id="end-title">—</h2>
+              <p id="end-eyebrow" class="bsl-meta-tag">RAPORT KOŃCOWY</p>
+            </div>
             <p id="end-copy" class="bsl-copy">—</p>
             <div class="bsl-actions">
-              <button id="btn-end-replay" type="button" class="bsl-btn">↺ Odtwórz replay</button>
-              <button id="btn-end-restart" type="button" class="bsl-btn bsl-btn-primary">Nowa procedura</button>
+              <button id="btn-end-replay" type="button" class="bui-btn">Odtwórz replay</button>
+              <button id="btn-end-restart" type="button" class="bui-btn bui-btn-primary">Nowa procedura</button>
             </div>
           </div>
         </div>
 
-        <div id="hand-a11y" class="visually-hidden" aria-live="polite"></div>
+        <div id="hand-a11y" class="bui-sr-only" aria-live="polite"></div>
       </div>
     </main>
   </div>
