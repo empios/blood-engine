@@ -39,4 +39,25 @@ test "lab-3d generates valid deterministic meshes across all 4 modes" {
     assert s.mode == lab_3d.game.MODE_BLVL && s.mesh.tri_count() > 60 && s.mesh.indices_valid()
     bytes[40] = bytes[40] ^ 0x01
     assert !lab_3d.game.load_blvl_bytes(mut s, bytes.view_of())
+
+    // Fog3D toggle changes snapshot flags and shaded colors
+    lab_3d.game.set_mode(mut s, lab_3d.game.MODE_TERRAIN, 1337)
+    let fog_on_c = s.proj_tris[0].rgba
+    assert (s.flags & 1) == 1
+    lab_3d.game.set_fog(mut s, false)
+    assert (s.flags & 1) == 0
+    assert s.proj_tris[0].rgba != fog_on_c
+    lab_3d.game.set_fog(mut s, true)
+
+    // Live raycast picking + CSG voxel carve & amber block placement
+    lab_3d.game.set_mode(mut s, lab_3d.game.MODE_VOXEL, 42)
+    let solid0 = s.vg.solid_count()
+    assert lab_3d.game.raycast_screen(mut s, 640.0, 360.0)
+    assert s.hit_active && s.hit_buf[0] == 1
+    let carved = lab_3d.game.sculpt_at(mut s, 640.0, 360.0, 1.85, false)
+    assert carved > 0 && s.vg.solid_count() + carved == solid0 && s.carve_count == 1
+    // Aim at voxel bastion edge to place a new amber block
+    let _ = lab_3d.game.sculpt_at(mut s, 520.0, 300.0, 1.0, true)
+    assert s.mesh.indices_valid() && s.mesh.all_finite()
 }
+

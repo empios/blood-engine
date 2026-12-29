@@ -25,11 +25,26 @@ pub struct Lab3dState {
     proj_tris: Vec<engine.render3d.ProjTri>
     mesh_crc: u64
     flags: u32
+    vg: engine.procgen3d.VoxelGrid3D
+    voxel_size: f32
+    fog_enabled: bool
+    carve_count: u32
+    hit_active: bool
+    hit_buf: Vec<u32>
+}
+
+priv fn remesh_voxel(mut s: Lab3dState) {
+    s.mesh.clear()
+    let solid = s.vg.solid_count()
+    let _ = engine.procgen3d.build_voxel_chunk(mut s.mesh, s.vg, s.voxel_size)
+    s.naive_tris = solid * 12
+    s.mesh_crc = s.mesh.checksum()
 }
 
 priv fn rebuild_geometry(mut s: Lab3dState) {
     s.mesh.clear()
     s.naive_tris = 0
+    s.hit_active = false
     if s.mode == MODE_TERRAIN {
         engine.procgen3d.build_terrain(mut s.mesh, s.seed, 14, 14, 1.0, s.height_scale, s.octaves)
         s.naive_tris = s.mesh.tri_count()
@@ -39,10 +54,11 @@ priv fn rebuild_geometry(mut s: Lab3dState) {
         vg.fill_box(1, 1, 1, 4, 4, 4, 1) // CSG additive bastion corner
         let _ = vg.carve_sphere(4.0, 4.2, 4.0, 2.4) // CSG blast crater facing the acid pit
         vg.carve_box(4, 1, 10, 6, 2, 10) // CSG front gate cutout
-        let solid = vg.solid_count()
-        let _ = engine.procgen3d.build_voxel_chunk(mut s.mesh, vg, 0.95)
-        s.naive_tris = solid * 12
+        s.vg = vg
+        s.carve_count = 0
+        remesh_voxel(mut s)
         s.dist = engine.fx.clamp_finite(s.dist, 8.0, 48.0, 17.5)
+        return
     } else if s.mode == MODE_EXTRUSION {
         // Generate a real procedural bunker TileMap2D (BFS-connected!) and extrude to 3D!
         let tm = engine.tilemap.TileMap2D.new(18, 12, 32.0)
@@ -91,6 +107,8 @@ priv fn rebuild_geometry(mut s: Lab3dState) {
 }
 
 pub fn new_state(seed: u64) -> Lab3dState {
+    let hit_buf: Vec<u32> = Vec.with_capacity<u32>(10)
+    for _ in 0..10 { hit_buf.push(0) }
     let s = Lab3dState {
         seed
         mode: MODE_TERRAIN
@@ -103,7 +121,13 @@ pub fn new_state(seed: u64) -> Lab3dState {
         naive_tris: 0
         proj_tris: Vec.with_capacity<engine.render3d.ProjTri>(MAX_PROJ_TRIS)
         mesh_crc: 0
-        flags: 0
+        flags: 1
+        vg: engine.procgen3d.VoxelGrid3D.new(11, 6, 11)
+        voxel_size: 0.95
+        fog_enabled: true
+        carve_count: 0
+        hit_active: false
+        hit_buf
     }
     rebuild_geometry(mut s)
     render_frame(mut s)
@@ -186,7 +210,11 @@ pub fn step(mut s: Lab3dState, dt_ms: u32, auto_rotate: bool) {
     render_frame(mut s)
 }
 
-pub fn render_frame(mut s: Lab3dState) {
+priv fn sync_flags(mut s: Lab3dState) {
+    s.flags = (if s.fog_enabled { 1 } else { 0 }) | (if s.hit_active { 2 } else { 0 })
+}
+
+pub fn current_camera(s: Lab3dState) -> engine.math3d.Camera3D {
     let target = if s.mode == MODE_RUINS {
         engine.math3d.Vec3.new(0.0, 1.1, 0.0)
     } else if s.mode == MODE_VOXEL || s.mode == MODE_EXTRUSION || s.mode == MODE_BLVL {
@@ -196,7 +224,7 @@ pub fn render_frame(mut s: Lab3dState) {
     } else {
         engine.math3d.Vec3.new(0.0, 0.4, 0.0)
     }
-    let cam = engine.math3d.Camera3D {
+    engine.math3d.Camera3D {
         pos: engine.math3d.orbit_eye(target, s.yaw, s.pitch, s.dist)
         target
         fov_rad: 0.92
@@ -204,8 +232,93 @@ pub fn render_frame(mut s: Lab3dState) {
         near: 0.25
         far: 160.0
     }
-    let _ = engine.render3d.project_mesh(
-        s.mesh, engine.math3d.Mat4.identity(), cam, engine.render3d.default_light(), VIEW_W, VIEW_H, mut s.proj_tris
+}
+
+pub fn set_fog(mut s: Lab3dState, enabled: bool) {
+    s.fog_enabled = enabled
+    render_frame(mut s)
+}
+
+/// Raycasts from viewport pixel `(sx, sy)` against the live `Mesh3D` and populates `s.hit_buf`.
+pub fn raycast_screen(mut s: Lab3dState, sx: f32, sy: f32) -> bool {
+    let cam = current_camera(s)
+    let ray = engine.physics3d.screen_to_ray(cam, sx, sy, VIEW_W, VIEW_H)
+    match engine.physics3d.raycast_mesh(ray, s.mesh, 120.0) {
+        .Some(hit) => {
+            s.hit_active = true
+            s.hit_buf[0] = 1
+            s.hit_buf[1] = std.f32.to_bits(hit.dist)
+            s.hit_buf[2] = hit.tri_idx
+            s.hit_buf[3] = std.f32.to_bits(hit.px)
+            s.hit_buf[4] = std.f32.to_bits(hit.py)
+            s.hit_buf[5] = std.f32.to_bits(hit.pz)
+            s.hit_buf[6] = std.f32.to_bits(hit.nx)
+            s.hit_buf[7] = std.f32.to_bits(hit.ny)
+            s.hit_buf[8] = std.f32.to_bits(hit.nz)
+            s.hit_buf[9] = s.carve_count
+            sync_flags(mut s)
+            true
+        }
+        .None => {
+            s.hit_active = false
+            s.hit_buf[0] = 0
+            s.hit_buf[9] = s.carve_count
+            sync_flags(mut s)
+            false
+        }
+    }
+}
+
+priv fn floor_coord(v: f32) -> i32 {
+    if v < 0.0 { -1 } else { v.to_i32() }
+}
+
+/// Live CSG sculpting in `MODE_VOXEL`: carves a sphere or places an amber voxel on the hit face.
+pub fn sculpt_at(mut s: Lab3dState, sx: f32, sy: f32, radius: f32, place_mode: bool) -> u32 {
+    if s.mode != MODE_VOXEL { return 0 }
+    if !raycast_screen(mut s, sx, sy) { return 0 }
+    let ox = s.vg.width.to_f32() * s.voxel_size * 0.5
+    let oy = s.vg.height.to_f32() * s.voxel_size * 0.25
+    let oz = s.vg.depth.to_f32() * s.voxel_size * 0.5
+    let px = std.f32.from_bits(s.hit_buf[3])
+    let py = std.f32.from_bits(s.hit_buf[4])
+    let pz = std.f32.from_bits(s.hit_buf[5])
+    let nx = std.f32.from_bits(s.hit_buf[6])
+    let ny = std.f32.from_bits(s.hit_buf[7])
+    let nz = std.f32.from_bits(s.hit_buf[8])
+
+    let changed: u32 = 0
+    if place_mode {
+        let gx = floor_coord((px + nx * s.voxel_size * 0.45 + ox) / s.voxel_size)
+        let gy = floor_coord((py + ny * s.voxel_size * 0.45 + oy) / s.voxel_size)
+        let gz = floor_coord((pz + nz * s.voxel_size * 0.45 + oz) / s.voxel_size)
+        if s.vg.in_bounds(gx, gy, gz) && s.vg.get(gx, gy, gz) == 0 {
+            s.vg.set(gx, gy, gz, 4) // amber reactor block
+            changed = 1
+        }
+    } else {
+        let vx = (px + ox) / s.voxel_size
+        let vy = (py + oy) / s.voxel_size
+        let vz = (pz + oz) / s.voxel_size
+        let r = engine.fx.clamp_finite(radius, 0.75, 4.0, 1.85)
+        changed = s.vg.carve_sphere(vx, vy, vz, r)
+    }
+
+    if changed > 0 {
+        s.carve_count += 1
+        s.hit_buf[9] = s.carve_count
+        remesh_voxel(mut s)
+        render_frame(mut s)
+    }
+    changed
+}
+
+pub fn render_frame(mut s: Lab3dState) {
+    let cam = current_camera(s)
+    let fog = if s.fog_enabled { engine.render3d.default_fog() } else { engine.render3d.no_fog() }
+    sync_flags(mut s)
+    let _ = engine.render3d.project_mesh_fog(
+        s.mesh, engine.math3d.Mat4.identity(), cam, engine.render3d.default_light(), fog, VIEW_W, VIEW_H, mut s.proj_tris
     )
 }
 

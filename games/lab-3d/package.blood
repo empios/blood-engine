@@ -20,6 +20,10 @@ Package {
             "l3d_mesh_len"
             "l3d_mesh_ptr"
             "l3d_load_blvl"
+            "l3d_set_fog"
+            "l3d_raycast"
+            "l3d_hit_ptr"
+            "l3d_sculpt_at"
         ]
     }
 }

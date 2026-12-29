@@ -45,12 +45,71 @@ pub fn shade_rgba(base_rgba: u32, normal: engine.math3d.Vec3, light: Light3D) ->
     (sr << 24) | (sg << 16) | (sb << 8) | a
 }
 
-/// Software 3D pipeline: transforms, near-rejects, back-face culls, flat-shades, and painter-sorts a `Mesh3D`.
+/// Linear atmospheric distance fog parameters (16 bytes, Copy).
+@derive(Copy, std.Eq, std.Show)
+pub struct Fog3D {
+    enabled: bool
+    color_rgba: u32
+    near: f32
+    far: f32
+}
+
+pub fn default_fog() -> Fog3D {
+    Fog3D {
+        enabled: true
+        color_rgba: 0x0A120FFF
+        near: 14.0
+        far: 44.0
+    }
+}
+
+pub fn no_fog() -> Fog3D {
+    Fog3D {
+        enabled: false
+        color_rgba: 0x0A120FFF
+        near: 14.0
+        far: 44.0
+    }
+}
+
+/// Blends shaded RGBA color toward `fog.color_rgba` based on camera view depth.
+pub fn blend_fog(rgba: u32, depth: f32, fog: Fog3D) -> u32 {
+    if !fog.enabled || fog.far <= fog.near { return rgba }
+    let t = engine.fx.clamp_finite((depth - fog.near) / (fog.far - fog.near), 0.0, 0.86, 0.0)
+    if t <= 0.001 { return rgba }
+    let r0 = ((rgba >> 24) & 0xFF).to_f32()
+    let g0 = ((rgba >> 16) & 0xFF).to_f32()
+    let b0 = ((rgba >> 8) & 0xFF).to_f32()
+    let a = rgba & 0xFF
+    let r1 = ((fog.color_rgba >> 24) & 0xFF).to_f32()
+    let g1 = ((fog.color_rgba >> 16) & 0xFF).to_f32()
+    let b1 = ((fog.color_rgba >> 8) & 0xFF).to_f32()
+    let rr = engine.fx.clamp_finite(r0 + (r1 - r0) * t, 0.0, 255.0, r0).to_u32()
+    let gg = engine.fx.clamp_finite(g0 + (g1 - g0) * t, 0.0, 255.0, g0).to_u32()
+    let bb = engine.fx.clamp_finite(b0 + (b1 - b0) * t, 0.0, 255.0, b0).to_u32()
+    (rr << 24) | (gg << 16) | (bb << 8) | a
+}
+
+/// Software 3D pipeline (no fog wrapper, preserves existing callers and tests).
 pub fn project_mesh(
     mesh: engine.mesh3d.Mesh3D
     model: engine.math3d.Mat4
     cam: engine.math3d.Camera3D
     light: Light3D
+    view_w: f32
+    view_h: f32
+    mut out: Vec<ProjTri>
+) -> u32 {
+    project_mesh_fog(mesh, model, cam, light, no_fog(), view_w, view_h, mut out)
+}
+
+/// Software 3D pipeline with optional linear atmospheric distance fog.
+pub fn project_mesh_fog(
+    mesh: engine.mesh3d.Mesh3D
+    model: engine.math3d.Mat4
+    cam: engine.math3d.Camera3D
+    light: Light3D
+    fog: Fog3D
     view_w: f32
     view_h: f32
     mut out: Vec<ProjTri>
@@ -101,8 +160,8 @@ pub fn project_mesh(
             engine.math3d.Vec3.sub(wp1, wp0)
             engine.math3d.Vec3.sub(wp2, wp0)
         ).normalize()
-        let lit = shade_rgba(mesh.tri_colors[t], wn, light)
         let depth = (c0.w + c1.w + c2.w) / 3.0
+        let lit = blend_fog(shade_rgba(mesh.tri_colors[t], wn, light), depth, fog)
 
         out.push(ProjTri { x0, y0, x1, y1, x2, y2, depth, rgba: lit })
     }

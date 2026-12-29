@@ -120,7 +120,10 @@ test "native host converts M3D1 ProjTri stream into pkg/ui TriInst across modes"
     let msgs_mode = Msg.SetMode(lab_3d.game.MODE_VOXEL)
     let cmds = ui.Cmds.new<Msg>()
     on(mut state, move msgs_mode, mut cmds)
+    assert lab_3d.game.raycast_screen(mut state.lab, 640.0, 360.0)
+    let carved = lab_3d.game.sculpt_at(mut state.lab, 640.0, 360.0, 1.85, false)
+    assert carved > 0
     convert_proj_tris(state.lab.proj_tris.view_of(), mut tris)
     assert state.lab.mode == lab_3d.game.MODE_VOXEL
-    assert tris.len() > 300
+    assert tris.len() > 250
 }

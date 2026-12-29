@@ -62,7 +62,7 @@
       width: auto;
       height: 100%;
       max-width: 100%;
-      max-height: calc(100vh - 168px);
+      max-height: calc(100vh - 172px);
       aspect-ratio: 16 / 9;
       border: 1px solid var(--bui-border-hi);
       background: #070b09;
@@ -72,21 +72,23 @@
     #canvas-3d:active { cursor: grabbing; }
     .l3d-telemetry {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       padding: 7px 16px;
       border-top: 1px solid var(--bui-border);
       background: rgba(9, 14, 12, 0.94);
       font-family: var(--bui-font-mono);
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       color: var(--bui-text-muted);
+      white-space: nowrap;
     }
     .l3d-chips {
       display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
+      flex-wrap: nowrap;
+      gap: 11px;
+      flex-shrink: 0;
     }
     .l3d-chips strong {
       color: var(--bui-text);
@@ -96,6 +98,9 @@
     .l3d-status {
       margin: 0;
       color: var(--bui-accent-fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
     }
   </style>
 </head>
@@ -119,6 +124,7 @@
         <input id="file-blvl" type="file" accept=".blvl,application/octet-stream" hidden aria-label="Wczytaj poziom .blvl do sceny 3D">
         <button id="btn-seed" type="button" class="bui-btn">Losowy seed [R]</button>
         <button id="btn-wire" type="button" class="bui-btn" aria-pressed="true">Siatka [W]</button>
+        <button id="btn-fog" type="button" class="bui-btn" aria-pressed="true">Mgła [F]</button>
         <button id="btn-spin" type="button" class="bui-btn" aria-pressed="true">Obrót [A]</button>
         <button id="btn-obj" type="button" class="bui-btn bui-btn-primary">Eksportuj .obj</button>
       </div>
@@ -139,7 +145,7 @@
     </div>
 
     <main class="l3d-stage">
-      <canvas id="canvas-3d" width="1280" height="720" aria-label="Viewport 3D napędzany czystym silnikiem Blood M3D1 — przeciągnij, aby obracać kamerę"></canvas>
+      <canvas id="canvas-3d" width="1280" height="720" aria-label="Viewport 3D napędzany czystym silnikiem Blood M3D1 — przeciągnij, aby obracać kamerę; kliknij w trybie Woksele, aby rzeźbić CSG"></canvas>
     </main>
 
     <footer class="l3d-telemetry">
@@ -147,11 +153,12 @@
         <span>WASM: <strong id="stat-wasm">ładuję…</strong></span>
         <span>Wierzchołki: <strong id="stat-verts">—</strong></span>
         <span>Trójkąty: <strong id="stat-tris">—</strong></span>
-        <span>Widoczne / Culling: <strong id="stat-drawn" class="ok">—</strong></span>
+        <span>Widoczne: <strong id="stat-drawn" class="ok">—</strong></span>
+        <span>Raycast: <strong id="stat-hit">—</strong></span>
         <span>Seed: <strong id="stat-seed">1337</strong></span>
         <span>CRC: <strong id="stat-crc">—</strong></span>
       </div>
-      <p id="l3d-status" class="l3d-status" role="status">Przeciągnij LPM, aby obracać · scroll = zoom · 0 GPU/libm.</p>
+      <p id="l3d-status" class="l3d-status" role="status" aria-live="polite">LPM: obrót · scroll: zoom · [2]: klik = krater.</p>
     </footer>
   </div>
 

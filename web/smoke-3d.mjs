@@ -67,8 +67,27 @@ ex.blood_free(bPtr, bytes.length);
 
 // Orbit + auto-rotate step check
 assert.ok((ex.l3d_step(h, 16, 1) >>> 0) > 10);
+
+// Fog3D toggle + live screen raycast + CSG voxel carve & block placement check
+const hitPtr = ex.blood_alloc(10 * 4, 16) >>> 0;
+ex.l3d_set_mode(h, 1, 42, 0);
+assert.equal(ex.l3d_set_fog(h, 0) >>> 0, 0);
+assert.equal(ex.l3d_set_fog(h, 1) >>> 0, 1);
+const crcBefore = BigInt.asUintN(64, ex.l3d_checksum(h));
+assert.equal(ex.l3d_raycast(h, 640, 360) >>> 0, 1, "expected center ray to hit voxel bunker");
+ex.l3d_hit_ptr(h, hitPtr, 10);
+const hu = new Uint32Array(ex.memory.buffer, hitPtr, 10);
+assert.equal(hu[0] >>> 0, 1);
+const carved = ex.l3d_sculpt_at(h, 640, 360, 185, 0) >>> 0;
+assert.ok(carved > 0, `expected carved voxels > 0, got ${carved}`);
+const crcAfter = BigInt.asUintN(64, ex.l3d_checksum(h));
+assert.notEqual(crcAfter, crcBefore, "CSG carve must mutate mesh checksum");
+ex.l3d_sculpt_at(h, 520, 300, 100, 1);
+
 const cs = BigInt.asUintN(64, ex.l3d_checksum(h));
 assert.equal(ex.l3d_destroy(h) >>> 0, 1);
+ex.blood_free(hitPtr, 10 * 4);
 ex.blood_free(snapPtr, snapCap * 4);
 ex.blood_free(meshPtr, meshCap * 4);
-console.log(`LAB 3D SMOKE OK: M3D1 ABI v1 + ${summary.join(" · ")} + BLVL→3D(${blvlTris}t, FNV-1a OK) (cs=${cs.toString(16).slice(0, 12)})`);
+console.log(`LAB 3D SMOKE OK: M3D1 ABI v1 + ${summary.join(" · ")} + BLVL→3D(${blvlTris}t, FNV-1a OK) + Fog3D/Raycast/CSG(-${carved}v) (cs=${cs.toString(16).slice(0, 12)})`);
+

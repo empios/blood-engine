@@ -21,10 +21,12 @@ class Lab3dHost {
     this.statVerts = document.getElementById("stat-verts");
     this.statTris = document.getElementById("stat-tris");
     this.statDrawn = document.getElementById("stat-drawn");
+    this.statHit = document.getElementById("stat-hit");
     this.statSeed = document.getElementById("stat-seed");
     this.statCrc = document.getElementById("stat-crc");
     this.statusEl = document.getElementById("l3d-status");
     this.btnWire = document.getElementById("btn-wire");
+    this.btnFog = document.getElementById("btn-fog");
     this.btnSpin = document.getElementById("btn-spin");
     this.rngHeight = document.getElementById("rng-height");
     this.rngOct = document.getElementById("rng-oct");
@@ -36,10 +38,17 @@ class Lab3dHost {
     this.pitch = 0.56;
     this.dist = 23.0;
     this.wireframe = true;
+    this.fogEnabled = true;
     this.autoRotate = true;
     this.dragging = false;
+    this.downX = 0;
+    this.downY = 0;
     this.lastX = 0;
     this.lastY = 0;
+    this.hoverX = -1;
+    this.hoverY = -1;
+    this.lastRayTs = 0;
+    this.lastHit = null;
     this.lastTs = 0;
     this.snap = null;
   }
@@ -62,15 +71,40 @@ class Lab3dHost {
 
     this.snapPtr = this.ex.blood_alloc(SNAP_CAP * 4, 16) >>> 0;
     this.meshPtr = this.ex.blood_alloc(MESH_CAP * 4, 16) >>> 0;
+    this.hitPtr = this.ex.blood_alloc(10 * 4, 16) >>> 0;
     this.handle = this.ex.l3d_init(this.seed >>> 0, 0);
     this._refresh();
     this.lastTs = performance.now();
     requestAnimationFrame((t) => this._loop(t));
   }
 
+  _canvasPoint(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = Math.max(0, Math.min(this.canvas.width - 1, Math.round(((e.clientX - rect.left) / rect.width) * this.canvas.width)));
+    const sy = Math.max(0, Math.min(this.canvas.height - 1, Math.round(((e.clientY - rect.top) / rect.height) * this.canvas.height)));
+    return { sx, sy };
+  }
+
+  _readHit() {
+    this.ex.l3d_hit_ptr(this.handle, this.hitPtr, 10);
+    const u = new Uint32Array(this.ex.memory.buffer, this.hitPtr, 10);
+    const f = new Float32Array(this.ex.memory.buffer, this.hitPtr, 10);
+    if ((u[0] >>> 0) === 0) {
+      this.lastHit = null;
+      this.statHit.textContent = "—";
+      return null;
+    }
+    const hit = { dist: f[1], tri: u[2] >>> 0, px: f[3], py: f[4], pz: f[5], nx: f[6], ny: f[7], nz: f[8], carves: u[9] >>> 0 };
+    this.lastHit = hit;
+    this.statHit.textContent = `${hit.dist.toFixed(1)}m #${hit.tri}`;
+    return hit;
+  }
+
   _setMode(mode, newSeed = this.seed) {
     this.mode = mode;
     this.seed = newSeed >>> 0;
+    this.lastHit = null;
+    this.statHit.textContent = "—";
     if (mode === 0) { this.dist = 23.0; this.pitch = 0.56; }
     else if (mode === 1) { this.dist = 17.5; this.pitch = 0.52; }
     else if (mode === 2) { this.dist = 22.0; this.pitch = 0.68; }
@@ -83,7 +117,8 @@ class Lab3dHost {
     this.ex.l3d_set_param(this.handle, Number(this.rngHeight.value), Number(this.rngOct.value));
     this.ex.l3d_set_camera(this.handle, Math.round(this.yaw * 1000) | 0, Math.round(this.pitch * 1000) | 0, Math.round(this.dist * 100));
     this._refresh();
-    this.statusEl.textContent = `Tryb: ${MODE_NAMES[mode]} · seed ${this.seed}`;
+    const extra = mode === 1 ? " · klik = krater CSG, Shift+klik = blok" : "";
+    this.statusEl.textContent = `Tryb: ${MODE_NAMES[mode]} · seed ${this.seed}${extra}`;
   }
 
   _pushCamera() {
@@ -169,6 +204,15 @@ class Lab3dHost {
       this.wireframe = !this.wireframe;
       this.btnWire.setAttribute("aria-pressed", String(this.wireframe));
     });
+    this.btnFog.addEventListener("click", () => {
+      this.fogEnabled = !this.fogEnabled;
+      this.btnFog.setAttribute("aria-pressed", String(this.fogEnabled));
+      if (this.ex && this.handle) {
+        this.ex.l3d_set_fog(this.handle, this.fogEnabled ? 1 : 0);
+        this._refresh();
+      }
+      this.statusEl.textContent = `Mgła odległościowa Fog3D: ${this.fogEnabled ? "WŁĄCZONA" : "WYŁĄCZONA"}.`;
+    });
     this.btnSpin.addEventListener("click", () => {
       this.autoRotate = !this.autoRotate;
       this.btnSpin.setAttribute("aria-pressed", String(this.autoRotate));
@@ -184,21 +228,70 @@ class Lab3dHost {
 
     this.canvas.addEventListener("pointerdown", (e) => {
       this.dragging = true;
-      this.autoRotate = false;
-      this.btnSpin.setAttribute("aria-pressed", "false");
+      this.downX = e.clientX;
+      this.downY = e.clientY;
       this.lastX = e.clientX;
       this.lastY = e.clientY;
       this.canvas.setPointerCapture?.(e.pointerId);
     });
     this.canvas.addEventListener("pointermove", (e) => {
+      const pt = this._canvasPoint(e);
+      this.hoverX = pt.sx;
+      this.hoverY = pt.sy;
+      if (this.dragging) {
+        const dx = e.clientX - this.lastX;
+        const dy = e.clientY - this.lastY;
+        if (Math.hypot(e.clientX - this.downX, e.clientY - this.downY) > 5) {
+          this.autoRotate = false;
+          this.btnSpin.setAttribute("aria-pressed", "false");
+        }
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+        this.yaw -= dx * 0.008;
+        this.pitch = Math.max(0.12, Math.min(1.32, this.pitch + dy * 0.007));
+        this._pushCamera();
+      } else if (this.ex && this.handle) {
+        const now = performance.now();
+        if (now - this.lastRayTs >= 32) {
+          this.lastRayTs = now;
+          this.ex.l3d_raycast(this.handle, pt.sx, pt.sy);
+          this._readHit();
+        }
+      }
+    });
+    this.canvas.addEventListener("pointerleave", () => {
+      this.hoverX = -1;
+      this.hoverY = -1;
+      this.lastHit = null;
+      this.statHit.textContent = "—";
+    });
+    this.canvas.addEventListener("pointerup", (e) => {
       if (!this.dragging) return;
-      const dx = e.clientX - this.lastX;
-      const dy = e.clientY - this.lastY;
-      this.lastX = e.clientX;
-      this.lastY = e.clientY;
-      this.yaw -= dx * 0.008;
-      this.pitch = Math.max(0.12, Math.min(1.32, this.pitch + dy * 0.007));
-      this._pushCamera();
+      this.dragging = false;
+      const moved = Math.hypot(e.clientX - this.downX, e.clientY - this.downY);
+      if (moved <= 5 && this.ex && this.handle) {
+        const pt = this._canvasPoint(e);
+        if (this.mode === 1) {
+          this.autoRotate = false;
+          this.btnSpin.setAttribute("aria-pressed", "false");
+          const changed = this.ex.l3d_sculpt_at(this.handle, pt.sx, pt.sy, 185, e.shiftKey ? 1 : 0) >>> 0;
+          const hit = this._readHit();
+          this._refresh();
+          if (changed > 0) {
+            this.statusEl.textContent = e.shiftKey
+              ? `Dodano blok bursztynowy (edycja #${hit ? hit.carves : "?"}).`
+              : `Wycięto krater CSG (−${changed} wokseli, edycja #${hit ? hit.carves : "?"}).`;
+          } else {
+            this.statusEl.textContent = "Brak trafienia w siatkę wokseli — kliknij bezpośrednio na blok.";
+          }
+        } else {
+          this.ex.l3d_raycast(this.handle, pt.sx, pt.sy);
+          const hit = this._readHit();
+          if (hit) {
+            this.statusEl.textContent = `Raycast #${hit.tri}: (${hit.px.toFixed(1)}, ${hit.py.toFixed(1)}, ${hit.pz.toFixed(1)}) · d=${hit.dist.toFixed(1)}m`;
+          }
+        }
+      }
     });
     window.addEventListener("pointerup", () => { this.dragging = false; });
     this.canvas.addEventListener("wheel", (e) => {
@@ -215,6 +308,7 @@ class Lab3dHost {
       else if (e.key === "5") this._setMode(4);
       else if (e.key === "r" || e.key === "R") this._setMode(this.mode === 5 ? 0 : this.mode, (Math.random() * 0xffffffff) >>> 0);
       else if (e.key === "w" || e.key === "W") this.btnWire.click();
+      else if (e.key === "f" || e.key === "F") this.btnFog.click();
       else if (e.key === "a" || e.key === "A") this.btnSpin.click();
     });
   }
@@ -232,8 +326,9 @@ class Lab3dHost {
     const drawn = u[5] >>> 0;
     const naive = u[6] >>> 0;
     const crc = (BigInt(u[10] >>> 0) << 32n) | BigInt(u[9] >>> 0);
+    const flags = u[11] >>> 0;
 
-    this.snap = { verts, tris, drawn, naive, crc, u, f };
+    this.snap = { verts, tris, drawn, naive, crc, flags, u, f };
     const saved = naive > tris ? ` (−${Math.round((1 - tris / naive) * 100)}% HF)` : "";
     this.statVerts.textContent = String(verts);
     this.statTris.textContent = `${tris}${saved}`;
@@ -281,13 +376,43 @@ class Lab3dHost {
       }
     }
 
+    // Hover raycast crosshair reticle
+    if (this.lastHit && this.hoverX >= 0 && this.hoverY >= 0 && !this.dragging) {
+      const cx = this.hoverX;
+      const cy = this.hoverY;
+      ctx.save();
+      ctx.strokeStyle = this.mode === 1 ? "#e2a03f" : "#6cdba4";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, this.mode === 1 ? 14 : 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 20, cy); ctx.lineTo(cx - 6, cy);
+      ctx.moveTo(cx + 6, cy); ctx.lineTo(cx + 20, cy);
+      ctx.moveTo(cx, cy - 20); ctx.lineTo(cx, cy - 6);
+      ctx.moveTo(cx, cy + 6); ctx.lineTo(cx, cy + 20);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Minimalist HUD corner label inside canvas
     ctx.font = '700 12px "Chakra Petch", sans-serif';
     ctx.fillStyle = "#e2a03f";
-    ctx.fillText(`TRYB: ${MODE_NAMES[this.mode].toUpperCase()}`, 18, 28);
+    ctx.fillText(`TRYB: ${MODE_NAMES[this.mode].toUpperCase()}${this.fogEnabled ? " · FOG3D" : ""}`, 18, 28);
     ctx.font = '600 11px "Kode Mono", monospace';
     ctx.fillStyle = "#9aa898";
-    ctx.fillText("PURE BLOOD M3D1 SOFTWARE PIPELINE · ZERO WEBGL · PAINTER SORT + LAMBERT", 18, 46);
+    const sub = this.mode === 1
+      ? "PURE BLOOD M3D1 + PHYSICS3D RAYCAST · KLIK = KRATER CSG · SHIFT+KLIK = BLOK"
+      : "PURE BLOOD M3D1 SOFTWARE PIPELINE · ZERO WEBGL · PAINTER SORT + LAMBERT + FOG3D";
+    ctx.fillText(sub, 18, 46);
+    if (this.lastHit) {
+      ctx.fillStyle = "#6cdba4";
+      ctx.fillText(
+        `HIT #${this.lastHit.tri} (${this.lastHit.px.toFixed(1)}, ${this.lastHit.py.toFixed(1)}, ${this.lastHit.pz.toFixed(1)}) · d=${this.lastHit.dist.toFixed(1)}m · n=(${this.lastHit.nx.toFixed(1)}, ${this.lastHit.ny.toFixed(1)}, ${this.lastHit.nz.toFixed(1)})`,
+        18,
+        H - 18
+      );
+    }
   }
 
   _loop(ts) {

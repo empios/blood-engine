@@ -1,15 +1,16 @@
 # blood-engine
 
-Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Transform2D`, `PhysicsWorld2D`, `SpatialHash2D`, `FlowField`, `StateMachine`, `TimerPool`, `TriggerPool`, `ParticleSystem2D`, `CameraRig`, `AssetRegistry`, `InputMap`, `MenuBuilder`), napisany od zera w czystym języku **[Blood](https://github.com/anomalyco/blood)** (`anomalyco/blood`) — z **czterema** grami demonstracyjnymi działającymi na tym samym rdzeniu:
+Lekki, deterministyczny silnik gier 2D/3D inspirowany **Godotem** (`SceneTree`, `Transform2D`, `PhysicsWorld2D`, `SpatialHash2D`, `FlowField`, `StateMachine`, `TimerPool`, `TriggerPool`, `ParticleSystem2D`, `CameraRig`, `AssetRegistry`, `InputMap`, `MenuBuilder`, `Mesh3D`, `Physics3D`, `Fog3D`), napisany od zera w czystym języku **[Blood](https://github.com/anomalyco/blood)** (`anomalyco/blood`) — z **pięcioma** grami/demami WASM (w tym **Lab 3D** z rzeźbieniem wokseli CSG) oraz natywnym hostem `pkg/ui`:
 
 1. **PHYSICS LAB (`games/physics-lab/`, `web/physics.html`)** — platformówka i piaskownica fizyki **60 Hz** prezentująca systemy v0.7–v0.9 w działającym WASM: **`PhysicsWorld2D`** (`Static`/`Dynamic`/`Kinematic`, substeps, impulsy, tarcie Coulomba, `on_ground`), **`bake_tilemap_to_physics`** (zachłanne łączenie poziomych ścian: **129 kafelków → 43 boxy**), **`PlatformerFeel`** (`coyote time`, `jump buffer`, `double jump`), **`sweep_rect_rect`** (pociski plazmowe 1600 px/s nie tunelują przez cienką tarczę 12 px), **`ParticleSystem2D`** (`@derive(Copy, std.SoA)`, ogień/dym/iskry/wybuch), **`CameraRig`** (deadzone, lookahead, `trauma^2`, hitstop, **parallax**) oraz natywne menu pauzy i ustawień wygenerowane w Blood przez **`engine_ui.menu` → `BUI1`**.
 2. **BUNKIER 2D — Sector Runner (`games/sector-runner/`, `web/runner.html`)** — gra akcji **real-time 60 Hz** top-down survival horror: **`procgen.blood`** (proceduralne bunkry łączone BFS), **`FlowField`** (Dijkstra omijający kwas), **`StateMachine`** zombie (`Idle → Chase → Attack → Stun` ze staggerem po trafieniu), **`TimerPool`**, **`TriggerPool`** (`Area2D` na masce `u64`), **`lighting.blood`** (25-promieniowy raycastowany stożek cieni latarki), **`AnimPlayer`**, **`spatial.blood`** (audio stereo 2D + separacja roju), **`save.blood`** (`[F5]/[F9]` FNV-1a z odbudową mapy po seedzie) i **`ReplayTape`**.
 3. **PROTOKÓŁ KWARANTANNY — Stół Dowodzenia BSL-4 (`games/sektor-hs/`, `web/index.html`)** — taktyczna karcianka survival-horror (siatka `2×5` kolumn, ognioodporne **Bariery**, **Pacjent Zero**, `4 AP` + rezerwa `0–2` + **Overdrive**, **Hałas `0–10` → Wyłom**, chemia **`Bio × Ogień`**, odrzut kolizji, `SKANER / LOG` oraz podgląd obrażeń liczony w Blood).
 4. **SEKTOR ZERO: Kampania (`games/horror-cards/`, `web/classic.html`)** — survival-horrorowy roguelite deckbuilder (4 bossów, HP / Odporność na wirusa / Zapałki-Ammo, infekcje wrzucane do talii), zmigrowany do **`BloodUI v3.0`**.
+5. **LAB 3D (`games/lab-3d/`, `web/lab3d.html`)** — proceduralny pipeline 3D (`M3D1` + `Fog3D` + `physics3d` ray-picking): **Teren FBM**, **Woksele CSG** (live klik = krater, Shift+klik = blok), **Ekstruzja 2D→3D**, **Prymitywy**, **Ruiny + Flora**, mostek **`BLVL → 3D`** i eksport **Wavefront `.obj`**.
 
-> **Dedykowana biblioteka UI (`BloodUI v3.0`):** **`web/ui-kit.html`** prezentuje dwuwarstwowy system UI silnika: czysty pakiet Blood `ui/` (`engine_ui`, `caps: []` — kotwice, `hbox`/`vbox`/`grid`, hit-testing, fokus, **`MenuBuilder`**, presety `title_menu`/`pause_menu`/`settings_menu`/`confirm_dialog` i bufor **`BUI1`**) oraz `web/ui/` (`blood-ui.css` + `blood-ui.js`: 8 proceduralnych tekstur WebP 9-slice, 4 motywy z kontrastem WCAG AA, 20 ikon SVG/Canvas, oscyloskop EKG, minimapa z radarem). Portal **`web/hub.html`** zbiera bibliotekę i wszystkie 4 dema.
+> **Dedykowana biblioteka UI (`BloodUI v3.0`):** **`web/ui-kit.html`** prezentuje dwuwarstwowy system UI silnika: czysty pakiet Blood `ui/` (`engine_ui`, `caps: []` — kotwice, `hbox`/`vbox`/`grid`, hit-testing, fokus, **`MenuBuilder`**, presety `title_menu`/`pause_menu`/`settings_menu`/`confirm_dialog` i bufor **`BUI1`**) oraz `web/ui/` (`blood-ui.css` + `blood-ui.js`: 8 proceduralnych tekstur WebP 9-slice, 4 motywy z kontrastem WCAG AA, 20 ikon SVG/Canvas, oscyloskop EKG, minimapa z radarem). Portal **`web/hub.html`** zbiera bibliotekę i wszystkie dema.
 
-> **Blood to NIE jest język webowy.** To kompilowany język systemowy (LLVM) z własnym stosem natywnym (`pkg/ui`, `pkg/gpu`, `pkg/shader`, `pkg/audio`). Freestanding WebAssembly to tu jeden z backendów pod wygodny podgląd w przeglądarce — zobacz [`docs/godot-architecture.md`](docs/godot-architecture.md).
+> **Blood to NIE jest język webowy.** To kompilowany język systemowy (LLVM) z własnym stosem natywnym (`pkg/ui`, `pkg/gpu`, `pkg/shader`, `pkg/audio`). Freestanding WebAssembly to tu jeden z backendów pod wygodny podgląd w przeglądarce — zobacz [`docs/godot-architecture.md`](docs/godot-architecture.md) i [`docs/native-host.md`](docs/native-host.md).
 
 > **Uwaga (pre-alpha):** Toolchain **Blood `0.0.26 (#9278c48e, store vintage #33f2e756)`** jest w fazie **pre-alpha** (brak gwarancji wstecznej kompatybilności przed `1.0`). Projekt nie używa `std.crypto`, `pkg/tls` ani nieaudytowanych zależności.
 
@@ -19,9 +20,9 @@ Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Tr
 ![Portal blood-engine](docs/screenshots/hub.png)
 
 ### Lab 3D — proceduralna generacja 3D w czystym Blood (`web/lab3d.html`, `M3D1`)
-| Teren / Woksele CSG / Ekstruzja / Prymitywy | `[5] Ruiny + Flora` + mostek `BLVL → 3D` |
+| Live CSG krater + `Fog3D` + celownik raycast (`[2]`) | `[5] Ruiny + Flora` + mostek `BLVL → 3D` |
 |---|---|
-| ![Lab 3D proceduralna generacja 3D](docs/screenshots/lab-3d.png) | ![Lab 3D Ruiny i Flora](docs/screenshots/lab-3d-ruins.png) |
+| ![Lab 3D Woksele CSG i Raycast](docs/screenshots/lab-3d-voxel-csg.png) | ![Lab 3D Ruiny i Flora](docs/screenshots/lab-3d-ruins.png) |
 
 ### Edytor poziomów `"BLVL"` v1 (`web/editor.html`)
 ![Edytor poziomów BLVL v1](docs/screenshots/level-editor.png)
@@ -51,16 +52,16 @@ Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Tr
 | Kompilator Blood | `blood 0.0.26 (#9278c48e, store vintage #33f2e756)` |
 | Moduły rdzenia (`caps: []`, zero `libm`) | **43 engine · 5 UI** (48 modułów: 2D + 3D) |
 | Importy hosta WASM | **0** (`IMPORTS: []`) we wszystkich 5 celach |
-| `lab3d.wasm` (`M3D1` + CSG + Ruiny + `BLVL → 3D`) | **52 310 B (51.1 KiB raw)** / **22 475 B (21.9 KiB gzip)** |
+| `lab3d.wasm` (`M3D1` + `Fog3D` + live CSG + Raycast + `BLVL → 3D`) | **60 045 B (58.6 KiB raw)** / **25 447 B (24.9 KiB gzip)** |
 | `physics_lab.wasm` (`PHY1` ABI v1 + `BUI1` Slider) | **76 155 B (74.4 KiB raw)** / **29 715 B (29.0 KiB gzip)** |
 | `sector_runner.wasm` (`RUN4` ABI v3) | **80 458 B (78.6 KiB raw)** / **31 904 B (31.2 KiB gzip)** |
 | `sektor_hs.wasm` (`BSL4` ABI v2) | **69 886 B (68.2 KiB raw)** / **25 979 B (25.4 KiB gzip)** |
 | `blood_engine.wasm` (Kampania / Deckbuilder) | **46 386 B (45.3 KiB raw)** / **18 042 B (17.6 KiB gzip)** |
-| Łączny rozmiar 5 celów WASM | **325 195 B (317.6 KiB raw)** / **128 115 B (125.1 KiB gzip)** |
-| Natywny host (`games/native-host/`, `pkg/ui`) | **1002K** stripped ELF x86-64 (`libc.so.6` w trybie headless) |
-| Testy Blood (`blood test`) | **121/121** (`engine` + `engine_ui` + 5 dem + `native_host` + `std.Tape` + `pkg/verify`) |
+| Łączny rozmiar 5 celów WASM | **332 930 B (325.1 KiB raw)** / **131 087 B (128.0 KiB gzip)** |
+| Natywny host (`games/native-host/`, `pkg/ui`) | **1004K** stripped ELF x86-64 (`libc.so.6` w trybie headless) |
+| Testy Blood (`blood test`) | **122/122** (`engine` + `engine_ui` + 5 dem + `native_host` + `std.Tape` + `pkg/verify`) |
 | Lint (`blood lint`) | **0 findings** (zero błędów, ostrzeżeń i porad `advice`) |
-| Smoke testy WASM / JS (Node.js) | `smoke.mjs` · `smoke-hs.mjs` · `smoke-runner.mjs` · `smoke-physics.mjs` · `smoke-3d.mjs` (5 trybów + JS→WASM `BLVL` FNV-1a) · `editor.js` |
+| Smoke testy WASM / JS (Node.js) | `smoke.mjs` · `smoke-hs.mjs` · `smoke-runner.mjs` · `smoke-physics.mjs` · `smoke-3d.mjs` (5 trybów + `BLVL` + `Fog3D`/Raycast/CSG) · `editor.js` |
 
 ## Struktura
 

@@ -20,7 +20,7 @@ blood build native_host.main --opt 2 -o games/native-host/native_host
 
 ## Zweryfikowany wynik (Ubuntu 24.04 headless, Blood `0.0.26`)
 
-- **Rozmiar binarki:** `1002K` (stripped ELF 64-bit LSB PIE, x86-64).
+- **Rozmiar binarki:** `1004K` (stripped ELF 64-bit LSB PIE, x86-64).
 - **Zależności dynamiczne (`ldd`):** wyłącznie `libc.so.6` (oraz `linux-vdso.so.1`, `ld-linux-x86-64.so.2`).
 - **Zachowanie bez nagłówków GUI:** `pkg/ui` automatycznie wykrywa brak nagłówków Wayland/XCB/xkbcommon na etapie kompilacji i linkuje czysto (bez wymuszania `-dev` w środowiskach headless/CI). Przy uruchomieniu wypisuje komunikat i zwraca kod wyjścia `2`:
   ```text

@@ -116,3 +116,42 @@ pub fn l3d_load_blvl(handle: u64, src: [u8]) -> u32 {
         }
     } ?? 0
 }
+
+@export("l3d_set_fog")
+pub fn l3d_set_fog(handle: u64, enabled: u32) -> u32 {
+    std.hot.try_with_box_mut<Lab3dSession, u32>(handle) { mut s =>
+        lab_3d.game.set_fog(mut s.state, enabled != 0)
+        lab_3d.game.encode_snapshot(s.state, mut s.snap_buf)
+        if s.state.fog_enabled { 1 } else { 0 }
+    } ?? 0
+}
+
+@export("l3d_raycast")
+pub fn l3d_raycast(handle: u64, sx_px: u32, sy_px: u32) -> u32 {
+    std.hot.try_with_box_mut<Lab3dSession, u32>(handle) { mut s =>
+        let hit = lab_3d.game.raycast_screen(mut s.state, sx_px.to_f32(), sy_px.to_f32())
+        lab_3d.game.encode_snapshot(s.state, mut s.snap_buf)
+        if hit { 1 } else { 0 }
+    } ?? 0
+}
+
+@export("l3d_hit_ptr")
+pub fn l3d_hit_ptr(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<Lab3dSession, u32>(handle) { s =>
+        let need: u64 = 10
+        if dst.len < need { return need.to_u32() }
+        for i in 0..need { dst[i] = s.state.hit_buf[i] }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("l3d_sculpt_at")
+pub fn l3d_sculpt_at(handle: u64, sx_px: u32, sy_px: u32, radius_cm: u32, place_mode: u32) -> u32 {
+    std.hot.try_with_box_mut<Lab3dSession, u32>(handle) { mut s =>
+        let changed = lab_3d.game.sculpt_at(mut s.state, sx_px.to_f32(), sy_px.to_f32(), radius_cm.to_f32() * 0.01, place_mode != 0)
+        lab_3d.game.encode_snapshot(s.state, mut s.snap_buf)
+        lab_3d.game.encode_raw_mesh(s.state, mut s.mesh_buf)
+        changed
+    } ?? 0
+}
+

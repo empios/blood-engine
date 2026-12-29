@@ -212,7 +212,7 @@ Magic: `0x4D334431`, ABI: `1`. Emitowany przez `engine.render3d.encode_3d_snapsh
 | `6` | `u32` | `naive_tris` | Liczba trójkątów bez cullingu (np. `solid * 12` dla wokseli) |
 | `7..8` | `u32` | `seed_lo`, `seed_hi` | 64-bitowy seed generatora |
 | `9..10` | `u32` | `crc_lo`, `crc_hi` | Suma kontrolna geometrii `Mesh3D` |
-| `11` | `u32` | `flags` | Zarezerwowane flagi diagnostyczne |
+| `11` | `u32` | `flags` | `bit 0 = Fog3D enabled`, `bit 1 = raycast hit active` |
 
 ### Rekord trójkąta (7 słów `u32` × `drawn_tris`)
 
@@ -220,6 +220,9 @@ Magic: `0x4D334431`, ABI: `1`. Emitowany przez `engine.render3d.encode_3d_snapsh
 
 Eksport surowej siatki do `.obj` (`encode_raw_mesh` w `lab_3d`):
 `[vert_count, tri_count, (x, y, z: f32) × vert_count, (i0, i1, i2: u32) × tri_count]`.
+
+Bufor trafienia raycastu (`l3d_hit_ptr`, 10 słów `u32`):
+`[hit_flag, dist: f32, tri_idx, px: f32, py: f32, pz: f32, nx: f32, ny: f32, nz: f32, carve_count]`.
 
 ---
 

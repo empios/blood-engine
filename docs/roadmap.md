@@ -36,9 +36,14 @@ Ten dokument uczciwie oddziela to, co **już działa w czystym Blood (`caps: []`
 - [x] **Mostek `BLVL → 3D`** (`MODE_RUINS = 4`, `MODE_BLVL = 5`, eksport `l3d_load_blvl`, przycisk `Importuj .blvl` i test krzyżowy FNV-1a JS → WASM w `web/smoke-3d.mjs`).
 
 ### `v0.16` — Natywny host, specyfikacja ABI i GitHub Pages *(zrobione)*
-- [x] **Natywny host (`games/native-host/`)** oparty o oficjalny stos Blood (`pkg/ui` + `pkg/ui/app`): konwertuje `M3D1` `ProjTri` do `ui.engine.TriInst` / `View.tris` (`1002K` stripped ELF, `libc.so.6` w trybie headless — zobacz [`docs/native-host.md`](native-host.md)).
+- [x] **Natywny host (`games/native-host/`)** oparty o oficjalny stos Blood (`pkg/ui` + `pkg/ui/app`): konwertuje `M3D1` `ProjTri` do `ui.engine.TriInst` / `View.tris` (`1004K` stripped ELF, `libc.so.6` w trybie headless — zobacz [`docs/native-host.md`](native-host.md)).
 - [x] **Publikacja dema na GitHub Pages** bezpośrednio z CI (`.github/workflows/ci.yml`, job `deploy-pages` po pushu na `main`).
 - [x] **Specyfikacja ABI** ([`docs/abi-spec.md`](abi-spec.md)) dla wszystkich 6 formatów (`PHY1`, `RUN4`, `BSL4`, `BUI1`, `BLVL`, `M3D1`) oraz legacy `BLOD`.
+
+### `v0.17` — Interaktywne 3D: Fog3D, ray-picking i live CSG *(zrobione)*
+- [x] **`screen_to_ray` + orientacja normalnych `ray_tri`** w [`engine/src/physics3d.blood`](../engine/src/physics3d.blood) (zero `libm`).
+- [x] **Mgła odległościowa `Fog3D`** (`default_fog`, `blend_fog`, `project_mesh_fog`) w [`engine/src/render3d.blood`](../engine/src/render3d.blood) z przełącznikiem `Mgła [F]`.
+- [x] **Żywy `VoxelGrid3D` i rzeźbienie CSG w czasie rzeczywistym** (`l3d_raycast`, `l3d_hit_ptr`, `l3d_sculpt_at`, `l3d_set_fog`): celownik raycast HUD, klik = krater sferyczny, Shift+klik = postawienie bursztynowego bloku (testowane w `blood test`, `smoke-3d.mjs`, `native_host` i przeglądarce).
 
 ## Przed `1.0`
 - [ ] **Natywne okno GUI na desktopie Linux/macOS/Windows** z nagłówkami Wayland/XCB/xkbcommon/Vulkan + podpięcie natywnego audio (`pkg/audio`) i obsługi myszy/orbity kamery w `games/native-host/`.

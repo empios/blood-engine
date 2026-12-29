@@ -3,6 +3,6 @@
   "game": "lab_3d",
   "target": "wasm32-unknown-unknown",
   "opt": "z",
-  "rawBytes": 52310,
-  "gzipBytes": 22475
+  "rawBytes": 60045,
+  "gzipBytes": 25447
 }

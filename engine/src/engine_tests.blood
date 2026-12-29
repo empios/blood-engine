@@ -1003,6 +1003,31 @@ test "voxel CSG carve_box/carve_sphere and procedural ruins + pine trees stay va
     assert m.tri_count() > 250 && m.indices_valid() && m.all_finite()
 }
 
+test "screen_to_ray aims through viewport center and Fog3D blends far colors smoothly" {
+    let target = engine.math3d.Vec3.new(0.0, 0.5, 0.0)
+    let cam = engine.math3d.Camera3D {
+        pos: engine.math3d.orbit_eye(target, 0.65, 0.5, 16.0)
+        target
+        fov_rad: 0.92
+        aspect: 1280.0 / 720.0
+        near: 0.25
+        far: 160.0
+    }
+    let ray = engine.physics3d.screen_to_ray(cam, 640.0, 360.0, 1280.0, 720.0)
+    let sp = engine.physics3d.Sphere3D.new(target, 1.0)
+    assert engine.physics3d.ray_sphere(ray, sp, 40.0, 1) is .Some(hit) && std.f32.abs(hit.dist - 15.0) < 0.2
+
+    // Fog leaves near colors untouched and pulls far colors toward fog_color
+    let fog = engine.render3d.default_fog()
+    let base: u32 = 0xE2A03FFF
+    assert engine.render3d.blend_fog(base, 8.0, fog) == base
+    let faded = engine.render3d.blend_fog(base, 44.0, fog)
+    assert faded != base && (faded & 0xFF) == 0xFF
+    let r0 = (base >> 24) & 0xFF
+    let r1 = (faded >> 24) & 0xFF
+    assert r1 < r0
+}
+
 
 
 
