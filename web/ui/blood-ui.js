@@ -1,80 +1,84 @@
-// BloodUI v2.0 — Quiet-precision Canvas 2D + DOM UI library for blood-engine.
+// BloodUI v3.0 — Diegetic tactical Canvas 2D + DOM UI library for blood-engine.
 // Matches pure Blood `engine_ui` (ui/src/*.blood) themes, layout math, and BUI1 draw lists.
 
 export const BUI_MAGIC = 0x42554931; // "BUI1"
 
 export const BUI_THEMES = {
-  obsidian: {
-    name: "Obsidian",
+  bsl4: {
+    name: "BSL-4",
+    bgVoid: "#080c0a",
+    bgPanel: "rgba(13, 19, 17, 0.88)",
+    bgElevated: "#161f1b",
+    track: "rgba(255, 255, 255, 0.08)",
+    edge: "rgba(210, 224, 212, 0.16)",
+    bracket: "#e2a03f",
+    specular: "rgba(235, 230, 214, 0.1)",
+    text: "#ebe6d6",
+    muted: "#9aa898",
+    brass: "#d9b46c",
+    accent: "#e2a03f",
+    ap: "#e2a03f",
+    ok: "#4bc48a",
+    warn: "#e2a03f",
+    danger: "#d4423b",
+    bio: "#5ec29f",
+  },
+  amber: {
+    name: "Amber CRT",
+    bgVoid: "#0c0a07",
+    bgPanel: "rgba(20, 16, 11, 0.9)",
+    bgElevated: "#1f1911",
+    track: "rgba(242, 205, 140, 0.1)",
+    edge: "rgba(242, 205, 140, 0.2)",
+    bracket: "#efaa3e",
+    specular: "rgba(245, 230, 200, 0.1)",
+    text: "#f5e6c8",
+    muted: "#b5a07d",
+    brass: "#efaa3e",
+    accent: "#efaa3e",
+    ap: "#f8c873",
+    ok: "#78b865",
+    warn: "#efaa3e",
+    danger: "#d94f3d",
+    bio: "#8db86c",
+  },
+  signal: {
+    name: "Signal",
     bgVoid: "#09090b",
-    bgPanel: "rgba(17, 17, 19, 0.88)",
-    bgElevated: "#18181b",
-    track: "#27272a",
-    edge: "rgba(255, 255, 255, 0.11)",
-    specular: "rgba(255, 255, 255, 0.08)",
-    text: "#f4f4f5",
-    muted: "#a1a1aa",
-    brass: "#d4d4d8",
-    accent: "#f4f4f5",
-    ap: "#e4e4e7",
-    ok: "#30a46c",
-    warn: "#e5a000",
+    bgPanel: "rgba(16, 15, 18, 0.9)",
+    bgElevated: "#1b191e",
+    track: "rgba(255, 255, 255, 0.08)",
+    edge: "rgba(244, 240, 232, 0.16)",
+    bracket: "#e5484d",
+    specular: "rgba(242, 238, 230, 0.09)",
+    text: "#f2eee6",
+    muted: "#a39d94",
+    brass: "#d4d0c8",
+    accent: "#e5484d",
+    ap: "#e5484d",
+    ok: "#46b57e",
+    warn: "#e09f2d",
     danger: "#e5484d",
-    bio: "#4cc38a",
+    bio: "#46b57e",
   },
   paper: {
     name: "Paper",
-    bgVoid: "#f4f4f5",
-    bgPanel: "rgba(255, 255, 255, 0.94)",
-    bgElevated: "#f4f4f5",
-    track: "#e4e4e7",
-    edge: "rgba(9, 9, 11, 0.12)",
+    bgVoid: "#efede6",
+    bgPanel: "rgba(250, 248, 243, 0.95)",
+    bgElevated: "#e6e2d8",
+    track: "rgba(20, 24, 20, 0.12)",
+    edge: "rgba(20, 24, 20, 0.22)",
+    bracket: "#9e2421",
     specular: "rgba(255, 255, 255, 0.9)",
-    text: "#09090b",
-    muted: "#52525b",
-    brass: "#3f3f46",
-    accent: "#09090b",
-    ap: "#18181b",
-    ok: "#16a34a",
-    warn: "#d97706",
-    danger: "#dc2626",
-    bio: "#16a34a",
-  },
-  graphite: {
-    name: "Graphite",
-    bgVoid: "#100f0e",
-    bgPanel: "rgba(23, 22, 20, 0.9)",
-    bgElevated: "#201e1b",
-    track: "#2d2a25",
-    edge: "rgba(245, 235, 218, 0.12)",
-    specular: "rgba(245, 235, 218, 0.07)",
-    text: "#f3ede2",
-    muted: "#a89f91",
-    brass: "#dfd6c6",
-    accent: "#d97736",
-    ap: "#dfa330",
-    ok: "#5aa36d",
-    warn: "#dfa330",
-    danger: "#d95040",
-    bio: "#7fa865",
-  },
-  moss: {
-    name: "Moss",
-    bgVoid: "#080b0a",
-    bgPanel: "rgba(15, 20, 18, 0.9)",
-    bgElevated: "#161d1a",
-    track: "#212c27",
-    edge: "rgba(215, 238, 226, 0.12)",
-    specular: "rgba(215, 238, 226, 0.07)",
-    text: "#edf3ef",
-    muted: "#98a89f",
-    brass: "#cfe0d6",
-    accent: "#4cc38a",
-    ap: "#d5e2da",
-    ok: "#4cc38a",
-    warn: "#deb041",
-    danger: "#e5534b",
-    bio: "#4cc38a",
+    text: "#141816",
+    muted: "#515852",
+    brass: "#78350f",
+    accent: "#9e2421",
+    ap: "#9e2421",
+    ok: "#15803d",
+    warn: "#b45309",
+    danger: "#9e2421",
+    bio: "#15803d",
   },
 };
 
@@ -82,7 +86,7 @@ export const FONT_DISPLAY = '"Chakra Petch", ui-sans-serif, system-ui, sans-seri
 export const FONT_SANS = '"Saira", ui-sans-serif, system-ui, sans-serif';
 export const FONT_MONO = '"Kode Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
-// 20 crisp single-weight 1.6px vector icons (Lucide / Phosphor discipline, 0..24 viewBox).
+// 20 crisp single-weight 1.65px vector icons (0..24 viewBox).
 const ICON_PATHS = {
   hp: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>',
@@ -113,65 +117,67 @@ export function iconSvg(name, size = 16, stroke = "currentColor") {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }
 
-export function drawIcon(ctx, name, cx, cy, size = 15, color = "#f4f4f5") {
+export function drawIcon(ctx, name, cx, cy, size = 15, color = "#ebe6d6") {
   const s = size / 24;
   ctx.save();
   ctx.translate(cx - size * 0.5, cy - size * 0.5);
   ctx.scale(s, s);
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
-  ctx.lineWidth = 2.0;
+  ctx.lineWidth = 1.85;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.beginPath();
   switch (name) {
     case "hp":
-      ctx.moveTo(12, 20.5);
-      ctx.bezierCurveTo(4.5, 15.5, 3, 10.5, 6.2, 6.8);
-      ctx.bezierCurveTo(8.5, 4.3, 10.9, 5.1, 12, 7.2);
-      ctx.bezierCurveTo(13.1, 5.1, 15.5, 4.3, 17.8, 6.8);
-      ctx.bezierCurveTo(21, 10.5, 19.5, 15.5, 12, 20.5);
-      ctx.stroke();
-      break;
-    case "ammo":
-      ctx.roundRect(7, 8, 4, 12, 1);
-      ctx.roundRect(13, 8, 4, 12, 1);
-      ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(7.5, 8); ctx.lineTo(9, 4); ctx.lineTo(10.5, 8);
-      ctx.moveTo(13.5, 8); ctx.lineTo(15, 4); ctx.lineTo(16.5, 8);
-      ctx.stroke();
-      break;
-    case "shield":
-      ctx.moveTo(12, 3); ctx.lineTo(5, 6); ctx.lineTo(5, 12);
-      ctx.lineTo(12, 21); ctx.lineTo(19, 12); ctx.lineTo(19, 6);
-      ctx.closePath();
+      ctx.moveTo(12, 20.5);
+      ctx.bezierCurveTo(5.5, 16, 2.5, 12.2, 2.5, 8.6);
+      ctx.arc(7, 8.2, 4.5, Math.PI, 0, false);
+      ctx.arc(17, 8.2, 4.5, Math.PI, 0, false);
+      ctx.bezierCurveTo(21.5, 12.2, 18.5, 16, 12, 20.5);
       ctx.stroke();
       break;
     case "power":
-      ctx.moveTo(13, 2); ctx.lineTo(4, 14); ctx.lineTo(11, 14);
+      ctx.beginPath();
+      ctx.moveTo(13, 2); ctx.lineTo(4, 13.5); ctx.lineTo(11, 13.5);
       ctx.lineTo(10, 22); ctx.lineTo(20, 10); ctx.lineTo(13, 10);
+      ctx.closePath(); ctx.stroke();
+      break;
+    case "ammo":
+      ctx.strokeRect(7, 8, 4, 12);
+      ctx.beginPath(); ctx.moveTo(7.3, 8); ctx.lineTo(9, 4); ctx.lineTo(10.7, 8); ctx.stroke();
+      ctx.strokeRect(13, 8, 4, 12);
+      ctx.beginPath(); ctx.moveTo(13.3, 8); ctx.lineTo(15, 4); ctx.lineTo(16.7, 8); ctx.stroke();
+      break;
+    case "medkit":
+      ctx.strokeRect(3, 7, 18, 13);
+      ctx.strokeRect(8.5, 3.5, 7, 3.5);
+      ctx.beginPath(); ctx.moveTo(12, 10.5); ctx.lineTo(12, 16.5); ctx.moveTo(9, 13.5); ctx.lineTo(15, 13.5); ctx.stroke();
+      break;
+    case "shield":
+      ctx.beginPath();
+      ctx.moveTo(12, 21.5);
+      ctx.lineTo(4.5, 16);
+      ctx.lineTo(4.5, 6);
+      ctx.lineTo(12, 2.5);
+      ctx.lineTo(19.5, 6);
+      ctx.lineTo(19.5, 16);
       ctx.closePath();
       ctx.stroke();
       break;
     case "bio":
-      ctx.arc(12, 7.5, 3.4, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(12, 12, 2.2, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(12, 7.5, 3.4, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.arc(8.1, 14.25, 3.4, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.arc(15.9, 14.25, 3.4, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(12, 12, 1.8, 0, Math.PI * 2); ctx.fill();
       break;
-    case "medkit":
-      ctx.roundRect(3, 7, 18, 13, 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(12, 10.5); ctx.lineTo(12, 16.5);
-      ctx.moveTo(9, 13.5); ctx.lineTo(15, 13.5);
-      ctx.stroke();
+    case "noise":
+      ctx.beginPath(); ctx.moveTo(4, 9); ctx.lineTo(8, 9); ctx.lineTo(12, 5.5); ctx.lineTo(12, 18.5); ctx.lineTo(8, 15); ctx.lineTo(4, 15); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(12.5, 12, 4, -0.7, 0.7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(12.5, 12, 7.5, -0.75, 0.75); ctx.stroke();
       break;
     default:
-      ctx.arc(12, 12, 8.5, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(12, 12, 8.5, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.arc(12, 12, 2.2, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
@@ -198,7 +204,7 @@ export async function loadUiAssets(basePath = "./assets/ui") {
       )
     );
   } catch {
-    // Clean vector surfaces render without raster dependency.
+    // Crisp vector hardware renders without raster dependency.
   }
   return out;
 }
@@ -234,157 +240,287 @@ export function drawNineSlice(ctx, img, x, y, w, h, slicePx = 34, dstSlicePx = 1
   return true;
 }
 
+function traceChamferRect(ctx, x, y, w, h, cut = 9) {
+  const c = Math.min(cut, w * 0.25, h * 0.25);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w - c, y);
+  ctx.lineTo(x + w, y + c);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x + c, y + h);
+  ctx.lineTo(x, y + h - c);
+  ctx.closePath();
+}
+
 export class BloodCanvasUI {
-  constructor(assets = null, themeKey = "obsidian") {
+  constructor(assets = null, themeKey = "bsl4") {
     this.assets = assets;
-    this.theme = BUI_THEMES[themeKey] || BUI_THEMES.obsidian;
+    this.theme = BUI_THEMES[themeKey] || BUI_THEMES.bsl4;
   }
 
   setTheme(themeKey) {
-    this.theme = BUI_THEMES[themeKey] || BUI_THEMES.obsidian;
+    this.theme = BUI_THEMES[themeKey] || BUI_THEMES.bsl4;
   }
 
   setAssets(assets) {
     this.assets = assets;
   }
 
-  /** Quiet rounded surface with hairline border & subtle top specular edge (21st.dev craft). */
-  panel(ctx, x, y, w, h, { radius = 10, accentBorder = null, nineSlice = false } = {}) {
-    if (nineSlice && this.assets?.images?.panelFrame) {
-      drawNineSlice(ctx, this.assets.images.panelFrame, x, y, w, h, 34, 14);
-      return;
-    }
+  /** Chamfered bulkhead panel with L-shaped corner brackets and top specular bevel. */
+  panel(ctx, x, y, w, h, { chamfer = 10, accentBorder = null, brackets = true, header = null, headerColor = null } = {}) {
     ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, radius);
+    traceChamferRect(ctx, x, y, w, h, chamfer);
     ctx.fillStyle = this.theme.bgPanel;
     ctx.fill();
     ctx.strokeStyle = accentBorder || this.theme.edge;
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Subtle top specular inner edge
+    // Subtle top specular hairline
     ctx.beginPath();
-    ctx.moveTo(x + radius, y + 0.5);
-    ctx.lineTo(x + w - radius, y + 0.5);
+    ctx.moveTo(x + 1, y + 0.5);
+    ctx.lineTo(x + w - chamfer - 1, y + 0.5);
     ctx.strokeStyle = this.theme.specular;
     ctx.lineWidth = 1;
     ctx.stroke();
+
+    // Crisp L-shaped reticle corner brackets (top-left & bottom-right)
+    if (brackets) {
+      const b = 9;
+      ctx.strokeStyle = accentBorder || this.theme.bracket;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, y + b); ctx.lineTo(x + 0.5, y + 0.5); ctx.lineTo(x + b, y + 0.5);
+      ctx.moveTo(x + w - 0.5, y + h - b); ctx.lineTo(x + w - 0.5, y + h - 0.5); ctx.lineTo(x + w - b, y + h - 0.5);
+      ctx.stroke();
+    }
+
+    // Optional docked tactical bezel header
+    if (header) {
+      ctx.beginPath();
+      ctx.moveTo(x + 1, y + 22);
+      ctx.lineTo(x + w - 1, y + 22);
+      ctx.strokeStyle = this.theme.edge;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = headerColor || this.theme.muted;
+      ctx.font = `600 10.5px ${FONT_DISPLAY}`;
+      ctx.textAlign = "left";
+      ctx.fillText(header.toUpperCase(), x + 10, y + 14.5);
+      ctx.fillStyle = headerColor || this.theme.bracket;
+      ctx.fillRect(x + w - chamfer - 12, y + 8, 5, 5);
+    }
     ctx.restore();
   }
 
-  bar(ctx, x, y, w, h, ratio, color, { label = "", valueText = "", icon = null } = {}) {
+  /** Segmented slanted power-cell gauge (optional ghost trail). */
+  bar(ctx, x, y, w, h, ratio, color, { label = "", valueText = "", icon = null, segments = 20, ghostRatio = 0 } = {}) {
     const r = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
-    const headOffset = label || icon || valueText ? 18 : 0;
-    if (icon) drawIcon(ctx, icon, x + 6, y + 6, 12, this.theme.muted);
+    const gr = Math.max(r, Math.min(1, Number.isFinite(ghostRatio) ? ghostRatio : 0));
+    const headOffset = label || icon || valueText ? 17 : 0;
+    if (icon) drawIcon(ctx, icon, x + 6, y + 5, 12, this.theme.muted);
     if (label) {
-      ctx.font = `500 11px ${FONT_SANS}`;
+      ctx.font = `600 11px ${FONT_DISPLAY}`;
       ctx.textAlign = "left";
       ctx.fillStyle = this.theme.muted;
-      ctx.fillText(label, x + (icon ? 18 : 0), y + 10);
+      ctx.fillText(label.toUpperCase(), x + (icon ? 18 : 0), y + 9.5);
     }
     if (valueText) {
-      ctx.font = `500 11px ${FONT_MONO}`;
+      ctx.font = `600 11.5px ${FONT_MONO}`;
       ctx.textAlign = "right";
       ctx.fillStyle = this.theme.text;
-      ctx.fillText(valueText, x + w, y + 10);
+      ctx.fillText(valueText, x + w, y + 9.5);
     }
     const by = y + headOffset;
-    const bh = Math.max(6, Math.min(10, h - headOffset));
+    const bh = Math.max(7, Math.min(11, h - headOffset));
+    const gap = 2.5;
+    const sw = (w - gap * (segments - 1)) / segments;
+    const lit = Math.round(r * segments);
+    const ghostLit = Math.round(gr * segments);
     ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(x, by, w, bh, bh * 0.5);
-    ctx.fillStyle = this.theme.track;
-    ctx.fill();
-    const fillW = Math.round(w * r);
-    if (fillW > 0) {
+    for (let i = 0; i < segments; i++) {
+      const cx = x + i * (sw + gap);
+      const skew = 2.5;
       ctx.beginPath();
-      ctx.roundRect(x, by, Math.max(bh, fillW), bh, bh * 0.5);
-      ctx.fillStyle = color;
+      ctx.moveTo(cx + skew, by);
+      ctx.lineTo(cx + sw + skew * 0.2, by);
+      ctx.lineTo(cx + sw - skew * 0.8, by + bh);
+      ctx.lineTo(cx, by + bh);
+      ctx.closePath();
+      if (i < lit) {
+        ctx.fillStyle = color;
+      } else if (i < ghostLit) {
+        ctx.fillStyle = "rgba(212, 66, 59, 0.35)";
+      } else {
+        ctx.fillStyle = this.theme.track;
+      }
       ctx.fill();
     }
     ctx.restore();
   }
 
+  /** Live bio-monitor ECG oscilloscope line. */
+  ecg(ctx, x, y, w, h, timeMs, ratio = 1, color = null) {
+    const lineCol = color || (ratio <= 0.3 ? this.theme.danger : ratio <= 0.6 ? this.theme.warn : this.theme.ok);
+    const bpmScale = ratio <= 0.3 ? 1.9 : ratio <= 0.6 ? 1.35 : 0.95;
+    const mid = y + h * 0.56;
+    const amp = h * 0.42;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    // Subtle center baseline
+    ctx.strokeStyle = this.theme.edge;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, mid);
+    ctx.lineTo(x + w, mid);
+    ctx.stroke();
+    // Heartbeat waveform
+    ctx.strokeStyle = lineCol;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    const speed = (timeMs * 0.0014 * bpmScale) % 1;
+    for (let px = 0; px <= w; px += 2) {
+      const phase = ((px / 88) - speed + 10) % 1;
+      let dy = 0;
+      if (phase > 0.14 && phase < 0.2) dy = -0.18 * Math.sin(((phase - 0.14) / 0.06) * Math.PI);
+      else if (phase > 0.26 && phase < 0.29) dy = 0.25;
+      else if (phase >= 0.29 && phase < 0.33) dy = -1.0;
+      else if (phase >= 0.33 && phase < 0.37) dy = 0.55;
+      else if (phase > 0.44 && phase < 0.54) dy = -0.26 * Math.sin(((phase - 0.44) / 0.1) * Math.PI);
+      const yy = mid + dy * amp;
+      if (px === 0) ctx.moveTo(x + px, yy);
+      else ctx.lineTo(x + px, yy);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Tilted shell-rack ammo pip strip. */
   ledStrip(ctx, x, y, w, h, lit, total, color) {
     const gap = 4;
-    const ph = Math.min(6, h);
-    const py = y + Math.floor((h - ph) * 0.5);
-    const pw = Math.max(4, (w - gap * (total - 1)) / Math.max(1, total));
+    const pw = Math.max(5, (w - gap * (total - 1)) / Math.max(1, total));
+    const skew = 2.5;
     for (let i = 0; i < total; i++) {
+      const px = x + i * (pw + gap);
       ctx.beginPath();
-      ctx.roundRect(x + i * (pw + gap), py, pw, ph, ph * 0.5);
+      ctx.moveTo(px + skew, y);
+      ctx.lineTo(px + pw + skew, y);
+      ctx.lineTo(px + pw, y + h);
+      ctx.lineTo(px, y + h);
+      ctx.closePath();
       ctx.fillStyle = i < lit ? color : this.theme.track;
       ctx.fill();
     }
   }
 
+  /** Chamfered recessed weapon/inventory bay. */
   slot(ctx, x, y, size, icon, qty = null, hotkey = null, active = false) {
     ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(x, y, size, size, 8);
+    traceChamferRect(ctx, x, y, size, size, 7);
     ctx.fillStyle = active ? this.theme.bgElevated : this.theme.bgVoid;
     ctx.fill();
     ctx.strokeStyle = active ? this.theme.accent : this.theme.edge;
     ctx.lineWidth = active ? 1.5 : 1;
     ctx.stroke();
+    if (active) {
+      ctx.fillStyle = this.theme.accent;
+      ctx.fillRect(x + 2, y + 2, 10, 2);
+    }
     ctx.restore();
 
     if (icon) drawIcon(ctx, icon, x + size * 0.5, y + size * 0.5, Math.round(size * 0.36), active ? this.theme.text : this.theme.muted);
     if (hotkey) {
-      ctx.font = `500 10px ${FONT_MONO}`;
+      ctx.font = `600 10px ${FONT_MONO}`;
       ctx.textAlign = "left";
-      ctx.fillStyle = this.theme.muted;
-      ctx.fillText(hotkey, x + 7, y + 14);
+      ctx.fillStyle = active ? this.theme.accent : this.theme.muted;
+      ctx.fillText(hotkey, x + 6, y + 13);
     }
     if (qty !== null) {
-      ctx.font = `500 10px ${FONT_MONO}`;
+      ctx.font = `600 10px ${FONT_MONO}`;
       ctx.textAlign = "right";
       ctx.fillStyle = this.theme.text;
-      ctx.fillText(String(qty), x + size - 7, y + size - 7);
+      ctx.fillText(String(qty), x + size - 7, y + size - 6);
     }
   }
 
+  /** Crisp angular tactical tag (no round SaaS pill). */
   badge(ctx, x, y, text, color) {
-    ctx.font = `500 10.5px ${FONT_SANS}`;
-    const tw = ctx.measureText(text).width;
+    const label = text.toUpperCase();
+    ctx.font = `700 10px ${FONT_DISPLAY}`;
+    const tw = ctx.measureText(label).width;
     const bw = tw + 16;
     ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(x, y, bw, 20, 10);
+    traceChamferRect(ctx, x, y, bw, 20, 4);
     ctx.fillStyle = this.theme.bgElevated;
     ctx.fill();
-    ctx.strokeStyle = this.theme.edge;
+    ctx.strokeStyle = color;
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.restore();
     ctx.textAlign = "left";
     ctx.fillStyle = color;
-    ctx.fillText(text, x + 8, y + 13.5);
+    ctx.fillText(label, x + 8, y + 13.5);
   }
 
-  minimap(ctx, x, y, w, h, tiles, mapW, mapH, px, py, exitX, exitY, exitOpen) {
-    this.panel(ctx, x, y, w, h, { radius: 10 });
-    const pad = 10;
-    const cw = (w - pad * 2) / mapW;
-    const ch = (h - pad * 2) / mapH;
+  /** Integrated radar minimap with docked bezel header and live sweep cone. */
+  minimap(ctx, x, y, w, h, tiles, mapW, mapH, px, py, exitX, exitY, exitOpen, { title = null, sweepTime = 0 } = {}) {
+    const headH = title ? 22 : 0;
+    this.panel(ctx, x, y, w, h, { chamfer: 8, header: title, headerColor: exitOpen ? this.theme.ok : this.theme.muted });
+    const pad = 8;
+    const ix = x + pad;
+    const iy = y + headH + pad;
+    const iw = w - pad * 2;
+    const ih = h - headH - pad * 2;
+    const cw = iw / mapW;
+    const ch = ih / mapH;
+
+    // Crosshair tactical grid
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ix, iy, iw, ih);
+    ctx.clip();
+    ctx.strokeStyle = this.theme.edge;
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(ix + iw * 0.5, iy); ctx.lineTo(ix + iw * 0.5, iy + ih);
+    ctx.moveTo(ix, iy + ih * 0.5); ctx.lineTo(ix + iw, iy + ih * 0.5);
+    ctx.stroke();
+
     for (let ty = 0; ty < mapH; ty++) {
       for (let tx = 0; tx < mapW; tx++) {
         const raw = tiles[ty * mapW + tx] || 0;
         const tid = raw & 0xf;
         if (tid === 1) continue;
-        ctx.fillStyle = tid === 2 ? "rgba(76, 195, 138, 0.35)" : tid === 3 ? (exitOpen ? this.theme.ok : this.theme.danger) : this.theme.track;
-        ctx.fillRect(x + pad + tx * cw, y + pad + ty * ch, Math.ceil(cw), Math.ceil(ch));
+        ctx.fillStyle = tid === 2 ? "rgba(94, 194, 159, 0.35)" : tid === 3 ? (exitOpen ? this.theme.ok : this.theme.danger) : this.theme.track;
+        ctx.fillRect(ix + tx * cw, iy + ty * ch, Math.ceil(cw), Math.ceil(ch));
       }
     }
-    // Exit marker
+
+    // Optional live sonar sweep line
+    if (sweepTime > 0) {
+      const ang = (sweepTime * 0.0018) % (Math.PI * 2);
+      const cx = ix + px * cw;
+      const cy = iy + py * ch;
+      const r = Math.max(iw, ih) * 0.65;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, ang - 0.5, ang);
+      ctx.closePath();
+      ctx.fillStyle = exitOpen ? "rgba(75, 196, 138, 0.16)" : "rgba(226, 160, 63, 0.13)";
+      ctx.fill();
+    }
+
+    // Exit beacon
     ctx.fillStyle = exitOpen ? this.theme.ok : this.theme.danger;
-    ctx.fillRect(x + pad + exitX * cw, y + pad + exitY * ch, Math.max(4, cw), Math.max(4, ch));
+    ctx.fillRect(ix + exitX * cw, iy + exitY * ch, Math.max(5, cw), Math.max(5, ch));
     // Player beacon
     ctx.fillStyle = this.theme.text;
     ctx.beginPath();
-    ctx.arc(x + pad + px * cw, y + pad + py * ch, 3, 0, Math.PI * 2);
+    ctx.arc(ix + px * cw, iy + py * ch, 3, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
 }
 
@@ -411,7 +547,7 @@ export function createToastBus(containerEl) {
   return {
     push(message, { tone = "neutral", durationMs = 2600, icon = "eye" } = {}) {
       if (!containerEl) return;
-      const col = tone === "danger" ? "var(--bui-danger)" : tone === "warn" ? "var(--bui-warn)" : tone === "ok" ? "var(--bui-ok)" : "var(--bui-text-secondary)";
+      const col = tone === "danger" ? "var(--bui-danger-fg)" : tone === "warn" ? "var(--bui-warn-fg)" : tone === "ok" ? "var(--bui-ok-fg)" : "var(--bui-accent-fg)";
       const el = document.createElement("div");
       el.className = "bui-toast";
       el.id = `bui-toast-${++seq}`;

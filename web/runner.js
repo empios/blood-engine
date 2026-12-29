@@ -75,7 +75,7 @@ class SectorRunnerHost {
     this.toastText = "";
     this.toastTimer = 0;
     this.lastTs = 0;
-    this.cui = new BloodCanvasUI(null, "obsidian");
+    this.cui = new BloodCanvasUI(null, "bsl4");
   }
 
   async init() {
@@ -611,28 +611,33 @@ class SectorRunnerHost {
 
     ctx.restore();
 
-    // 8. Screen-space diegetic HUD powered by BloodCanvasUI v2.0 (quiet frosted obsidian + minimap)
+    // 8. Screen-space diegetic HUD powered by BloodCanvasUI v3.0 (BSL-4 RIG + ECG + radar minimap)
     const cui = this.cui;
     const th = cui.theme;
-    cui.panel(ctx, 16, 16, 336, 110, { radius: 10 });
-    cui.bar(ctx, 32, 30, 304, 28, s.hp / 100, s.hp <= 30 ? th.danger : th.ok, {
+    const nowMs = performance.now();
+    const hpCol = s.hp <= 30 ? th.danger : s.hp <= 60 ? th.warn : th.ok;
+    cui.panel(ctx, 16, 16, 356, 146, { header: "OPERATOR // RIG-04" });
+    cui.bar(ctx, 30, 48, 326, 28, s.hp / 100, hpCol, {
       label: "Zdrowie operatywy",
       valueText: `${s.hp} / 100`,
       icon: "hp",
+      segments: 20,
     });
-    cui.ledStrip(ctx, 32, 68, 152, 12, s.reload > 0 ? 0 : s.ammo, 8, s.reload > 0 ? th.warn : th.text);
-    ctx.font = `500 11px ${FONT_MONO}`;
+    cui.ecg(ctx, 30, 82, 198, 28, nowMs, s.hp / 100, hpCol);
+    cui.badge(ctx, 238, 86, s.hp <= 30 ? "KRYTYCZNY" : s.hp <= 60 ? "UWAGA" : "STABILNY", hpCol);
+    cui.ledStrip(ctx, 30, 120, 152, 11, s.reload > 0 ? 0 : s.ammo, 8, s.reload > 0 ? th.warn : th.accent);
+    ctx.font = `600 11px ${FONT_MONO}`;
     ctx.textAlign = "right";
     ctx.fillStyle = s.reload > 0 ? th.warn : th.muted;
-    ctx.fillText(s.reload > 0 ? "Przeładowanie…" : `Ammo ${s.ammo}/8`, 336, 78);
+    ctx.fillText(s.reload > 0 ? "PRZEŁADOWANIE…" : `AMMO ${s.ammo}/8`, 356, 129.5);
     ctx.textAlign = "left";
     ctx.fillStyle = th.text;
-    ctx.fillText(`Rdzenie ${s.cores}/3 · Fala ${s.wave}`, 32, 106);
+    ctx.fillText(`RDZENIE ${s.cores}/3 · FALA ${s.wave}`, 30, 150);
     ctx.textAlign = "right";
     ctx.fillStyle = th.muted;
-    ctx.fillText(`Wynik ${s.score}`, 336, 106);
+    ctx.fillText(`WYNIK ${s.score}`, 356, 150);
 
-    // Live procedural minimap (bottom-right corner) showing rooms, hazards, player, and airlock!
+    // Integrated radar minimap (bottom-right) with docked bezel header & live sweep cone
     let ex = s.mapW - 2;
     let ey = Math.floor(s.mapH * 0.5);
     for (let i = 0; i < s.tiles.length; i++) {
@@ -642,17 +647,19 @@ class SectorRunnerHost {
         break;
       }
     }
-    cui.minimap(ctx, W - 188, H - 124, 172, 108, s.tiles, s.mapW, s.mapH, s.px / ts, s.py / ts, ex, ey, s.exitOpen);
-    cui.badge(ctx, W - 188, H - 150, s.exitOpen ? "Śluza otwarta" : "Mapa sektora", s.exitOpen ? th.ok : th.muted);
+    cui.minimap(ctx, W - 208, H - 150, 192, 134, s.tiles, s.mapW, s.mapH, s.px / ts, s.py / ts, ex, ey, s.exitOpen, {
+      title: s.exitOpen ? "ŚLUZA OTWARTA" : "MINIMAPA // S01",
+      sweepTime: nowMs,
+    });
 
     if (this.toastTimer > 0 && this.toastText) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, this.toastTimer);
-      cui.panel(ctx, W - 266, 16, 250, 38, { radius: 8, accentBorder: th.edge });
-      ctx.font = `500 12px ${FONT_MONO}`;
+      cui.panel(ctx, W - 276, 16, 260, 40, { chamfer: 6, accentBorder: th.accent });
+      ctx.font = `600 11.5px ${FONT_MONO}`;
       ctx.textAlign = "center";
       ctx.fillStyle = th.text;
-      ctx.fillText(this.toastText, W - 141, 39);
+      ctx.fillText(this.toastText.toUpperCase(), W - 146, 40);
       ctx.restore();
     }
 
