@@ -3,6 +3,14 @@
 // ColliderPool raycasts, Camera2D, TweenPool, Particle.SoA, ReplayTape, shadows, spatial audio, SaveBuf.
 import { HorrorAudio } from "./audio.js";
 import { BloodCanvasUI, loadUiAssets } from "./ui/blood-ui.js";
+import {
+  createBunkerAtlas,
+  drawBunkerWorld,
+  drawPickupSprite,
+  drawZombieSprite,
+  drawOperativeSprite,
+  drawWorldAtmosphere,
+} from "./runner-art.js";
 
 const SNAP_MAGIC = 0x52554e34; // "RUN4"
 const CLIP_NAMES = ["IDLE", "WALK", "SHOOT", "HURT", "RELOAD"];
@@ -76,6 +84,12 @@ class SectorRunnerHost {
     this.toastTimer = 0;
     this.lastTs = 0;
     this.cui = new BloodCanvasUI(null, "bsl4");
+    this.atlas = null;
+    this.decals = [];
+    this.shells = [];
+    this.lastSeed = null;
+    this.lastShootFrame = -1;
+    this.zombieHpMap = [];
   }
 
   async init() {
@@ -422,9 +436,61 @@ class SectorRunnerHost {
   _render() {
     const ctx = this.ctx;
     const s = this.snap;
+    const nowMs = performance.now();
     ctx.fillStyle = PAL.void;
     ctx.fillRect(0, 0, W, H);
     if (!s) return;
+
+    const ts = s.tileSize;
+    if (!this.atlas || this.atlas.size !== Math.max(48, Math.round(ts))) {
+      this.atlas = createBunkerAtlas(ts);
+    }
+
+    // Reset decals & shell casings on new map seed
+    if (this.lastSeed !== s.seedLo) {
+      this.lastSeed = s.seedLo;
+      this.decals = [];
+      this.shells = [];
+      this.zombieHpMap = [];
+    }
+
+    // Spawn persistent ichor/blood decals when enemies are wounded or killed
+    for (let i = 0; i < s.zombies.length; i++) {
+      const z = s.zombies[i];
+      const prev = this.zombieHpMap[i];
+      if (prev && prev.active && (!z.active || z.hp < prev.hp)) {
+        const col = z.kind === 2 ? "#591815" : z.kind === 1 ? "#5a5418" : "#2f441d";
+        const rx = !z.active ? 13 + (i % 5) * 1.5 : 6 + (i % 3) * 1.5;
+        this.decals.push({ x: z.x, y: z.y, rx, ry: rx * 0.72, rot: (i * 1.3 + nowMs * 0.001) % Math.PI, col, alpha: !z.active ? 0.65 : 0.48 });
+        if (this.decals.length > 64) this.decals.shift();
+      }
+      this.zombieHpMap[i] = { active: z.active, hp: z.hp };
+    }
+
+    // Spawn spinning brass shell casing on shot frame
+    if (s.animClip === 2 && s.animFrame === 6 && this.lastShootFrame !== s.tick) {
+      this.lastShootFrame = s.tick;
+      const side = s.aimRad + Math.PI * 0.5;
+      this.shells.push({
+        x: s.px + Math.cos(s.aimRad) * 10,
+        y: s.py + Math.sin(s.aimRad) * 10,
+        vx: Math.cos(side) * (2.2 + (s.tick % 3) * 0.45),
+        vy: Math.sin(side) * (2.2 + (s.tick % 3) * 0.45),
+        rot: s.aimRad,
+        vr: 0.35,
+        life: 1.0,
+      });
+      if (this.shells.length > 24) this.shells.shift();
+    }
+    for (const sh of this.shells) {
+      sh.x += sh.vx;
+      sh.y += sh.vy;
+      sh.vx *= 0.9;
+      sh.vy *= 0.9;
+      sh.rot += sh.vr;
+      sh.vr *= 0.88;
+      sh.life = Math.max(0.28, sh.life - 0.008);
+    }
 
     const c = s.cam;
     ctx.save();
@@ -432,55 +498,28 @@ class SectorRunnerHost {
     ctx.scale(c.zoom, c.zoom);
     ctx.translate(-c.x, -c.y);
 
-    // 1. TileMap2D bunker tiles + Blood-computed Bresenham LOS visibility shroud
-    const ts = s.tileSize;
-    for (let y = 0; y < s.mapH; y++) {
-      for (let x = 0; x < s.mapW; x++) {
-        const raw = s.tiles[y * s.mapW + x];
-        const tid = raw & 0xf;
-        const vis = (raw & 16) !== 0;
-        const wx = x * ts;
-        const wy = y * ts;
-        if (tid === 1) {
-          ctx.fillStyle = PAL.wall;
-          ctx.fillRect(wx, wy, ts, ts);
-          ctx.fillStyle = PAL.wallTop;
-          ctx.fillRect(wx + 2, wy + 2, ts - 4, ts - 10);
-          ctx.strokeStyle = "#161b18";
-          ctx.strokeRect(wx, wy, ts, ts);
-        } else if (tid === 2) {
-          ctx.fillStyle = PAL.floor;
-          ctx.fillRect(wx, wy, ts, ts);
-          ctx.fillStyle = "rgba(98,139,38,0.45)";
-          ctx.fillRect(wx + 4, wy + 4, ts - 8, ts - 8);
-          ctx.strokeStyle = PAL.bio;
-          ctx.strokeRect(wx + 4, wy + 4, ts - 8, ts - 8);
-        } else if (tid === 3) {
-          ctx.fillStyle = s.exitOpen ? PAL.airlockOpen : PAL.airlockClosed;
-          ctx.fillRect(wx + 2, wy + 2, ts - 4, ts - 4);
-          ctx.font = `800 10px ${FONT_MONO}`;
-          ctx.textAlign = "center";
-          ctx.fillStyle = "#0a0c0b";
-          ctx.fillText(s.exitOpen ? "WYJŚCIE" : "ZAMKN.", wx + ts * 0.5, wy + ts * 0.5 + 4);
-        } else {
-          ctx.fillStyle = ((x + y) & 1) === 0 ? PAL.floor : PAL.floorAlt;
-          ctx.fillRect(wx, wy, ts, ts);
-          ctx.strokeStyle = "rgba(47,56,50,0.35)";
-          ctx.strokeRect(wx, wy, ts, ts);
-        }
-        if (!vis) {
-          ctx.fillStyle = tid === 1 ? "rgba(5,7,6,0.48)" : "rgba(5,7,6,0.74)";
-          ctx.fillRect(wx, wy, ts, ts);
-        }
-      }
+    // 1. 2.5D weathered bunker world, extruded walls, bio-vats, heavy airlocks & contact AO
+    drawBunkerWorld(ctx, s, this.atlas, nowMs, this.decals);
+
+    // Ejected brass shell casings resting on floor
+    for (const sh of this.shells) {
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+      ctx.rotate(sh.rot);
+      ctx.globalAlpha = sh.life;
+      ctx.fillStyle = "#d9a940";
+      ctx.fillRect(-3, -1.3, 6, 2.6);
+      ctx.fillStyle = "#b8292f";
+      ctx.fillRect(-3, -1.3, 2, 2.6);
+      ctx.restore();
     }
 
-    // 2. REAL 25-ray raycasted flashlight visibility polygon (clips hard against every wall!)
+    // 2. REAL 25-ray raycasted tungsten flashlight cone (clipped hard against every wall!)
     if (s.cone && s.cone.length >= 2) {
-      const grad = ctx.createRadialGradient(s.px, s.py, 14, s.px, s.py, 310);
-      grad.addColorStop(0, "rgba(232, 214, 142, 0.34)");
-      grad.addColorStop(0.55, "rgba(217, 198, 130, 0.16)");
-      grad.addColorStop(1, "rgba(217, 198, 130, 0)");
+      const grad = ctx.createRadialGradient(s.px, s.py, 10, s.px, s.py, 340);
+      grad.addColorStop(0, "rgba(248, 224, 152, 0.36)");
+      grad.addColorStop(0.5, "rgba(222, 186, 104, 0.16)");
+      grad.addColorStop(1, "rgba(200, 160, 80, 0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(s.px, s.py);
@@ -489,115 +528,63 @@ class SectorRunnerHost {
       ctx.fill();
     }
 
-    // 3. Pickups (smoothly pulsed by Blood's TweenPool!)
+    // 3. Detailed glowing Bio-Cores & Surgical Medkits
     for (const pk of s.pickups) {
       if (!pk.active) continue;
-      ctx.save();
-      ctx.translate(pk.x, pk.y);
-      ctx.scale(pk.scale, pk.scale);
-      if (pk.kind === 0) {
-        ctx.fillStyle = PAL.serum;
-        ctx.fillRect(-10, -10, 20, 20);
-        ctx.strokeStyle = "#e8fff6";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(-10, -10, 20, 20);
-      } else {
-        ctx.fillStyle = "#d8d5c8";
-        ctx.fillRect(-9, -9, 18, 18);
-        ctx.fillStyle = PAL.blood;
-        ctx.fillRect(-2, -6, 4, 12);
-        ctx.fillRect(-6, -2, 12, 4);
-      }
-      ctx.restore();
+      drawPickupSprite(ctx, pk, nowMs);
     }
 
-    // 4. Zombies (hidden behind opaque fog unless alerted sonar blip!)
-    for (const z of s.zombies) {
+    // 4. Multi-silhouette Zombies + pulsing sonar ping when alerted behind walls
+    for (let i = 0; i < s.zombies.length; i++) {
+      const z = s.zombies[i];
       if (!z.active) continue;
       const tx = Math.floor(z.x / ts);
       const ty = Math.floor(z.y / ts);
       const vis = (s.tiles[ty * s.mapW + tx] & 16) !== 0;
       if (!vis) {
         if (z.alerted) {
-          ctx.strokeStyle = "rgba(196,46,41,0.65)";
+          const ring = (nowMs * 0.002 + i * 0.3) % 1;
+          ctx.save();
+          ctx.strokeStyle = `rgba(224, 76, 66, ${(1 - ring) * 0.78})`;
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.arc(z.x, z.y, 10, 0, Math.PI * 2);
+          ctx.arc(z.x, z.y, 6 + ring * 18, 0, Math.PI * 2);
           ctx.stroke();
+          ctx.fillStyle = "#ff5b4a";
+          ctx.beginPath();
+          ctx.arc(z.x, z.y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
         continue;
       }
-      const col = z.hitFlash > 0 ? "#fff2ec" : z.kind === 2 ? "#7a2c26" : z.kind === 1 ? "#b09a30" : PAL.bio;
-      const sz = z.kind === 2 ? 15 : 12;
-      ctx.fillStyle = col;
-      ctx.fillRect(z.x - sz, z.y - sz, sz * 2, sz * 2);
-      ctx.strokeStyle = "#0a0c0b";
-      ctx.strokeRect(z.x - sz, z.y - sz, sz * 2, sz * 2);
-      if (z.hp < z.maxHp) {
-        ctx.fillStyle = "#111";
-        ctx.fillRect(z.x - 12, z.y - sz - 8, 24, 4);
-        ctx.fillStyle = PAL.bloodFlash;
-        ctx.fillRect(z.x - 12, z.y - sz - 8, Math.round(24 * (z.hp / z.maxHp)), 4);
-      }
+      z.angle = Math.atan2(s.py - z.y, s.px - z.x);
+      drawZombieSprite(ctx, z, nowMs, i);
     }
 
-    // 5. Operative driven by Blood engine.anim.AnimPlayer (IDLE/WALK/SHOOT/HURT/RELOAD)
-    ctx.save();
-    ctx.translate(s.px, s.py);
-    ctx.rotate(s.aimRad);
-    const clip = s.animClip || 0;
-    const frm = s.animFrame || 0;
-    const breathe = clip === 0 ? ((frm & 1) === 1 ? 1.04 : 0.98) : 1.0;
-    const stride = clip === 1 ? (((frm & 1) === 0 ? -3.5 : 3.5)) : 0;
-    const bob = clip === 1 ? (((frm & 1) === 0 ? -1 : 1)) : 0;
-    const recoil = clip === 2 ? (frm === 6 ? -4.5 : -2.0) : 0;
+    // 5. Top-down Operative driven by Blood engine.anim.AnimPlayer + Dead Space spine HP LED
+    drawOperativeSprite(ctx, s, nowMs);
 
-    // Animated tactical boots when walking
-    ctx.fillStyle = "#161d1a";
-    ctx.fillRect(-6 + stride, -11, 8, 5);
-    ctx.fillRect(-6 - stride, 6, 8, 5);
-
-    ctx.scale(breathe, breathe);
-    ctx.translate(0, bob);
-    ctx.fillStyle = clip === 3 ? "#4b2220" : "#2b3836";
-    ctx.fillRect(-12, -12, 24, 24);
-    ctx.strokeStyle = clip === 3 ? PAL.bloodFlash : PAL.serum;
-    ctx.lineWidth = clip === 3 ? 2.8 : 2;
-    ctx.strokeRect(-12, -12, 24, 24);
-    // Visor
-    ctx.fillStyle = PAL.ap;
-    ctx.fillRect(4, -5, 5, 10);
-    // Weapon with recoil kickback + muzzle flash
-    ctx.fillStyle = PAL.text;
-    ctx.fillRect(8 + recoil, 2, 16, 4);
-    if (clip === 2 && frm === 6) {
-      ctx.fillStyle = "#fff1a8";
-      ctx.beginPath();
-      ctx.moveTo(23 + recoil, 4);
-      ctx.lineTo(35 + recoil, -3);
-      ctx.lineTo(35 + recoil, 11);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // Reload progress arc synced to AnimPlayer RELOAD clip
-    if (clip === 4 || s.reload > 0) {
-      const pct = Math.max(0.05, Math.min(1, 1 - s.reload / 1.0));
-      ctx.strokeStyle = PAL.ap;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(s.px, s.py, 20, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct);
-      ctx.stroke();
-    }
-
-    // 6. Raycast tracer beam
+    // 6. Dual-layer glowing raycast tracer beam + spark impact
     if (s.tracer.active) {
-      ctx.strokeStyle = PAL.ap;
-      ctx.lineWidth = 3;
+      ctx.save();
+      ctx.strokeStyle = "rgba(226, 160, 63, 0.52)";
+      ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.moveTo(s.tracer.x0, s.tracer.y0);
       ctx.lineTo(s.tracer.x1, s.tracer.y1);
       ctx.stroke();
+      ctx.strokeStyle = "#fff8d6";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(s.tracer.x0, s.tracer.y0);
+      ctx.lineTo(s.tracer.x1, s.tracer.y1);
+      ctx.stroke();
+      ctx.fillStyle = "#fff3b0";
+      ctx.beginPath();
+      ctx.arc(s.tracer.x1, s.tracer.y1, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // 7. Particle.SoA
@@ -611,10 +598,12 @@ class SectorRunnerHost {
 
     ctx.restore();
 
+    // 7.5 Drifting quarantine spores & cinematic vignette (keeps HUD razor crisp on top)
+    drawWorldAtmosphere(ctx, W, H, nowMs);
+
     // 8. Screen-space diegetic HUD powered by BloodCanvasUI v3.0 (BSL-4 RIG + ECG + radar minimap)
     const cui = this.cui;
     const th = cui.theme;
-    const nowMs = performance.now();
     const hpCol = s.hp <= 30 ? th.danger : s.hp <= 60 ? th.warn : th.ok;
     cui.panel(ctx, 16, 16, 356, 146, { header: "OPERATOR // RIG-04" });
     cui.bar(ctx, 30, 48, 326, 28, s.hp / 100, hpCol, {
