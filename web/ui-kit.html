@@ -1,729 +1,706 @@
 <!doctype html>
-<html lang="pl" data-ui-theme="bsl4" data-ui-density="comfortable">
+<html lang="pl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark light">
-  <title>BloodUI 3.0: Diegetyczny system UI (blood-engine)</title>
-  <meta name="description" content="Interaktywna biblioteka UI dla silnika blood-engine: 4 motywy AA, symulator HUD 60 Hz, 20 ikon wektorowych i tekstury 9-slice WebP.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23b8292f'/%3E%3C/svg%3E">
+  <meta name="color-scheme" content="dark">
+  <title>BloodUI — Darkest Dungeon × Hearthstone</title>
+  <meta name="description" content="Rzeźbione komponenty UI Darkest Dungeon i Hearthstone: karty 3D z rewersem, drzeworytnicze glify, wskaźnik pochodni, Canvas HUD i przyciski 3D.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%231b1612' stroke='%23e2b866' stroke-width='2'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23b82927'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
-  <link rel="stylesheet" href="./ui/blood-ui.css">
+  <link rel="stylesheet" href="./ui/dd-fonts.css">
+  <link rel="stylesheet" href="./ui/dd-hs.css">
   <style>
-    .kit-shell {
-      position: relative;
-      z-index: 2;
-      width: 100%;
+    .table-wrap {
       max-width: 1180px;
       margin-inline: auto;
-      padding: 36px 24px 80px;
+      padding: 20px 28px 80px;
       display: flex;
       flex-direction: column;
-      gap: 32px;
+      gap: 42px;
     }
-    .kit-hero {
+
+    /* Compact table masthead (no eyebrow spam, no 3-paragraph hero) */
+    .table-head {
       display: flex;
-      align-items: flex-end;
+      flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
-      gap: 28px;
-      padding-block-end: 24px;
-      border-block-end: 1px solid var(--bui-border);
+      gap: 16px 28px;
     }
-    .kit-hero-id {
+
+    .table-head-id {
       display: flex;
       align-items: center;
-      gap: 20px;
+      gap: 16px;
     }
-    .kit-crest {
-      width: 72px;
-      height: 72px;
+
+    .table-head-id img {
+      width: 64px;
+      height: 64px;
       object-fit: contain;
-      flex: none;
-      filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.7));
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.92));
     }
-    .kit-hero h1 {
-      margin: 0 0 6px;
-      font-size: clamp(28px, 3.6vw, 40px);
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      line-height: 1.05;
+
+    .table-head-id h1 {
+      font-size: clamp(28px, 4vw, 44px);
+      font-weight: 900;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
+      color: #f6e4bc;
+      text-shadow: 0 3px 0 #1b1109, 0 6px 18px rgba(0, 0, 0, 0.95);
+      line-height: 1;
     }
-    .kit-hero p {
-      margin: 0;
-      max-width: 58ch;
-      color: var(--bui-text-secondary);
-      font-size: 14.5px;
-      line-height: 1.5;
+
+    .table-head-id p {
+      font-size: 16px;
+      color: var(--dd-bone-sec);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
     }
-    .kit-hero-actions {
+
+    .table-head-right {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-      flex: none;
+      gap: 10px;
     }
-    .kit-section-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-    .kit-section-head h2 {
-      margin: 0;
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--bui-text);
-    }
-    .kit-section-head span {
-      font-family: var(--bui-font-mono);
-      font-size: 12px;
-      color: var(--bui-accent-fg);
-    }
-    .kit-stage {
+
+    /* Live Combat Tray Stage */
+    .hud-stage {
       display: flex;
       flex-direction: column;
       gap: 12px;
-      padding: 16px;
     }
-    .kit-stage canvas {
+
+    .hud-canvas-wrap {
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.88);
+    }
+
+    .hud-canvas-wrap canvas {
       width: 100%;
       height: auto;
       display: block;
-      background: var(--bui-canvas);
-      border: 1px solid var(--bui-border);
+      cursor: pointer;
     }
-    .kit-stage-bar {
+
+    .hud-bar-controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding-top: 4px;
+      gap: 10px 18px;
     }
-    .kit-stage-meta {
-      font-family: var(--bui-font-mono);
-      font-size: 12px;
-      color: var(--bui-text-muted);
-      font-variant-numeric: tabular-nums;
-    }
-    .kit-grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-    }
-    .kit-tile {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      min-width: 0;
-    }
-    .kit-row {
+
+    .row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 12px;
     }
-    .kit-stack {
+
+    .muted-note {
+      font-family: var(--dd-mono);
+      font-size: 12px;
+      color: var(--dd-bone-muted);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    /* Fanned 3D Card Hand directly on the oak planks */
+    .card-hand {
+      max-width: 1020px;
+      width: 100%;
+      margin-inline: auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 54px;
+      padding: 24px 20px 30px;
+    }
+
+    @media (min-width: 960px) {
+      .card-hand .dd-tcg:nth-child(1) { --dd-base-rot: -2.8deg; --dd-base-y: 12px; }
+      .card-hand .dd-tcg:nth-child(2) { --dd-base-rot: 0deg; --dd-base-y: -8px; z-index: 3; }
+      .card-hand .dd-tcg:nth-child(3) { --dd-base-rot: 2.8deg; --dd-base-y: 12px; }
+    }
+
+    /* Open component specimen rows (NO card-box prisons!) */
+    .specimen-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px 36px;
+      padding-block: 10px;
+    }
+
+    .specimen-group {
       display: flex;
       flex-direction: column;
       gap: 14px;
+      flex: 1;
+      min-width: 280px;
     }
-    .kit-inline-meta {
+
+    .specimen-label {
+      font-family: var(--dd-display);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--dd-brass-hi);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    .meter-line {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 460px;
+    }
+
+    .meter-head {
+      display: flex;
       justify-content: space-between;
-      gap: 10px;
-      padding-block-start: 12px;
-      border-block-start: 1px solid var(--bui-border);
-      font-size: 12.5px;
-      color: var(--bui-text-secondary);
+      font-family: var(--dd-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--dd-bone-sec);
+      font-variant-numeric: tabular-nums;
     }
-    .kit-cards-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-    }
-    .kit-icons-grid {
+
+    /* Open icon showcase directly on wood (toggle woodcut vs old Lucide!) */
+    .glyph-grid {
       display: grid;
       grid-template-columns: repeat(10, minmax(0, 1fr));
-      gap: 8px;
+      gap: 10px;
     }
-    .kit-icon-item {
+
+    .glyph-cell {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 7px;
-      padding: 12px 4px;
-      background: var(--bui-surface);
-      border-block-end: 1px solid var(--bui-border);
-      color: var(--bui-text-secondary);
-      font-family: var(--bui-font-mono);
+      gap: 8px;
+      padding: 14px 6px;
+      background: rgba(14, 10, 7, 0.56);
+      border-bottom: 2px solid var(--dd-brass-lo);
+      color: var(--dd-brass-hi);
+      font-family: var(--dd-mono);
       font-size: 12px;
-      transition: background-color var(--bui-dur) var(--bui-ease), color var(--bui-dur) var(--bui-ease), border-color var(--bui-dur) var(--bui-ease);
+      transition: background-color 120ms var(--dd-ease), color 120ms var(--dd-ease), border-color 120ms var(--dd-ease);
     }
-    .kit-icon-item:hover {
-      background: var(--bui-surface-2);
-      color: var(--bui-accent-fg);
-      border-block-end-color: var(--bui-accent);
+
+    .glyph-cell span { color: var(--dd-bone-sec); }
+    .glyph-cell:hover {
+      background: rgba(140, 26, 28, 0.28);
+      border-color: var(--dd-brass-hi);
+      color: #fff2d4;
     }
-    .kit-raster-grid {
+
+    /* Compact parchment strip for 9-slice asset proof */
+    .asset-strip {
+      padding: 18px 20px;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
+      gap: 14px;
     }
-    .kit-raster-item {
+
+    .asset-cell {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      min-width: 0;
+      border: 1.5px solid #4a351c;
+      background: #f0e2c3;
     }
-    .kit-raster-img {
-      height: 84px;
-      background: rgba(6, 10, 8, 0.72);
-      border: 1px solid var(--bui-border);
+
+    .asset-well {
+      height: 80px;
       display: grid;
       place-items: center;
       padding: 8px;
+      background-color: #2b241d;
+      background-image:
+        linear-gradient(45deg, #3c3229 25%, transparent 25%),
+        linear-gradient(-45deg, #3c3229 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #3c3229 75%),
+        linear-gradient(-45deg, transparent 75%, #3c3229 75%);
+      background-size: 14px 14px;
+      background-position: 0 0, 0 7px, 7px -7px, -7px 0;
     }
-    :where([data-ui-theme="paper"]) .kit-raster-img {
-      background: rgba(20, 24, 20, 0.08);
+
+    .asset-well.light {
+      background-color: #cfc4ac;
+      background-image:
+        linear-gradient(45deg, #e7decb 25%, transparent 25%),
+        linear-gradient(-45deg, #e7decb 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e7decb 75%),
+        linear-gradient(-45deg, transparent 75%, #e7decb 75%);
     }
-    .kit-raster-img img {
-      max-height: 66px;
+
+    .asset-well img {
+      max-height: 62px;
+      max-width: 100%;
+      width: auto;
+      height: auto;
       object-fit: contain;
     }
-    .kit-raster-meta {
+
+    .asset-cap {
+      padding: 5px 8px;
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--dd-mono);
+      font-size: 12px;
+      color: var(--dd-ink-crimson);
+    }
+
+    .asset-cap strong { color: var(--dd-ink); }
+
+    .foot {
+      padding-top: 16px;
+      border-top: 2px solid var(--dd-brass-lo);
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 4px;
-      font-family: var(--bui-font-mono);
+      gap: 8px 20px;
+      font-family: var(--dd-mono);
       font-size: 12px;
-      color: var(--bui-text-muted);
+      color: var(--dd-bone-muted);
     }
-    .kit-raster-meta strong {
-      font-weight: 600;
-      color: var(--bui-text-secondary);
+
+    .foot a {
+      color: var(--dd-brass-hi);
+      text-decoration: none;
     }
+
     @media (max-width: 980px) {
-      .kit-hero { flex-direction: column; align-items: flex-start; }
-      .kit-grid-2, .kit-cards-grid { grid-template-columns: 1fr; }
-      .kit-icons-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-      .kit-raster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .card-hand { grid-template-columns: 1fr; max-width: 340px; gap: 56px; }
+      .glyph-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .asset-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    @media (max-width: 640px) {
-      .kit-shell { padding: 20px 14px 56px; gap: 24px; }
-      .kit-hero-id { flex-direction: column; align-items: flex-start; gap: 12px; }
-      .kit-crest { width: 56px; height: 56px; }
-      .kit-hero-actions { flex-wrap: wrap; }
-      .kit-section-head { flex-wrap: wrap; gap: 4px 12px; }
-      .kit-icons-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-      .kit-raster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .bui-surface { padding: 14px; }
-      .bui-seg-btn { padding: 3px 8px; }
-      .bui-slot { width: 54px; height: 54px; }
+
+    @media (max-width: 600px) {
+      .table-wrap { padding: 16px 14px 60px; gap: 34px; }
+      .glyph-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .asset-strip { grid-template-columns: 1fr; }
+      .dd-relic-slot { width: 54px; height: 54px; }
+      .dd-stress-pips { gap: 7px; }
+      .dd-stress-pip { width: 12px; height: 12px; }
     }
   </style>
 </head>
-<body class="bui-body">
-  <div class="bui-backdrop" aria-hidden="true">
-    <img src="./assets/bg_bunker.webp" width="1280" height="720" alt="">
-  </div>
-
-  <header class="bui-topbar">
-    <div class="bui-topbar-inner">
-      <a class="bui-brand" href="./hub.html">
-        <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" width="28" height="28" alt="">
-        <span class="bui-brand-name">BloodUI</span>
-        <span class="bui-brand-ver">3.0</span>
+<body class="dd-body">
+  <header class="dd-topbar">
+    <div class="dd-topbar-inner">
+      <a class="dd-brand" href="./hub.html">
+        <img src="./assets/dd/dd_wax_crest.webp" width="34" height="34" alt="">
+        <span class="dd-brand-name">Blood-Engine</span>
       </a>
-
-      <nav class="bui-nav" aria-label="Nawigacja i motyw">
-        <div class="bui-segmented" role="group" aria-label="Motyw">
-          <button type="button" class="bui-seg-btn" data-theme="bsl4" aria-pressed="true">BSL-4</button>
-          <button type="button" class="bui-seg-btn" data-theme="amber" aria-pressed="false">Amber</button>
-          <button type="button" class="bui-seg-btn" data-theme="signal" aria-pressed="false">Signal</button>
-          <button type="button" class="bui-seg-btn" data-theme="paper" aria-pressed="false">Paper</button>
-        </div>
-        <span class="bui-divider" aria-hidden="true"></span>
-        <a class="bui-nav-link" href="./hub.html">Portal</a>
-        <a class="bui-nav-link" href="./runner.html">Bunkier 2D</a>
-        <a class="bui-nav-link" href="./index.html">BSL-4</a>
+      <nav class="dd-nav" aria-label="Nawigacja">
+        <a class="dd-nav-link" href="./hub.html">Stół wojenny</a>
+        <a class="dd-nav-link" href="./physics.html">Physics Lab</a>
+        <a class="dd-nav-link" href="./runner.html">Bunkier 2D</a>
+        <a class="dd-nav-link" href="./index.html">BSL-4</a>
+        <a class="dd-nav-link" href="./ui-kit.html" aria-current="page">Kodeks UI</a>
       </nav>
     </div>
   </header>
 
-  <main class="kit-shell">
-    <section class="kit-hero" aria-labelledby="page-title">
-      <div class="kit-hero-id">
-        <img class="kit-crest" src="./assets/ui/ui_crest_blood.webp" width="72" height="72" alt="Emblemat blood-engine">
+  <main class="table-wrap">
+    <section class="table-head" aria-labelledby="page-title">
+      <div class="table-head-id">
+        <img src="./assets/dd/dd_wax_crest.webp" width="64" height="64" alt="">
         <div>
-          <h1 id="page-title">BloodUI 3.0</h1>
-          <p>
-            Diegetyczna biblioteka interfejsu dla gier 2D w języku Blood: narożniki celownika, segmentowane wskaźniki energii, oscyloskop EKG, zintegrowany radar i czysty pakiet <code>engine_ui</code>.
-          </p>
+          <h1 id="page-title">BloodUI</h1>
+          <p>Rzeźbione komponenty na stół taktyczny i karty z rewersem 3D</p>
         </div>
       </div>
-      <div class="kit-hero-actions">
-        <button id="btn-toast" type="button" class="bui-btn bui-btn-ghost">Sygnał toast</button>
-        <button id="btn-open-dialog" type="button" class="bui-btn bui-btn-primary">Otwórz dialog</button>
+      <div class="table-head-right">
+        <button id="btn-toast" type="button" class="dd-plaque-btn">Sygnał</button>
+        <button id="btn-dialog" type="button" class="dd-plaque-btn crimson">Dekret modalny</button>
       </div>
     </section>
 
-    <section class="bui-surface kit-stage" aria-labelledby="sec-live">
-      <div class="kit-section-head" style="margin:0">
-        <h2 id="sec-live">Symulator HUD w czasie rzeczywistym (60 Hz)</h2>
-        <span id="sim-status">STAN: STABILNY  EKG 68 BPM</span>
+    <section class="dd-torch-altar" aria-label="Regulator światła pochodni">
+      <span class="dd-torch-flame" id="torch-icon-slot">Pochodnia</span>
+      <input id="torch-slider" class="dd-torch-slider" type="range" min="0" max="100" value="82" aria-label="Jasność pochodni">
+      <span class="dd-torch-readout" id="torch-val">82 / 100</span>
+      <span class="dd-torch-readout" id="torch-label">JASNY PŁOMIEŃ</span>
+    </section>
+
+    <section class="hud-stage" aria-label="Panel bojowy Canvas 2D">
+      <div class="hud-canvas-wrap">
+        <canvas id="hud-canvas" width="1080" height="236" aria-label="Interaktywny panel bojowy Darkest Dungeon i Hearthstone"></canvas>
       </div>
-      <canvas id="canvas-preview" width="1100" height="310" aria-label="Interaktywny podgląd HUD BloodCanvasUI v3.0"></canvas>
-      <div class="kit-stage-bar">
-        <div class="kit-row">
-          <button id="sim-hit" type="button" class="bui-btn bui-btn-danger">Obrażenia (−26 HP)</button>
-          <button id="sim-heal" type="button" class="bui-btn">Leczenie (+30 HP)</button>
-          <button id="sim-fire" type="button" class="bui-btn">Strzał (−1)</button>
-          <button id="sim-reload" type="button" class="bui-btn">Przeładuj</button>
+      <div class="hud-bar-controls">
+        <div class="row">
+          <button id="act-hit" type="button" class="dd-plaque-btn crimson">Rana −26</button>
+          <button id="act-heal" type="button" class="dd-plaque-btn brass">Leczenie +30</button>
+          <button id="act-stress" type="button" class="dd-plaque-btn">Stres +2</button>
+          <button id="act-turn" type="button" class="dd-plaque-btn ghost">Nowa tura</button>
         </div>
-        <span class="kit-stage-meta">BloodCanvasUI v3.0: EKG, ghost bar, radar sweep</span>
+        <span class="muted-note" id="hud-log">Klikaj umiejętności 1–4 lub pieczęć na Canvasie</span>
       </div>
     </section>
 
-    <section class="kit-grid-2" aria-label="Kontrolki i telemetria">
-      <div class="bui-plate kit-tile">
-        <div class="kit-section-head" style="margin:0">
-          <h2>Przyciski i stany</h2>
-          <span>140 ms snap</span>
-        </div>
-        <div class="kit-row" style="gap:5px;--bui-btn-px:9px">
-          <button type="button" class="bui-btn bui-btn-primary">Zatwierdź</button>
-          <button type="button" class="bui-btn">Wtórny</button>
-          <button type="button" class="bui-btn bui-btn-ghost">Ghost</button>
-          <button type="button" class="bui-btn bui-btn-danger">Usuń</button>
-          <button id="btn-toggle" type="button" class="bui-btn" aria-pressed="false">Wycisz</button>
-          <button type="button" class="bui-btn" disabled>Blokada</button>
-        </div>
-        <div class="kit-inline-meta">
-          <div class="bui-segmented" role="tablist" aria-label="Warstwa">
-            <button type="button" class="bui-seg-btn" role="tab" aria-selected="true" data-tab="layout">Layout</button>
-            <button type="button" class="bui-seg-btn" role="tab" aria-selected="false" data-tab="tokens">Tokeny</button>
-            <button type="button" class="bui-seg-btn" role="tab" aria-selected="false" data-tab="abi">BUI1</button>
-          </div>
-          <div class="kit-row" style="gap:6px">
-            <kbd class="bui-kbd">F5</kbd>
-            <kbd class="bui-kbd">F9</kbd>
-            <kbd class="bui-kbd">Esc</kbd>
-          </div>
-        </div>
-        <p id="tab-info" class="bui-muted" style="margin:0;font-size:13px">
-          Kotwice, flex (hbox/vbox) oraz siatki z testami std.Tape gwarantującymi brak nakładania się elementów.
-        </p>
-      </div>
+    <div class="dd-blade-rule"><span>Karty 3D (kliknij, aby odwrócić)</span></div>
 
-      <div class="bui-plate kit-tile">
-        <div class="kit-section-head" style="margin:0">
-          <h2>Telemetria i sloty</h2>
-          <span>tabular-nums</span>
-        </div>
-        <div class="kit-stack">
-          <div class="bui-meter">
-            <div class="bui-meter-head">
-              <span class="bui-meter-label">Zdrowie operatywy</span>
-              <span class="bui-meter-val" id="dom-hp-val">80 / 100</span>
+    <section class="card-hand" aria-label="Karty kolekcjonerskie 3D">
+      <article class="dd-tcg" data-tcg-card data-flip tabindex="0" role="button" aria-pressed="false" aria-label="Strzelba M4, kliknij aby odwrócić">
+        <div class="dd-tcg-inner">
+          <div class="dd-tcg-front">
+            <span class="dd-tcg-cost">2</span>
+            <div class="dd-tcg-arch">
+              <img src="./assets/card_shotgun.webp" width="384" height="384" alt="Strzelba M4">
             </div>
-            <div id="dom-hp-bar" class="bui-segbar" role="meter" aria-label="Zdrowie operatywy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80"></div>
-          </div>
-          <div class="bui-meter">
-            <div class="bui-meter-head">
-              <span class="bui-meter-label">Poziom hałasu</span>
-              <span class="bui-meter-val">6 / 10</span>
+            <div class="dd-tcg-ribbon-wrap"><span class="dd-tcg-ribbon">Strzelba M4</span></div>
+            <span class="dd-tcg-rarity rare" aria-hidden="true"></span>
+            <div class="dd-tcg-scroll">
+              <p>Odrzut o 1 pole. Kolizja ze ścianą śluzy zadaje dodatkowe +2 DMG i otwiera linię strzału.</p>
+              <p class="flavor">„Grzmot ołowiu budzi cały sektor, lecz ucisza najbliższy cień.”</p>
             </div>
-            <div id="dom-noise-bar" class="bui-segbar" role="meter" aria-label="Poziom hałasu" aria-valuemin="0" aria-valuemax="10" aria-valuenow="6"></div>
+            <span class="dd-tcg-atk" title="Obrażenia">6</span>
+            <span class="dd-tcg-def" title="Hałas">+2</span>
+          </div>
+          <div class="dd-tcg-back">
+            <div class="dd-tcg-back-plate">
+              <h2>WPN-04 Strzelba M4</h2>
+              <dl>
+                <dt>Typ</dt><dd>Broń palna</dd>
+                <dt>Koszt</dt><dd>2 AP</dd>
+                <dt>Efekt</dt><dd>Odrzut 1 pole</dd>
+                <dt>Hałas</dt><dd>+2</dd>
+              </dl>
+            </div>
           </div>
         </div>
-        <div class="kit-inline-meta">
-          <span>Amunicja</span>
-          <div class="bui-pips" aria-label="6 z 8 nabojów">
-            <span class="bui-pip on"></span><span class="bui-pip on"></span><span class="bui-pip on"></span><span class="bui-pip on"></span>
-            <span class="bui-pip on"></span><span class="bui-pip on"></span><span class="bui-pip"></span><span class="bui-pip"></span>
+      </article>
+
+      <article class="dd-tcg" data-tcg-card data-flip tabindex="0" role="button" aria-pressed="false" aria-label="Zapłon aerozolu, kliknij aby odwrócić">
+        <div class="dd-tcg-inner">
+          <div class="dd-tcg-front">
+            <span class="dd-tcg-cost amber">2</span>
+            <div class="dd-tcg-arch">
+              <img src="./assets/card_molotov.webp" width="384" height="384" alt="Zapłon aerozolu">
+            </div>
+            <div class="dd-tcg-ribbon-wrap"><span class="dd-tcg-ribbon">Zapłon aerozolu</span></div>
+            <span class="dd-tcg-rarity legendary" aria-hidden="true"></span>
+            <div class="dd-tcg-scroll">
+              <p>Podpala wybraną kolumnę i detonuje sąsiednie pola bio w reakcji łańcuchowej 2× DMG.</p>
+              <p class="flavor">„W mroku nie ma lepszej latarni niż ogień na zarodnikach.”</p>
+            </div>
+            <span class="dd-tcg-atk" title="Obrażenia">4</span>
+            <span class="dd-tcg-def" title="Mnożnik">2×</span>
           </div>
-          <span class="bui-pill danger"><span class="bui-pill-dot"></span>Skażenie</span>
+          <div class="dd-tcg-back">
+            <div class="dd-tcg-back-plate">
+              <h2>INC-02 Zapłon aerozolu</h2>
+              <dl>
+                <dt>Typ</dt><dd>Ogień</dd>
+                <dt>Koszt</dt><dd>2 AP</dd>
+                <dt>Efekt</dt><dd>Łańcuch bio</dd>
+                <dt>Rzadkość</dt><dd>Legendarna</dd>
+              </dl>
+            </div>
+          </div>
         </div>
-        <div id="slot-row" class="kit-row" style="gap:8px"></div>
+      </article>
+
+      <article class="dd-tcg" data-tcg-card data-flip tabindex="0" role="button" aria-pressed="false" aria-label="Zestaw chirurgiczny, kliknij aby odwrócić">
+        <div class="dd-tcg-inner">
+          <div class="dd-tcg-front">
+            <span class="dd-tcg-cost emerald">1</span>
+            <div class="dd-tcg-arch">
+              <img src="./assets/card_medkit.webp" width="384" height="384" alt="Zestaw chirurgiczny">
+            </div>
+            <div class="dd-tcg-ribbon-wrap"><span class="dd-tcg-ribbon">Zestaw lekarski</span></div>
+            <span class="dd-tcg-rarity epic" aria-hidden="true"></span>
+            <div class="dd-tcg-scroll">
+              <p>Przywraca 6 HP oraz tłumi poziom hałasu w korytarzu podczas cichej tury.</p>
+              <p class="flavor">„Zimna stal igły kupuje jeszcze jeden oddech przed falą.”</p>
+            </div>
+            <span class="dd-tcg-atk" title="Leczenie">+6</span>
+            <span class="dd-tcg-def" title="Cisza">−1</span>
+          </div>
+          <div class="dd-tcg-back">
+            <div class="dd-tcg-back-plate">
+              <h2>MED-01 Zestaw lekarski</h2>
+              <dl>
+                <dt>Typ</dt><dd>Wsparcie</dd>
+                <dt>Koszt</dt><dd>1 AP</dd>
+                <dt>Leczenie</dt><dd>+6 HP</dd>
+                <dt>Hałas</dt><dd>−1</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <div class="dd-blade-rule"><span>Przyciski 3D, pieczęcie i wskaźniki</span></div>
+
+    <section class="specimen-row" aria-label="Przyciski i wskaźniki">
+      <div class="specimen-group">
+        <span class="specimen-label">Plakiety 3D, wstęga i pieczęcie</span>
+        <div class="row">
+          <button type="button" class="dd-plaque-btn crimson">Atakuj</button>
+          <button type="button" class="dd-plaque-btn brass">Wzmocnij</button>
+          <button type="button" class="dd-plaque-btn">Wtórny</button>
+          <button type="button" class="dd-plaque-btn ghost">Anuluj</button>
+          <button type="button" class="dd-plaque-btn" disabled>Blokada</button>
+        </div>
+        <div class="row" style="margin-top:6px;gap:22px">
+          <span class="dd-banner-btn-wrap"><button type="button" class="dd-banner-btn">Wyrusz w mrok</button></span>
+          <button id="orb-end" type="button" class="dd-seal-orb">Koniec<br>tury</button>
+          <button id="orb-ignite" type="button" class="dd-seal-orb amber">Rozpal<br>ogień</button>
+          <div class="row" style="gap:6px">
+            <kbd class="dd-kbd">F5</kbd>
+            <kbd class="dd-kbd">F9</kbd>
+            <kbd class="dd-kbd">Esc</kbd>
+          </div>
+        </div>
+      </div>
+
+      <div class="specimen-group">
+        <span class="specimen-label">Krew, stres i relikwie</span>
+        <div class="meter-line">
+          <div class="meter-head"><span>WITALNOŚĆ</span><span id="dom-hp-val">82 / 100</span></div>
+          <div class="dd-blood-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="82" id="dom-hp-meter">
+            <div class="dd-blood-fill" id="dom-hp-fill" style="width:82%"></div>
+            <div class="dd-blood-ticks"></div>
+          </div>
+        </div>
+        <div class="meter-line">
+          <div class="meter-head"><span>KORONA STRESU</span><span id="dom-stress-val">4 / 10</span></div>
+          <div id="dom-stress-pips" class="dd-stress-pips"></div>
+        </div>
+        <div id="relic-row" class="row" style="margin-top:6px"></div>
       </div>
     </section>
 
-    <section aria-labelledby="sec-cards">
-      <div class="kit-section-head">
-        <h2 id="sec-cards">Karty akt taktycznych</h2>
-        <span>SPECIMEN DOSSIER 4:3</span>
+    <div class="dd-blade-rule"><span>Glify drzeworytnicze vs stare ikony</span></div>
+
+    <section aria-label="Porównanie ikon">
+      <div class="hud-bar-controls" style="margin-bottom:14px">
+        <span class="muted-note" id="glyph-mode-note">Wyświetlane: 20 pełnych sylwetek drzeworytniczych (DD_GLYPHS, zero Lucide)</span>
+        <button id="btn-glyph-swap" type="button" class="dd-plaque-btn" aria-pressed="false">Porównaj ze starymi ikonami</button>
       </div>
-      <div class="kit-cards-grid">
-        <article class="bui-card-art">
-          <div class="bui-card-media">
-            <span class="bui-card-cost">2 AP</span>
-            <span class="bui-card-code">WPN-04</span>
-            <img src="./assets/card_shotgun.webp" width="384" height="384" alt="Strzelba M4">
-          </div>
-          <div class="bui-card-content">
-            <h3>Strzelba M4</h3>
-            <p>Odrzut o 1 pole. Kolizja ze ścianą śluzy zadaje dodatkowe +2 DMG i otwiera linię strzału.</p>
-            <div class="bui-card-foot"><span>Broń</span><span>Hałas +2</span></div>
-          </div>
-        </article>
-        <article class="bui-card-art">
-          <div class="bui-card-media">
-            <span class="bui-card-cost">2 AP</span>
-            <span class="bui-card-code">INC-02</span>
-            <img src="./assets/card_molotov.webp" width="384" height="384" alt="Zapłon aerozolu">
-          </div>
-          <div class="bui-card-content">
-            <h3>Zapłon aerozolu</h3>
-            <p>Podpala wybraną kolumnę i detonuje sąsiednie pola bio (2× DMG w reakcji łańcuchowej).</p>
-            <div class="bui-card-foot"><span>Ogień</span><span>Łańcuch</span></div>
-          </div>
-        </article>
-        <article class="bui-card-art">
-          <div class="bui-card-media">
-            <span class="bui-card-cost">1 AP</span>
-            <span class="bui-card-code">MED-01</span>
-            <img src="./assets/card_medkit.webp" width="384" height="384" alt="Zestaw chirurgiczny">
-          </div>
-          <div class="bui-card-content">
-            <h3>Zestaw chirurgiczny</h3>
-            <p>Przywraca 6 HP oraz tłumi poziom hałasu w korytarzu podczas cichej tury.</p>
-            <div class="bui-card-foot"><span>Leczenie</span><span>Cisza −1</span></div>
-          </div>
-        </article>
-      </div>
+      <div id="glyph-grid" class="glyph-grid"></div>
     </section>
 
-    <section aria-labelledby="sec-icons">
-      <div class="kit-section-head">
-        <h2 id="sec-icons">Ikony wektorowe (1.65 px stroke)</h2>
-        <span>20 glifów: SVG i Canvas 2D</span>
-      </div>
-      <div id="icon-grid" class="kit-icons-grid"></div>
-    </section>
+    <div class="dd-blade-rule"><span>Tekstury bazowe 9-slice</span></div>
 
-    <section aria-labelledby="sec-assets">
-      <div class="kit-section-head">
-        <h2 id="sec-assets">Tekstury proceduralne 9-slice WebP</h2>
-        <span id="asset-total">ładowanie…</span>
-      </div>
-      <div id="asset-grid" class="kit-raster-grid"></div>
-    </section>
+    <section class="dd-parchment asset-strip" id="asset-grid" aria-label="Tekstury WebP"></section>
+
+    <footer class="foot">
+      <span>Prototyp BloodUI (Darkest Dungeon × Hearthstone, lokalny)</span>
+      <a href="./hub.html">Wróć na stół wojenny</a>
+    </footer>
   </main>
 
-  <dialog id="demo-dialog" class="bui-dialog" closedby="any" aria-labelledby="demo-dialog-title">
-    <h2 id="demo-dialog-title" class="bui-dialog-title">Potwierdzenie resetu sektora</h2>
-    <p class="bui-dialog-desc">
-      Natywny element <code>&lt;dialog&gt;</code> blokuje interakcję z tłem, utrzymuje fokus i zamyka się po naciśnięciu <kbd class="bui-kbd">Esc</kbd> lub kliknięciu poza ramką.
-    </p>
-    <form method="dialog" class="bui-dialog-actions">
-      <button type="submit" value="cancel" class="bui-btn bui-btn-ghost" autofocus>Anuluj</button>
-      <button type="submit" value="ok" class="bui-btn bui-btn-primary">Resetuj sektor</button>
+  <dialog id="decree-dialog" class="dd-dialog" closedby="any" aria-labelledby="decree-title">
+    <h2 id="decree-title">Dekret resetu wyprawy</h2>
+    <p>Natywny element <code>&lt;dialog&gt;</code> blokuje resztę stołu, utrzymuje fokus i zamyka się klawiszem <kbd class="dd-kbd">Esc</kbd> lub kliknięciem poza pergamin.</p>
+    <form method="dialog" class="dd-dialog-actions">
+      <button type="submit" value="cancel" class="dd-plaque-btn ghost" autofocus>Odstąp</button>
+      <button type="submit" value="ok" class="dd-plaque-btn crimson">Spal zapis</button>
     </form>
   </dialog>
 
-  <div id="toast-stack" class="bui-toast-stack" aria-live="polite"></div>
+  <div id="toast-stack" class="dd-toast-stack" aria-live="polite"></div>
 
   <script type="module">
-    import { BloodCanvasUI, ICON_NAMES, iconSvg, loadUiAssets, createDialogController, createToastBus } from "./ui/blood-ui.js";
+    import {
+      DD_GLYPH_NAMES,
+      ddGlyphSvg,
+      mountTiltFlipCards,
+      mountTorchAltar,
+      createDdHudRenderer,
+    } from "./ui/dd-components.js";
+    import {
+      iconSvg,
+      createDialogController,
+      loadUiAssets,
+    } from "./ui/blood-ui.js";
 
-    const root = document.documentElement;
-    const toastBus = createToastBus(document.getElementById("toast-stack"));
-    const dialogCtrl = createDialogController(document.getElementById("demo-dialog"));
-    const uiAssets = await loadUiAssets("./assets/ui");
-    const cui = new BloodCanvasUI(uiAssets, "bsl4");
+    mountTiltFlipCards(document);
 
-    // Subtle procedural UI sound feedback (optional, unlocks on user gesture)
-    let muted = false;
-    let actx = null;
-    function uiBeep(freq = 640, dur = 0.04, type = "triangle", gain = 0.03) {
-      if (muted) return;
-      try {
-        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-        if (actx.state === "suspended") actx.resume();
-        const osc = actx.createOscillator();
-        const g = actx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, actx.currentTime);
-        g.gain.setValueAtTime(gain, actx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
-        osc.connect(g); g.connect(actx.destination);
-        osc.start(); osc.stop(actx.currentTime + dur);
-      } catch {}
+    const torchSlot = document.getElementById("torch-icon-slot");
+    torchSlot.innerHTML = `${ddGlyphSvg("fire", 24)}<span>Pochodnia</span>`;
+    const torchSlider = document.getElementById("torch-slider");
+    const applyTorch = mountTorchAltar(
+      torchSlider,
+      document.getElementById("torch-val"),
+      document.getElementById("torch-label")
+    );
+
+    const state = {
+      hp: 82,
+      ghostHp: 82,
+      stress: 4,
+      ap: 3,
+      turn: 1,
+      torch: Number(torchSlider.value),
+      activeSkill: 0,
+    };
+
+    const toastStack = document.getElementById("toast-stack");
+    function pushToast(msg, tone = "", icon = "eye") {
+      const el = document.createElement("div");
+      el.className = `dd-toast ${tone}`;
+      el.setAttribute("role", "status");
+      el.innerHTML = `${ddGlyphSvg(icon, 16)}<span></span>`;
+      el.querySelector("span").textContent = msg;
+      toastStack.appendChild(el);
+      window.setTimeout(() => el.remove(), 2600);
     }
 
-    // Build DOM segmented bars
-    function fillSegBar(el, filled, mode = "hp") {
-      el.innerHTML = "";
-      for (let i = 0; i < 20; i++) {
-        const c = document.createElement("span");
-        c.className = "bui-segcell";
-        if (i < filled) {
-          c.classList.add(mode === "noise" ? (i >= 15 ? "crit" : i >= 10 ? "hot" : "on") : (filled <= 6 ? "crit" : filled <= 12 ? "hot" : "on"));
-        }
-        el.appendChild(c);
+    function syncMeters() {
+      document.getElementById("dom-hp-val").textContent = `${state.hp} / 100`;
+      document.getElementById("dom-hp-fill").style.width = `${state.hp}%`;
+      document.getElementById("dom-hp-meter").setAttribute("aria-valuenow", String(state.hp));
+      document.getElementById("dom-stress-val").textContent = `${state.stress} / 10`;
+      const pips = document.getElementById("dom-stress-pips");
+      pips.innerHTML = "";
+      for (let i = 0; i < 10; i++) {
+        const s = document.createElement("span");
+        s.className = "dd-stress-pip";
+        if (i < state.stress) s.classList.add(state.stress >= 8 ? "afflict" : "lit");
+        pips.appendChild(s);
       }
     }
-    fillSegBar(document.getElementById("dom-hp-bar"), 16, "hp");
-    fillSegBar(document.getElementById("dom-noise-bar"), 12, "noise");
+    syncMeters();
 
-    // Theme switcher
-    for (const btn of document.querySelectorAll("[data-theme]")) {
-      btn.addEventListener("click", () => {
-        const next = btn.dataset.theme;
-        root.dataset.uiTheme = next;
-        cui.setTheme(next);
-        for (const b of document.querySelectorAll("[data-theme]")) b.setAttribute("aria-pressed", String(b === btn));
-        uiBeep(520, 0.035);
-      });
-    }
-
-    // Equipment hotbar slots
-    const slotRow = document.getElementById("slot-row");
-    const slots = [
-      { icon: "ammo", key: "1", qty: "8" },
-      { icon: "medkit", key: "2", qty: "2" },
-      { icon: "bio", key: "3", qty: "1" },
-      { icon: "key", key: "4", qty: "1" },
-      { icon: "shield", key: "5", qty: "6" },
-    ];
-    let activeSlot = 0;
-    const slotBtns = slots.map((s, idx) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "bui-slot";
-      btn.setAttribute("aria-pressed", String(idx === activeSlot));
-      btn.setAttribute("aria-label", `Slot ${s.key}: ${s.icon}`);
-      btn.innerHTML = `<span class="bui-slot-key">${s.key}</span>${iconSvg(s.icon, 20)}<span class="bui-slot-qty">${s.qty}</span>`;
-      btn.addEventListener("click", () => {
-        activeSlot = idx;
-        slotBtns.forEach((b, j) => b.setAttribute("aria-pressed", String(j === idx)));
-        uiBeep(720 + idx * 50, 0.035);
-        toastBus.push(`AKTYWNY SLOT [${s.key}] · ${s.icon.toUpperCase()}`, { icon: s.icon });
-      });
-      slotRow.appendChild(btn);
-      return btn;
+    torchSlider.addEventListener("input", () => {
+      state.torch = Number(torchSlider.value);
     });
 
-    // Vector icons
-    const iconGrid = document.getElementById("icon-grid");
-    for (const name of ICON_NAMES) {
-      const cell = document.createElement("div");
-      cell.className = "kit-icon-item";
-      cell.innerHTML = `${iconSvg(name, 20)}<span>${name}</span>`;
-      iconGrid.appendChild(cell);
-    }
+    document.getElementById("act-hit").addEventListener("click", () => {
+      state.hp = Math.max(6, state.hp - 26);
+      state.stress = Math.min(10, state.stress + 1);
+      syncMeters();
+      pushToast(`Rana: witalność spadła do ${state.hp}%`, "danger", "skull");
+    });
+    document.getElementById("act-heal").addEventListener("click", () => {
+      state.hp = Math.min(100, state.hp + 30);
+      state.ghostHp = Math.max(state.ghostHp, state.hp);
+      syncMeters();
+      pushToast(`Opatrunek: witalność ${state.hp}%`, "ok", "medkit");
+    });
+    document.getElementById("act-stress").addEventListener("click", () => {
+      state.stress = state.stress >= 10 ? 0 : Math.min(10, state.stress + 2);
+      syncMeters();
+      if (state.stress >= 8) pushToast("ZŁAMANIE: poziom stresu krytyczny", "danger", "eye");
+    });
+    const nextTurn = () => {
+      state.turn++;
+      state.ap = 4;
+      state.torch = Math.max(10, state.torch - 8);
+      torchSlider.value = String(state.torch);
+      applyTorch(state.torch);
+      document.getElementById("hud-log").textContent = `Rozpoczęto turę ${state.turn} — pochodnia ${state.torch}%`;
+      pushToast(`Tura ${state.turn}`, "", "compass");
+    };
+    document.getElementById("act-turn").addEventListener("click", nextTurn);
+    document.getElementById("orb-end").addEventListener("click", nextTurn);
+    document.getElementById("orb-ignite").addEventListener("click", () => {
+      state.torch = 100;
+      torchSlider.value = "100";
+      applyTorch(100);
+      pushToast("Pochodnia rozpalona do 100%", "ok", "fire");
+    });
 
-    // Visible material texture swatches
+    const dialogCtrl = createDialogController(document.getElementById("decree-dialog"));
+    document.getElementById("btn-dialog").addEventListener("click", () => dialogCtrl.open());
+    document.getElementById("btn-toast").addEventListener("click", () => {
+      pushToast("Pieczęć złożona: stan zapisany", "ok", "save");
+    });
+
+    // Relic slots with woodcut silhouettes
+    const relics = [
+      { key: "1", icon: "ammo", q: "8" },
+      { key: "2", icon: "medkit", q: "2" },
+      { key: "3", icon: "bio", q: "1" },
+      { key: "4", icon: "key", q: "1" },
+      { key: "5", icon: "shield", q: "6" },
+    ];
+    const relicRow = document.getElementById("relic-row");
+    relics.forEach((rk, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "dd-relic-slot";
+      b.setAttribute("aria-pressed", String(i === 0));
+      b.setAttribute("aria-label", `Relikwia ${rk.key}: ${rk.icon}`);
+      b.innerHTML = `<span class="k">${rk.key}</span>${ddGlyphSvg(rk.icon, 26)}<span class="q">${rk.q}</span>`;
+      b.addEventListener("click", () => {
+        relicRow.querySelectorAll(".dd-relic-slot").forEach((el, j) => el.setAttribute("aria-pressed", String(j === i)));
+      });
+      relicRow.appendChild(b);
+    });
+
+    // Glyph sheet toggle: DD_GLYPHS (woodcut) vs legacy Lucide outline BloodIcons
+    const glyphGrid = document.getElementById("glyph-grid");
+    const glyphNote = document.getElementById("glyph-mode-note");
+    const glyphSwap = document.getElementById("btn-glyph-swap");
+    let showOld = false;
+    function renderGlyphs() {
+      glyphGrid.innerHTML = "";
+      for (const name of DD_GLYPH_NAMES) {
+        const cell = document.createElement("div");
+        cell.className = "glyph-cell";
+        cell.innerHTML = `${showOld ? iconSvg(name, 24) : ddGlyphSvg(name, 24)}<span>${name}</span>`;
+        glyphGrid.appendChild(cell);
+      }
+      glyphNote.textContent = showOld
+        ? "Porównanie: stare cienkie ikony konturowe (BloodIcons / styl Lucide 1.65 px)"
+        : "Wyświetlane: 20 pełnych sylwetek drzeworytniczych (DD_GLYPHS, zero Lucide)";
+      glyphSwap.setAttribute("aria-pressed", String(showOld));
+      glyphSwap.textContent = showOld ? "Pokaż nowe drzeworytnicze" : "Porównaj ze starymi ikonami";
+    }
+    renderGlyphs();
+    glyphSwap.addEventListener("click", () => {
+      showOld = !showOld;
+      renderGlyphs();
+    });
+
+    // Canvas Combat Tray HUD (bespoke DD x HS renderer, NOT old green SaaS BloodCanvasUI!)
+    const portrait = new Image();
+    portrait.src = "./assets/hub_runner.webp";
+    const hudCanvas = document.getElementById("hud-canvas");
+    const hud = createDdHudRenderer(hudCanvas, () => state, portrait);
+    hudCanvas.addEventListener("click", (e) => {
+      const hit = hud.hitTest(e.clientX, e.clientY);
+      if (!hit) return;
+      if (hit.action === "skill") {
+        state.activeSkill = hit.index;
+        if (state.ap > 0) state.ap--;
+        document.getElementById("hud-log").textContent = `Aktywowano umiejętność #${hit.index + 1} (pozostało ${state.ap} AP)`;
+      } else if (hit.action === "endTurn") {
+        nextTurn();
+      }
+    });
+
+    function tick(t) {
+      if (state.ghostHp > state.hp) state.ghostHp = Math.max(state.hp, state.ghostHp - 0.18);
+      hud.render(t);
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    // 9-slice asset proof strip
+    const uiAssets = await loadUiAssets("./assets/ui");
     const assetGrid = document.getElementById("asset-grid");
     if (uiAssets.manifest) {
-      document.getElementById("asset-total").textContent = `${Object.keys(uiAssets.manifest.assets).length} plików (${(uiAssets.manifest.totalBytes / 1024).toFixed(1)} KiB)`;
       for (const [key, info] of Object.entries(uiAssets.manifest.assets)) {
         const el = document.createElement("div");
-        el.className = "kit-raster-item";
+        el.className = "asset-cell";
+        const light = key === "scanlineOverlay" || key === "surfaceSteel" || key === "panelFrame" || key === "cardDossier";
         el.innerHTML = `
-          <div class="kit-raster-img"><img src="${info.file}" width="${info.w || 256}" height="${info.h || 256}" alt="${key}"></div>
-          <div class="kit-raster-meta"><strong>${key}</strong><span>${(info.bytes / 1024).toFixed(1)} KiB</span></div>
+          <div class="asset-well${light ? " light" : ""}"><img src="${info.file}" width="${info.w || 256}" height="${info.h || 256}" alt="${key}"></div>
+          <div class="asset-cap"><strong>${key}</strong><span>${(info.bytes / 1024).toFixed(1)} KiB</span></div>
         `;
         assetGrid.appendChild(el);
       }
     }
-
-    // Tabs
-    const tabTexts = {
-      layout: "Kotwice, flex (hbox/vbox) oraz siatki z testami std.Tape gwarantującymi brak nakładania się elementów.",
-      tokens: "4 motywy taktyczne (BSL-4, Amber CRT, Signal, Paper) bez duplikowania reguł układu.",
-      abi: "Binarnie pakowany bufor komend BUI1 (0x42554931) emitowany bezpośrednio z czystego Blood.",
-    };
-    const tabInfo = document.getElementById("tab-info");
-    for (const tab of document.querySelectorAll("[data-tab]")) {
-      tab.addEventListener("click", () => {
-        for (const t of document.querySelectorAll("[data-tab]")) t.setAttribute("aria-selected", String(t === tab));
-        tabInfo.textContent = tabTexts[tab.dataset.tab] || "";
-        uiBeep(480, 0.03);
-      });
-    }
-
-    document.getElementById("btn-toggle").addEventListener("click", (e) => {
-      muted = e.currentTarget.getAttribute("aria-pressed") !== "true";
-      e.currentTarget.setAttribute("aria-pressed", String(muted));
-      e.currentTarget.textContent = muted ? "Wyciszono" : "Wycisz";
-      if (!muted) uiBeep(660, 0.04);
-    });
-    let toastIdx = 0;
-    document.getElementById("btn-toast").addEventListener("click", () => {
-      const items = [
-        ["ZAPISANO CHECKPOINT (364 B)", "ok", "save", 760],
-        ["HAŁAS W SEKTORZE 3: PRÓG 6/10", "warn", "noise", 420],
-        ["WYKRYTO WYŁOM ŚLUZY GŁÓWNEJ", "danger", "skull", 240],
-      ];
-      const [msg, tone, icon, freq] = items[toastIdx++ % items.length];
-      uiBeep(freq, 0.07, tone === "danger" ? "sawtooth" : "triangle", 0.03);
-      toastBus.push(msg, { tone, icon });
-    });
-    document.getElementById("btn-open-dialog").addEventListener("click", () => {
-      uiBeep(580, 0.045);
-      dialogCtrl.open();
-    });
-
-    // Live interactive BloodCanvasUI v3.0 HUD simulator
-    let simHp = 82;
-    let simGhost = 82;
-    let simAmmo = 6;
-    const simStatus = document.getElementById("sim-status");
-    const domHpVal = document.getElementById("dom-hp-val");
-    const domHpBar = document.getElementById("dom-hp-bar");
-    function syncSimStatus() {
-      const bpm = simHp <= 30 ? 128 : simHp <= 60 ? 92 : 68;
-      const state = simHp <= 30 ? "KRYTYCZNY" : simHp <= 60 ? "OSTRZEŻENIE" : "STABILNY";
-      simStatus.textContent = `STAN: ${state}  EKG ${bpm} BPM`;
-      domHpVal.textContent = `${simHp} / 100`;
-      domHpBar.setAttribute("aria-valuenow", String(simHp));
-      fillSegBar(domHpBar, Math.round(simHp / 5), "hp");
-    }
-    document.getElementById("sim-hit").addEventListener("click", () => {
-      simHp = Math.max(8, simHp - 26);
-      syncSimStatus();
-      uiBeep(190, 0.11, "sawtooth", 0.04);
-      toastBus.push(`TRAFIENIE: HP SPADŁO DO ${simHp}%`, { tone: "danger", icon: "hp" });
-    });
-    document.getElementById("sim-heal").addEventListener("click", () => {
-      simHp = Math.min(100, simHp + 30);
-      simGhost = Math.max(simGhost, simHp);
-      syncSimStatus();
-      uiBeep(680, 0.08, "sine", 0.035);
-    });
-    document.getElementById("sim-fire").addEventListener("click", () => {
-      if (simAmmo > 0) {
-        simAmmo--;
-        uiBeep(150, 0.06, "square", 0.035);
-      } else {
-        uiBeep(300, 0.04, "triangle", 0.025);
-        toastBus.push("PUSTY MAGAZYNEK: PRZEŁADUJ", { tone: "warn", icon: "ammo" });
-      }
-    });
-    document.getElementById("sim-reload").addEventListener("click", () => {
-      simAmmo = 8;
-      uiBeep(520, 0.04);
-      setTimeout(() => uiBeep(780, 0.05), 80);
-    });
-
-    const cv = document.getElementById("canvas-preview");
-    const ctx = cv.getContext("2d");
-    const map = [
-      1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-      1,0,0,0,1,0,0,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,2,0,1,0,0,3,0,1,
-      1,0,0,0,1,0,0,0,0,0,0,0,0,1,
-      1,1,0,1,1,1,0,1,1,0,0,0,0,1,
-      1,0,0,0,0,0,0,0,1,0,2,0,0,1,
-      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
-      1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-    ];
-    const spores = Array.from({ length: 28 }, (_, i) => ({
-      x: ((i * 73) % 100) / 100,
-      y: ((i * 41) % 100) / 100,
-      s: 1 + (i % 2),
-      v: 0.008 + (i % 4) * 0.004,
-    }));
-
-    function draw(t) {
-      if (simGhost > simHp) simGhost = Math.max(simHp, simGhost - 0.16);
-      const th = cui.theme;
-      const W = cv.width, H = cv.height;
-
-      // Atmospheric bunker floor simulation backdrop
-      ctx.fillStyle = th.bgVoid;
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = th.edge;
-      ctx.lineWidth = 0.5;
-      for (let gx = 0; gx < W; gx += 44) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
-      for (let gy = 0; gy < H; gy += 44) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
-
-      // Sweeping flashlight / radar beam inside background
-      const beamAng = -0.35 + Math.sin(t * 0.0007) * 0.35;
-      const bx = 490, by = 155;
-      const grad = ctx.createRadialGradient(bx, by, 10, bx, by, 380);
-      grad.addColorStop(0, simHp <= 30 ? "rgba(212,66,59,0.22)" : "rgba(226,160,63,0.16)");
-      grad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.arc(bx, by, 380, beamAng - 0.32, beamAng + 0.32);
-      ctx.closePath();
-      ctx.fill();
-
-      // Drifting airborne spores
-      ctx.fillStyle = th.bio;
-      for (const sp of spores) {
-        const px = ((sp.x + t * 0.00001 * (1 + sp.s)) % 1) * W;
-        const py = ((sp.y + Math.sin(t * 0.0006 + sp.x * 8) * 0.03 + 1) % 1) * H;
-        ctx.globalAlpha = 0.25;
-        ctx.fillRect(px, py, sp.s, sp.s);
-      }
-      ctx.globalAlpha = 1;
-
-      // Top-left operator RIG panel
-      const hpCol = simHp <= 30 ? th.danger : simHp <= 60 ? th.warn : th.ok;
-      cui.panel(ctx, 20, 20, 420, 170, { header: "RIG-04" });
-      cui.bar(ctx, 36, 56, 388, 30, simHp / 100, hpCol, {
-        label: "Zdrowie operatywy",
-        valueText: `${Math.round(simHp)} / 100`,
-        icon: "hp",
-        segments: 20,
-        ghostRatio: simGhost / 100,
-      });
-      cui.ecg(ctx, 36, 95, 236, 44, t, simHp / 100, hpCol);
-      cui.badge(ctx, 288, 106, simHp <= 30 ? "KRYTYCZNY" : simHp <= 60 ? "UWAGA" : "STABILNY", hpCol);
-      cui.ledStrip(ctx, 36, 152, 168, 13, simAmmo, 8, simAmmo <= 2 ? th.danger : th.accent);
-      ctx.font = `600 12px "Kode Mono", monospace`;
-      ctx.textAlign = "right";
-      ctx.fillStyle = simAmmo === 0 ? th.danger : th.muted;
-      ctx.fillText(simAmmo === 0 ? "BRAK AMUNICJI" : `AMMO ${simAmmo} / 8`, 424, 163.5);
-
-      // Center live beacon card
-      cui.panel(ctx, 464, 20, 344, 170, { header: "TELEMETRIA SEKTORA" });
-      const pulse = 0.56 + Math.sin(t * 0.0022) * 0.24;
-      cui.bar(ctx, 480, 56, 312, 28, pulse, th.accent, { label: "Reaktor", valueText: `${Math.round(pulse * 100)}%`, icon: "power", segments: 16 });
-      cui.bar(ctx, 480, 99, 312, 28, 0.6, th.warn, { label: "Poziom hałasu", valueText: "6 / 10", icon: "noise", segments: 10 });
-      ctx.font = `500 12px "Kode Mono", monospace`;
-      ctx.textAlign = "left";
-      ctx.fillStyle = th.muted;
-      ctx.fillText("XY 24.8 / 12.1", 480, 163);
-      ctx.textAlign = "right";
-      ctx.fillStyle = th.bio;
-      ctx.fillText("FALA 2  RDZENIE 1/3", 792, 163);
-
-      // Integrated radar minimap (right)
-      cui.minimap(ctx, 832, 20, 248, 170, map, 14, 8, 3.2 + Math.sin(t * 0.001) * 1.1, 2.5, 11, 2, simHp > 30, {
-        title: "SEKTOR 01",
-        sweepTime: t,
-      });
-
-      // Bottom weapon bay strip
-      cui.panel(ctx, 20, 208, 1060, 82, { header: null });
-      cui.slot(ctx, 36, 222, 54, "ammo", String(simAmmo), "1", activeSlot === 0);
-      cui.slot(ctx, 100, 222, 54, "medkit", "2", "2", activeSlot === 1);
-      cui.slot(ctx, 164, 222, 54, "bio", "1", "3", activeSlot === 2);
-      cui.slot(ctx, 228, 222, 54, "key", "1", "4", activeSlot === 3);
-      cui.slot(ctx, 292, 222, 54, "shield", "6", "5", activeSlot === 4);
-
-      const loadVal = 0.35 + Math.sin(t * 0.0012) * 0.1;
-      cui.bar(ctx, 380, 232, 340, 28, loadVal, th.bio, { label: "Obciążenie bufora BUI1", valueText: `${Math.round(loadVal * 100)}%`, segments: 20 });
-      ctx.font = `600 12px "Kode Mono", monospace`;
-      ctx.textAlign = "right";
-      ctx.fillStyle = th.text;
-      ctx.fillText("60 FPS  0.4 ms/kl", 1060, 254);
-
-      requestAnimationFrame(draw);
-    }
-    requestAnimationFrame(draw);
   </script>
 </body>
 </html>

@@ -1,517 +1,508 @@
 <!doctype html>
-<html lang="pl" data-ui-theme="bsl4">
+<html lang="pl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark light">
-  <title>blood-engine: Silnik gier 2D w języku Blood</title>
-  <meta name="description" content="Deterministyczny silnik gier 2D napisany w czystym języku Blood z modułem UI engine_ui i kompilacją do WebAssembly.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23b8292f'/%3E%3C/svg%3E">
+  <meta name="color-scheme" content="dark">
+  <title>Blood-Engine — Ekspedycja i talia gier 2D/3D (v0.18)</title>
+  <meta name="description" content="Deterministyczny silnik gier 2D/3D w czystym języku Blood z kompilacją do WebAssembly.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%231b1612' stroke='%23e2b866' stroke-width='2'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23b82927'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
-  <link rel="stylesheet" href="./ui/blood-ui.css">
+  <link rel="stylesheet" href="./ui/dd-fonts.css">
+  <link rel="stylesheet" href="./ui/dd-hs.css">
   <style>
-    .hub-shell {
-      position: relative;
-      z-index: 2;
-      width: 100%;
+    .hub-wrap {
       max-width: 1180px;
       margin-inline: auto;
-      padding: 48px 24px 72px;
+      padding: 26px 28px 72px;
       display: flex;
       flex-direction: column;
       gap: 44px;
     }
-    .hub-hero {
+
+    .embark-gate {
       display: grid;
-      grid-template-columns: 1.35fr 0.65fr;
+      grid-template-columns: minmax(0, 1.18fr) 356px;
       gap: 44px;
-      align-items: end;
-      padding-block-end: 32px;
-      border-block-end: 1px solid var(--bui-border);
+      align-items: center;
+      padding: 12px 0 6px;
     }
-    .hub-title-lockup {
+
+    .embark-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 18px;
+      padding: 18px 22px;
+      background: radial-gradient(ellipse 90% 95% at 24% 50%, rgba(10, 6, 3, 0.68) 0%, rgba(10, 6, 3, 0) 80%);
+    }
+
+    .embark-brand-row {
       display: flex;
       align-items: center;
       gap: 20px;
-      margin-bottom: 16px;
     }
-    .hub-crest {
-      width: 78px;
-      height: 78px;
+
+    .embark-brand-row img {
+      width: 108px;
+      height: 108px;
       object-fit: contain;
+      filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.92));
       flex: none;
-      filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.72));
     }
-    .hub-hero h1 {
-      margin: 0;
-      font-size: clamp(34px, 4.6vw, 52px);
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      line-height: 1.02;
-      text-transform: uppercase;
-    }
-    .hub-hero p {
-      margin: 0 0 24px;
-      max-width: 54ch;
-      font-size: 15px;
-      line-height: 1.55;
-      color: var(--bui-text-secondary);
-    }
-    .hub-cta-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .hub-ledger {
-      display: flex;
-      flex-direction: column;
-      gap: 0;
-      margin: 0;
-    }
-    .hub-ledger-row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      padding-block: 11px;
-      border-block-end: 1px solid var(--bui-border);
-      font-size: 13px;
-    }
-    .hub-ledger-row:first-child {
-      border-block-start: 1px solid var(--bui-border);
-    }
-    .hub-ledger-row span {
-      font-family: var(--bui-font-display);
-      font-weight: 600;
+
+    .embark-brand-row h1 {
+      font-size: clamp(36px, 5.2vw, 62px);
+      font-weight: 900;
+      line-height: 0.94;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: var(--bui-text-muted);
-      font-size: 12px;
+      color: #f6e4bc;
+      text-shadow: 0 4px 0 #180f07, 0 10px 24px rgba(0, 0, 0, 0.95);
     }
-    .hub-ledger-row strong {
-      font-family: var(--bui-font-mono);
-      font-size: 12.5px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: var(--bui-text);
+
+    .embark-lead {
+      max-width: 52ch;
+      font-size: 19px;
+      line-height: 1.46;
+      color: #e6d6b8;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98);
     }
-    .hub-ledger-row strong.ok {
-      color: var(--bui-ok-fg);
-    }
-    .hub-section-title {
-      margin: 0 0 16px;
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: 0.045em;
-      text-transform: uppercase;
-      color: var(--bui-text);
-    }
-    .hub-bento {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 18px;
-    }
-    .hub-card {
-      padding: 0;
-      overflow: hidden;
+
+    .embark-actions {
       display: flex;
-      flex-direction: column;
-      text-decoration: none;
-      color: inherit;
-      transition: border-color var(--bui-dur) var(--bui-ease);
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 22px;
+      padding-top: 4px;
     }
-    .hub-card-wide { grid-column: span 7; }
-    .hub-card-side { grid-column: span 5; }
-    .hub-card-feature {
-      grid-column: span 12;
-      display: grid;
-      grid-template-columns: 1.35fr 0.65fr;
-    }
-    .hub-card-feature .hub-thumb {
-      height: 100%;
-      min-height: 280px;
-      border-block-end: 0;
-      border-inline-end: 1px solid var(--bui-border);
-    }
-    .hub-card-feature .hub-card-body {
-      justify-content: center;
-      padding: 26px 28px;
-      gap: 12px;
-    }
-    .hub-card-feature .hub-card-top h3 {
-      font-size: 24px;
-    }
-    .hub-card:hover {
-      border-color: var(--bui-accent);
-    }
-    .hub-thumb {
-      height: 224px;
-      background: #070b09;
-      border-block-end: 1px solid var(--bui-border);
-      overflow: hidden;
-      position: relative;
-    }
-    .hub-thumb img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0.92;
-      transition: filter 160ms var(--bui-ease);
-    }
-    .hub-card:hover .hub-thumb img {
-      filter: brightness(1.07);
-    }
-    .hub-card-tag {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      z-index: 2;
-      padding: 3px 8px;
-      background: rgba(8, 12, 10, 0.88);
-      border: 1px solid var(--bui-accent);
-      font-family: var(--bui-font-mono);
+
+    .embark-colophon {
+      font-family: var(--dd-mono);
       font-size: 12px;
       font-weight: 600;
-      color: var(--bui-accent-fg);
+      color: var(--dd-brass-hi);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.98);
     }
-    .hub-card-body {
-      padding: 18px 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      flex: 1;
+
+    .draft-hand {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 38px;
+      padding: 20px 16px 26px;
     }
-    .hub-card-top {
+
+    @media (min-width: 1080px) {
+      .draft-hand .dd-tcg:nth-child(1) { --dd-base-rot: -1.8deg; --dd-base-y: 8px; }
+      .draft-hand .dd-tcg:nth-child(2) { --dd-base-rot: 0.5deg; --dd-base-y: -4px; }
+      .draft-hand .dd-tcg:nth-child(3) { --dd-base-rot: -0.6deg; --dd-base-y: -4px; }
+      .draft-hand .dd-tcg:nth-child(4) { --dd-base-rot: 1.8deg; --dd-base-y: 8px; }
+    }
+
+    .draft-hand .dd-tcg-inner,
+    .draft-hand .dd-tcg-front,
+    .draft-hand .dd-tcg-back {
+      min-height: 388px;
+    }
+
+    .draft-hand .dd-tcg-ribbon {
+      font-size: 13px;
+      padding: 7px 20px;
+    }
+
+    details.codex-folio { padding: 0; }
+
+    details.codex-folio > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 18px 26px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-    }
-    .hub-card-top h3 {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-      letter-spacing: 0.03em;
+      font-family: var(--dd-display);
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
+      color: var(--dd-ink);
     }
-    .hub-card-size {
-      font-family: var(--bui-font-mono);
+
+    details.codex-folio > summary::-webkit-details-marker { display: none; }
+
+    details.codex-folio > summary span {
+      font-family: var(--dd-mono);
       font-size: 12px;
-      color: var(--bui-text-muted);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+      color: var(--dd-ink-crimson);
+      text-transform: none;
+      letter-spacing: 0;
     }
-    .hub-card-body p {
-      margin: 0;
-      font-size: 14px;
-      line-height: 1.5;
-      color: var(--bui-text-secondary);
-      flex: 1;
-    }
-    .hub-card-link {
-      margin-top: 10px;
-      font-family: var(--bui-font-display);
-      font-size: 12.5px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--bui-accent-fg);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .hub-modules {
-      padding-block-start: 28px;
-      border-block-start: 1px solid var(--bui-border);
-      display: grid;
-      grid-template-columns: 240px 1fr;
-      gap: 28px;
-    }
-    .hub-modules p {
-      margin: 8px 0 0;
-      font-size: 13px;
-      color: var(--bui-text-muted);
-      line-height: 1.5;
-    }
-    .hub-mod-grid {
+
+    .codex-grid {
+      padding: 14px 26px 24px;
+      border-top: 1.5px solid rgba(58, 36, 16, 0.32);
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px 22px;
-      font-size: 12.5px;
+      gap: 0 26px;
     }
-    .hub-mod-row {
+
+    .codex-row {
       display: flex;
       justify-content: space-between;
+      align-items: baseline;
       gap: 8px;
-      padding-block: 6px;
-      border-block-end: 1px solid var(--bui-border);
+      padding-block: 5px;
+      border-bottom: 1px solid rgba(58, 36, 16, 0.22);
     }
-    .hub-mod-row code {
-      font-family: var(--bui-font-mono);
+
+    .codex-row code {
+      font-family: var(--dd-mono);
       font-size: 12px;
-      color: var(--bui-text);
+      font-weight: 600;
+      color: var(--dd-ink);
     }
-    .hub-mod-row span {
-      color: var(--bui-text-muted);
-      font-size: 12px;
+
+    .codex-row span {
+      font-family: var(--dd-body);
+      font-size: 13.5px;
+      color: #553c27;
       white-space: nowrap;
     }
-    .hub-footer {
-      padding-block-start: 20px;
-      border-block-start: 1px solid var(--bui-border);
+
+    .hub-foot {
+      padding-top: 16px;
+      border-top: 2px solid var(--dd-brass-lo);
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
-      font-family: var(--bui-font-mono);
+      gap: 8px 20px;
+      font-family: var(--dd-mono);
       font-size: 12px;
-      color: var(--bui-text-muted);
+      color: var(--dd-bone-muted);
     }
-    .hub-footer a {
-      color: var(--bui-accent-fg);
+
+    .hub-foot a {
+      color: var(--dd-brass-hi);
       text-decoration: none;
     }
-    .hub-footer a:hover { color: var(--bui-text); }
-    @media (max-width: 880px) {
-      .hub-hero, .hub-bento, .hub-modules { grid-template-columns: 1fr; }
-      .hub-card-wide, .hub-card-side, .hub-card-feature { grid-column: auto; }
-      .hub-card-feature { grid-template-columns: 1fr; }
-      .hub-card-feature .hub-thumb { min-height: 200px; border-inline-end: 0; border-block-end: 1px solid var(--bui-border); }
-      .hub-card-feature .hub-card-body { padding: 18px; }
-      .hub-mod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    @media (max-width: 1079px) {
+      .embark-gate { grid-template-columns: 1fr; justify-items: center; }
+      .embark-left { align-items: center; text-align: center; }
+      .embark-actions { justify-content: center; }
+      .draft-hand { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 46px 34px; }
+      .codex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    @media (max-width: 640px) {
-      .hub-shell { padding: 24px 14px 56px; gap: 28px; }
-      .hub-hero { gap: 24px; }
-      .hub-title-lockup { gap: 14px; }
-      .hub-crest { width: 56px; height: 56px; }
-      .hub-thumb { height: 184px; }
-      .hub-mod-grid { grid-template-columns: 1fr; }
-      .hub-mod-row { min-width: 0; }
-      .hub-mod-row code { overflow-wrap: anywhere; }
-      .hub-footer { flex-direction: column; gap: 8px; }
+
+    @media (max-width: 620px) {
+      .hub-wrap { padding: 16px 18px 56px; gap: 34px; }
+      .embark-brand-row { flex-direction: column; }
+      .embark-brand-row img { width: 84px; height: 84px; }
+      .embark-gate { gap: 34px; }
+      .embark-gate .dd-tcg { width: 100%; max-width: 312px; }
+      .draft-hand { grid-template-columns: 1fr; max-width: 312px; width: 100%; margin-inline: auto; gap: 52px; padding-inline: 0; }
+      .codex-grid { grid-template-columns: 1fr; }
+      .hub-foot { flex-direction: column; }
     }
   </style>
 </head>
-<body class="bui-body">
-  <div class="bui-backdrop" aria-hidden="true">
-    <img src="./assets/bg_bunker.webp" width="1280" height="720" alt="">
-  </div>
-
-  <header class="bui-topbar">
-    <div class="bui-topbar-inner">
-      <a class="bui-brand" href="./hub.html">
-        <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" width="28" height="28" alt="">
-        <span class="bui-brand-name">blood-engine</span>
-        <span class="bui-brand-ver">0.18</span>
+<body class="dd-body">
+  <header class="dd-topbar">
+    <div class="dd-topbar-inner">
+      <a class="dd-brand" href="./hub.html">
+        <img src="./assets/dd/dd_wax_crest.webp" width="34" height="34" alt="">
+        <span class="dd-brand-name">Blood-Engine</span>
       </a>
-      <nav class="bui-nav" aria-label="Nawigacja">
-        <a class="bui-nav-link" href="./lab3d.html">Lab 3D</a>
-        <a class="bui-nav-link" href="./physics.html">Physics Lab</a>
-        <a class="bui-nav-link" href="./runner.html">Bunkier 2D</a>
-        <a class="bui-nav-link" href="./editor.html">Edytor BLVL</a>
-        <a class="bui-nav-link" href="./index.html">BSL-4</a>
-        <a class="bui-nav-link" href="./classic.html">Kampania</a>
-        <a class="bui-nav-link" href="./ui-kit.html">UI Kit</a>
-        <span class="bui-divider" aria-hidden="true"></span>
-        <a class="bui-nav-link" href="https://github.com/empios/blood-engine" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      <nav class="dd-nav" aria-label="Nawigacja">
+        <a class="dd-nav-link" href="./lab3d.html">Lab 3D</a>
+        <a class="dd-nav-link" href="./physics.html">Physics Lab</a>
+        <a class="dd-nav-link" href="./runner.html">Bunkier 2D</a>
+        <a class="dd-nav-link" href="./editor.html">Edytor BLVL</a>
+        <a class="dd-nav-link" href="./index.html">BSL-4</a>
+        <a class="dd-nav-link" href="./classic.html">Kampania</a>
+        <a class="dd-nav-link" href="./ui-kit.html">Kodeks UI</a>
+        <a class="dd-nav-link" href="https://github.com/empios/blood-engine" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </div>
   </header>
 
-  <main class="hub-shell">
-    <section class="hub-hero">
-      <div>
-        <div class="hub-title-lockup">
-          <img class="hub-crest" src="./assets/ui/ui_crest_blood.webp" width="78" height="78" alt="Godło blood-engine">
-          <h1>blood-engine</h1>
+  <main class="hub-wrap">
+    <section class="embark-gate" aria-labelledby="hub-title">
+      <div class="embark-left">
+        <div class="embark-brand-row">
+          <img src="./assets/dd/dd_wax_crest.webp" width="108" height="108" alt="Herb blood-engine">
+          <h1 id="hub-title">Blood-<br>Engine</h1>
         </div>
-        <p>
-          Deterministyczny silnik gier 2D/3D napisany w czystym języku Blood: zero zależności od DOM, GPU ani OS.
-          Każde demo kompiluje się do autonomicznego pliku WebAssembly z weryfikacją właściwości i pełnym replayem.
+        <p class="embark-lead">
+          Deterministyczny silnik gier 2D/3D napisany w czystym języku Blood. Bez DOM, bez OS i bez zależności — każde demo działa w przeglądarce jako samodzielny moduł WebAssembly.
         </p>
-        <div class="hub-cta-row">
-          <a class="bui-btn bui-btn-primary" href="./lab3d.html">Uruchom Lab 3D</a>
-          <a class="bui-btn" href="./physics.html">Physics Lab</a>
-          <a class="bui-btn" href="./editor.html">Edytor BLVL</a>
+        <div class="embark-actions">
+          <a class="dd-seal-orb" href="./lab3d.html">Uruchom<br>Lab 3D</a>
+          <span class="dd-banner-btn-wrap"><a class="dd-banner-btn" href="./editor.html">Edytor BLVL</a></span>
+          <a class="dd-plaque-btn" href="./ui-kit.html">Kodeks UI</a>
         </div>
+        <p class="embark-colophon" id="hub-colophon">v0.18 / blood 0.0.26 / 43 engine + 7 UI / 127/127 PASSED / ładuję rozmiar WASM…</p>
       </div>
 
-      <dl class="hub-ledger" aria-label="Parametry projektu">
-        <div class="hub-ledger-row"><span>Kompilator</span><strong>blood 0.0.26</strong></div>
-        <div class="hub-ledger-row"><span>Moduły rdzenia</span><strong>43 engine + 7 UI</strong></div>
-        <div class="hub-ledger-row"><span>Weryfikacja</span><strong class="ok">127 / 127 PASSED</strong></div>
-        <div class="hub-ledger-row"><span>Rozmiar łączny</span><strong id="stat-total-gz">ładuję…</strong></div>
-      </dl>
+      <article class="dd-tcg" data-tcg-card data-flip tabindex="0" role="button" aria-pressed="false" aria-label="Karta Physics Lab, kliknij aby odwrócić">
+        <div class="dd-tcg-inner">
+          <div class="dd-tcg-front">
+            <span class="dd-tcg-cost amber">0.18</span>
+            <div class="dd-tcg-arch">
+              <img src="./assets/hub_physics.webp" width="960" height="540" alt="Physics Lab">
+            </div>
+            <div class="dd-tcg-ribbon-wrap"><span class="dd-tcg-ribbon">Physics Lab</span></div>
+            <span class="dd-tcg-rarity legendary" aria-hidden="true"></span>
+            <div class="dd-tcg-scroll">
+              <p>Platformówka i piaskownica 60 Hz na czystym module fizycznym z detekcją swept AABB oraz suwakami audio z BUI1.</p>
+              <p class="flavor">„Każdy skok i drgnięcie liny zapisuje się na taśmie determinizmu.”</p>
+            </div>
+            <span class="dd-tcg-atk" title="Częstotliwość">60</span>
+            <span class="dd-tcg-def" id="badge-physics" title="Rozmiar WASM">28K</span>
+          </div>
+          <div class="dd-tcg-back">
+            <div class="dd-tcg-back-plate">
+              <h2>Physics Lab (v0.18)</h2>
+              <dl>
+                <dt>Fizyka</dt><dd>PhysicsWorld2D</dd>
+                <dt>Świat</dt><dd>Greedy TileMap</dd>
+                <dt>Efekty</dt><dd>ParticleSystem2D</dd>
+                <dt>WASM</dt><dd id="meta-physics">…</dd>
+              </dl>
+              <a class="dd-plaque-btn crimson" href="./physics.html">Uruchom</a>
+            </div>
+          </div>
+        </div>
+      </article>
     </section>
 
-    <section aria-labelledby="sec-projects">
-      <h2 id="sec-projects" class="hub-section-title">Gry i biblioteka UI</h2>
-      <div class="hub-bento">
-        <a class="bui-surface hub-card hub-card-feature" href="./physics.html">
-          <div class="hub-thumb">
-            <span class="hub-card-tag">FIZYKA</span>
-            <img src="./assets/hub_physics.webp" width="960" height="540" alt="Physics Lab: podziemna komora testowa z platformami, wahadłem bio-rdzenia i wiązką lasera">
-          </div>
-          <div class="hub-card-body">
-            <div class="hub-card-top">
-              <h3>Physics Lab</h3>
-              <span id="meta-physics" class="hub-card-size">ładowanie…</span>
-            </div>
-            <p>Platformówka i piaskownica 60 Hz: PhysicsWorld2D, greedy bake, coyote/double-jump, pociski swept AABB, cząsteczki SoA, parallax i menu BUI1.</p>
-            <span class="hub-card-link">Wejdź do laboratorium</span>
-          </div>
-        </a>
-
-        <a class="bui-plate hub-card hub-card-wide" href="./runner.html">
-          <div class="hub-thumb">
-            <span class="hub-card-tag">60 HZ</span>
-            <img src="./assets/hub_runner.webp" width="960" height="540" alt="Bunkier 2D: operatywa z latarką i bio-rdzeniami w korytarzu BSL-4">
-          </div>
-          <div class="hub-card-body">
-            <div class="hub-card-top">
-              <h3>Bunkier 2D</h3>
-              <span id="meta-runner" class="hub-card-size">ładowanie…</span>
-            </div>
-            <p>Proceduralny survival horror 60 Hz: FlowField omijający kwas, FSM zombie (stagger/atak), Timer/TriggerPool, cienie 25-ray i zapis F5/F9.</p>
-            <span class="hub-card-link">Wejdź do bunkra</span>
-          </div>
-        </a>
-
-        <a class="bui-plate hub-card hub-card-side" href="./index.html">
-          <div class="hub-thumb">
-            <span class="hub-card-tag">BSL-4</span>
-            <img src="./assets/bg_bunker.webp" width="1280" height="720" alt="Protokół Kwarantanny BSL-4">
-          </div>
-          <div class="hub-card-body">
-            <div class="hub-card-top">
-              <h3>Protokół Kwarantanny</h3>
-              <span id="meta-hs" class="hub-card-size">ładowanie…</span>
-            </div>
-            <p>Taktyczna karcianka na siatce 2×5 kolumn: odrzut o ścianę, bariery, hałas 0–10, reakcje bio × ogień i Overdrive.</p>
-            <span class="hub-card-link">Uruchom protokół</span>
-          </div>
-        </a>
-
-        <a class="bui-plate hub-card hub-card-side" href="./ui-kit.html">
-          <div class="hub-thumb">
-            <span class="hub-card-tag">HUD v3</span>
-            <img src="./assets/hub_uikit.webp" width="960" height="540" alt="BloodUI Kit: stalowa konsola telemetryczna z oscyloskopem EKG i wskaźnikami LED">
-          </div>
-          <div class="hub-card-body">
-            <div class="hub-card-top">
-              <h3>BloodUI Kit</h3>
-              <span class="hub-card-size">engine_ui + web/ui</span>
-            </div>
-            <p>Diegetyczne komponenty, symulator HUD 60 Hz z EKG i radarem, 4 motywy taktyczne, 20 ikon i tekstury 9-slice.</p>
-            <span class="hub-card-link">Otwórz bibliotekę</span>
-          </div>
-        </a>
-
-        <a class="bui-plate hub-card hub-card-wide" href="./classic.html">
-          <div class="hub-thumb">
-            <span class="hub-card-tag">DECK</span>
-            <img src="./assets/enemy_patient_zero.webp" width="512" height="512" alt="Sektor Zero Kampania">
-          </div>
-          <div class="hub-card-body">
-            <div class="hub-card-top">
-              <h3>Sektor Zero: Kampania</h3>
-              <span id="meta-classic" class="hub-card-size">ładowanie…</span>
-            </div>
-            <p>Pierwszy deckbuilder na silniku: 4 sektory, odporność na wirusa, deterministyczny replay i dowód konserwacji kart.</p>
-            <span class="hub-card-link">Zagraj w kampanię</span>
-          </div>
-        </a>
-      </div>
+    <section class="dd-torch-altar" aria-label="Pochodnia stołu">
+      <span class="dd-torch-flame" id="hub-torch-slot">Pochodnia</span>
+      <input id="hub-torch-slider" class="dd-torch-slider" type="range" min="0" max="100" value="84" aria-label="Jasność pochodni">
+      <span class="dd-torch-readout" id="hub-torch-val">84 / 100</span>
+      <span class="dd-torch-readout" id="hub-torch-state">JASNY PŁOMIEŃ</span>
     </section>
 
-    <section class="hub-modules" aria-label="Moduły silnika">
-      <div>
-        <h2 class="hub-section-title" style="margin:0">Architektura rdzenia</h2>
-        <p>Wszystkie moduły działają z <code>caps: []</code>: zero zależności od platformy lub <code>libm</code>.</p>
-      </div>
-      <div class="hub-mod-grid">
-        <div class="hub-mod-row"><code>engine_ui.theme</code><span>motywy AA</span></div>
-        <div class="hub-mod-row"><code>engine_ui.layout</code><span>flex / grid</span></div>
-        <div class="hub-mod-row"><code>engine_ui.widgets</code><span>UiTree / BUI1</span></div>
-        <div class="hub-mod-row"><code>engine_ui.menu</code><span>MenuBuilder</span></div>
-        <div class="hub-mod-row"><code>engine_ui.controls</code><span>scroll / tabs / input</span></div>
-        <div class="hub-mod-row"><code>engine_ui.font</code><span>5x7 bitmap</span></div>
-        <div class="hub-mod-row"><code>engine_ui.editor</code><span>tree / split / drag</span></div>
-        <div class="hub-mod-row"><code>ecs</code><span>SparseSet&lt;T&gt;</span></div>
-        <div class="hub-mod-row"><code>mixer</code><span>5-bus / duck</span></div>
-        <div class="hub-mod-row"><code>inventory</code><span>stacks / loot</span></div>
-        <div class="hub-mod-row"><code>dialogue</code><span>64-flag graph</span></div>
-        <div class="hub-mod-row"><code>scene</code><span>SceneTree</span></div>
-        <div class="hub-mod-row"><code>physics</code><span>ColliderPool</span></div>
-        <div class="hub-mod-row"><code>collision</code><span>MTV / Hash2D</span></div>
-        <div class="hub-mod-row"><code>rigidbody</code><span>PhysicsWorld2D</span></div>
-        <div class="hub-mod-row"><code>tilemap</code><span>LOS / BFS</span></div>
-        <div class="hub-mod-row"><code>path</code><span>FlowField</span></div>
-        <div class="hub-mod-row"><code>astar</code><span>weighted A*</span></div>
-        <div class="hub-mod-row"><code>steering</code><span>boids / seek</span></div>
-        <div class="hub-mod-row"><code>joints</code><span>spring / rope</span></div>
-        <div class="hub-mod-row"><code>triggers</code><span>Area2D u64</span></div>
-        <div class="hub-mod-row"><code>fsm</code><span>StateMachine</span></div>
-        <div class="hub-mod-row"><code>timer</code><span>TimerPool</span></div>
-        <div class="hub-mod-row"><code>procgen</code><span>bunkry</span></div>
-        <div class="hub-mod-row"><code>lighting</code><span>25-ray</span></div>
-        <div class="hub-mod-row"><code>spatial</code><span>stereo / swarm</span></div>
-        <div class="hub-mod-row"><code>anim</code><span>AnimPlayer</span></div>
-        <div class="hub-mod-row"><code>tween</code><span>easing</span></div>
-        <div class="hub-mod-row"><code>save</code><span>FNV-1a</span></div>
-        <div class="hub-mod-row"><code>replay</code><span>ReplayTape</span></div>
-        <div class="hub-mod-row"><code>events</code><span>Particle.SoA</span></div>
-        <div class="hub-mod-row"><code>particles</code><span>Emitter2D SoA</span></div>
-        <div class="hub-mod-row"><code>camera_rig</code><span>trauma/parallax</span></div>
-        <div class="hub-mod-row"><code>world_bake</code><span>greedy/coyote</span></div>
-        <div class="hub-mod-row"><code>fx</code><span>shake / trig</span></div>
-        <div class="hub-mod-row"><code>rng</code><span>SplitMix64</span></div>
-        <div class="hub-mod-row"><code>input</code><span>InputFrame</span></div>
-        <div class="hub-mod-row"><code>handles</code><span>slot IDs</span></div>
-        <div class="hub-mod-row"><code>clock</code><span>60 Hz step</span></div>
-        <div class="hub-mod-row"><code>snapshot</code><span>ABI encode</span></div>
-        <div class="hub-mod-row"><code>assets</code><span>asset table</span></div>
-        <div class="hub-mod-row"><code>backend</code><span>host trait</span></div>
-        <div class="hub-mod-row"><code>level_fmt</code><span>BLVL v1 / FNV</span></div>
-        <div class="hub-mod-row"><code>i18n</code><span>PL / EN table</span></div>
-        <div class="hub-mod-row"><code>debug</code><span>profiler ring</span></div>
-        <div class="hub-mod-row"><code>math3d</code><span>Vec3 / Mat4</span></div>
-        <div class="hub-mod-row"><code>mesh3d</code><span>ArrayMesh</span></div>
-        <div class="hub-mod-row"><code>procgen3d</code><span>CSG / flora</span></div>
-        <div class="hub-mod-row"><code>physics3d</code><span>ray / sphere</span></div>
-        <div class="hub-mod-row"><code>render3d</code><span>M3D1 painter</span></div>
-      </div>
+    <div class="dd-blade-rule"><span>Talia wypraw (kliknij kartę, aby odwrócić)</span></div>
+
+    <section class="draft-hand" aria-label="Gry i warsztat UI">
+      <article class="dd-tcg" data-tcg-card data-flip tabindex="0" role="button" aria-pressed="false" aria-label="Bunkier 2D">
+        <div class="dd-tcg-inner">
+          <div class="dd-tcg-front">
+            <span class="dd-tcg-cost emerald">60</span>
+            <div class="dd-tcg-arch">
+              <img src="./assets/hub_runner.webp" width="960" height="540" alt="Bunkier 2D">
+            </div>
+            <div class="dd-tcg-ribbon-wrap"><span class="dd-tcg-ribbon">Bunkier 2D</span></div>
+            <span class="dd-tcg-rarity rare" aria-hidden="true"></span>
+            <div class="dd-tcg-scroll">
+              <p>Survival horror: FlowField omijający kwas, FSM zombie, cienie 25-ray i zapis F5/F9.</p>
+            </div>
+            <span class="dd-tcg-atk" title="ABI">R4</span>
+            <span class="dd-tcg-def" id="badge-runner">31K</span>
+          </div>
+          <div class="dd-tcg-back">
+            <div class="dd-tcg-back-plate">
+              <h2>Bunkier 2D</h2>
+              <dl>
+                <dt>ABI</dt><dd>RUN4 v3</dd>
+                <dt>WASM</dt><dd id="meta-runner">…</dd>
+              </dl>
+              <a class="dd-plaque-btn crimson" href="./runner.html">Otwórz</a>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="dd-tcg" data-tcg-card data-flip tabindex="0" role="button" aria-pressed="false" aria-label="Kwarantanna BSL-4">
+        <div class="dd-tcg-inner">
+          <div class="dd-tcg-front">
+            <span class="dd-tcg-cost">B4</span>
+            <div class="dd-tcg-arch">
+              <img src="./assets/bg_bunker.webp" width="1280" height="720" alt="Kwarantanna BSL-4">
+            </div>
+            <div class="dd-tcg-ribbon-wrap"><span class="dd-tcg-ribbon">Kwarantanna</span></div>
+            <span class="dd-tcg-rarity epic" aria-hidden="true"></span>
+            <div class="dd-tcg-scroll">
+              <p>Taktyczna karcianka 2×5 kolumn: odrzut o ścianę, bariery, hałas 0–10 i Overdrive.</p>
+            </div>
+            <span class="dd-tcg-atk">2×5</span>
+            <span class="dd-tcg-def" id="badge-hs">25K</span>
+          </div>
+          <div class="dd-tcg-back">
+            <div class="dd-tcg-back-plate">
+              <h2>Kwarantanna BSL-4</h2>
+              <dl>
+                <dt>ABI</dt><dd>BSL4 v2</dd>
+                <dt>WASM</dt><dd id="meta-hs">…</dd>
+              </dl>
+              <a class="dd-plaque-btn crimson" href="./index.html">Uruchom</a>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="dd-tcg" data-tcg-card data-flip tabindex="0" role="button" aria-pressed="false" aria-label="BloodUI Kit">
+        <div class="dd-tcg-inner">
+          <div class="dd-tcg-front">
+            <span class="dd-tcg-cost amber">UI</span>
+            <div class="dd-tcg-arch">
+              <img src="./assets/hub_uikit.webp" width="960" height="540" alt="BloodUI Kit">
+            </div>
+            <div class="dd-tcg-ribbon-wrap"><span class="dd-tcg-ribbon">BloodUI Kit</span></div>
+            <span class="dd-tcg-rarity legendary" aria-hidden="true"></span>
+            <div class="dd-tcg-scroll">
+              <p>Rzeźbione przyciski 3D, karty z rewersem, glify drzeworytnicze i interaktywny panel HUD.</p>
+            </div>
+            <span class="dd-tcg-atk">20</span>
+            <span class="dd-tcg-def">3.0</span>
+          </div>
+          <div class="dd-tcg-back">
+            <div class="dd-tcg-back-plate">
+              <h2>BloodUI 3.0</h2>
+              <dl>
+                <dt>ABI</dt><dd>BUI1 v1</dd>
+                <dt>Pakiet</dt><dd>engine_ui</dd>
+              </dl>
+              <a class="dd-plaque-btn brass" href="./ui-kit.html">Otwórz kodeks</a>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="dd-tcg" data-tcg-card data-flip tabindex="0" role="button" aria-pressed="false" aria-label="Sektor Zero Kampania">
+        <div class="dd-tcg-inner">
+          <div class="dd-tcg-front">
+            <span class="dd-tcg-cost iron">S0</span>
+            <div class="dd-tcg-arch">
+              <img src="./assets/enemy_patient_zero.webp" width="512" height="512" alt="Sektor Zero">
+            </div>
+            <div class="dd-tcg-ribbon-wrap"><span class="dd-tcg-ribbon">Sektor Zero</span></div>
+            <span class="dd-tcg-rarity" aria-hidden="true"></span>
+            <div class="dd-tcg-scroll">
+              <p>Pierwszy deckbuilder: 4 sektory, odporność na wirusa, replay i dowód konserwacji kart.</p>
+            </div>
+            <span class="dd-tcg-atk">4</span>
+            <span class="dd-tcg-def" id="badge-classic">18K</span>
+          </div>
+          <div class="dd-tcg-back">
+            <div class="dd-tcg-back-plate">
+              <h2>Sektor Zero</h2>
+              <dl>
+                <dt>ABI</dt><dd>BLOD v1</dd>
+                <dt>WASM</dt><dd id="meta-classic">…</dd>
+              </dl>
+              <a class="dd-plaque-btn crimson" href="./classic.html">Zagraj</a>
+            </div>
+          </div>
+        </div>
+      </article>
     </section>
 
-    <footer class="hub-footer">
+    <details class="dd-parchment codex-folio">
+      <summary>
+        Rejestr 50 modułów rdzenia
+        <span>Rozwiń spis (43 engine + 7 UI, wszystkie caps: [])</span>
+      </summary>
+      <div class="codex-grid">
+        <div class="codex-row"><code>engine_ui.theme</code><span>motywy AA</span></div>
+        <div class="codex-row"><code>engine_ui.layout</code><span>flex / grid</span></div>
+        <div class="codex-row"><code>engine_ui.widgets</code><span>UiTree / BUI1</span></div>
+        <div class="codex-row"><code>engine_ui.menu</code><span>MenuBuilder</span></div>
+        <div class="codex-row"><code>engine_ui.controls</code><span>scroll / tabs / input</span></div>
+        <div class="codex-row"><code>engine_ui.font</code><span>5x7 bitmap</span></div>
+        <div class="codex-row"><code>engine_ui.editor</code><span>tree / split / drag</span></div>
+        <div class="codex-row"><code>ecs</code><span>SparseSet&lt;T&gt;</span></div>
+        <div class="codex-row"><code>mixer</code><span>5-bus / duck</span></div>
+        <div class="codex-row"><code>inventory</code><span>stacks / loot</span></div>
+        <div class="codex-row"><code>dialogue</code><span>64-flag graph</span></div>
+        <div class="codex-row"><code>scene</code><span>SceneTree</span></div>
+        <div class="codex-row"><code>physics</code><span>ColliderPool</span></div>
+        <div class="codex-row"><code>collision</code><span>MTV / Hash2D</span></div>
+        <div class="codex-row"><code>rigidbody</code><span>PhysicsWorld2D</span></div>
+        <div class="codex-row"><code>tilemap</code><span>LOS / BFS</span></div>
+        <div class="codex-row"><code>path</code><span>FlowField</span></div>
+        <div class="codex-row"><code>astar</code><span>weighted A*</span></div>
+        <div class="codex-row"><code>steering</code><span>boids / seek</span></div>
+        <div class="codex-row"><code>joints</code><span>spring / rope</span></div>
+        <div class="codex-row"><code>triggers</code><span>Area2D u64</span></div>
+        <div class="codex-row"><code>fsm</code><span>StateMachine</span></div>
+        <div class="codex-row"><code>timer</code><span>TimerPool</span></div>
+        <div class="codex-row"><code>procgen</code><span>bunkry</span></div>
+        <div class="codex-row"><code>lighting</code><span>25-ray</span></div>
+        <div class="codex-row"><code>spatial</code><span>stereo / swarm</span></div>
+        <div class="codex-row"><code>anim</code><span>AnimPlayer</span></div>
+        <div class="codex-row"><code>tween</code><span>easing</span></div>
+        <div class="codex-row"><code>save</code><span>FNV-1a</span></div>
+        <div class="codex-row"><code>replay</code><span>ReplayTape</span></div>
+        <div class="codex-row"><code>events</code><span>Particle.SoA</span></div>
+        <div class="codex-row"><code>particles</code><span>Emitter2D SoA</span></div>
+        <div class="codex-row"><code>camera_rig</code><span>trauma/parallax</span></div>
+        <div class="codex-row"><code>world_bake</code><span>greedy/coyote</span></div>
+        <div class="codex-row"><code>fx</code><span>shake / trig</span></div>
+        <div class="codex-row"><code>rng</code><span>SplitMix64</span></div>
+        <div class="codex-row"><code>input</code><span>InputFrame</span></div>
+        <div class="codex-row"><code>handles</code><span>slot IDs</span></div>
+        <div class="codex-row"><code>clock</code><span>60 Hz step</span></div>
+        <div class="codex-row"><code>snapshot</code><span>ABI encode</span></div>
+        <div class="codex-row"><code>assets</code><span>asset table</span></div>
+        <div class="codex-row"><code>backend</code><span>host trait</span></div>
+        <div class="codex-row"><code>level_fmt</code><span>BLVL v1 / FNV</span></div>
+        <div class="codex-row"><code>i18n</code><span>PL / EN table</span></div>
+        <div class="codex-row"><code>debug</code><span>profiler ring</span></div>
+        <div class="codex-row"><code>math3d</code><span>Vec3 / Mat4</span></div>
+        <div class="codex-row"><code>mesh3d</code><span>ArrayMesh</span></div>
+        <div class="codex-row"><code>procgen3d</code><span>CSG / flora</span></div>
+        <div class="codex-row"><code>physics3d</code><span>ray / sphere</span></div>
+        <div class="codex-row"><code>render3d</code><span>M3D1 painter</span></div>
+      </div>
+    </details>
+
+    <footer class="hub-foot">
       <span>MIT License (empios/blood-engine)</span>
       <a href="https://github.com/anomalyco/blood" target="_blank" rel="noopener noreferrer">Zbudowano na anomalyco/blood</a>
     </footer>
   </main>
 
   <script type="module">
-    async function loadMeta(url, id) {
-      const el = id ? document.getElementById(id) : null;
+    import { ddGlyphSvg, mountTiltFlipCards, mountTorchAltar } from "./ui/dd-components.js";
+
+    mountTiltFlipCards(document);
+    document.getElementById("hub-torch-slot").innerHTML = `${ddGlyphSvg("fire", 24)}<span>Pochodnia</span>`;
+    mountTorchAltar(
+      document.getElementById("hub-torch-slider"),
+      document.getElementById("hub-torch-val"),
+      document.getElementById("hub-torch-state")
+    );
+
+    async function loadMeta(url, id, badgeId) {
       try {
         const res = await fetch(url);
         if (!res.ok) throw new Error();
         const d = await res.json();
-        if (el) el.textContent = `${(d.gzipBytes / 1024).toFixed(1)} KiB gz`;
+        const kb = (d.gzipBytes / 1024).toFixed(1);
+        const el = id ? document.getElementById(id) : null;
+        if (el) el.textContent = `${kb} KiB gz`;
+        const b = badgeId ? document.getElementById(badgeId) : null;
+        if (b) b.textContent = `${Math.round(d.gzipBytes / 1024)}K`;
         return d.gzipBytes || 0;
       } catch {
+        const el = id ? document.getElementById(id) : null;
         if (el) el.textContent = "WASM";
         return 0;
       }
     }
     const vals = await Promise.all([
-      loadMeta("./lab3d-build-info.json", null),
-      loadMeta("./physics-build-info.json", "meta-physics"),
-      loadMeta("./hs-build-info.json", "meta-hs"),
-      loadMeta("./runner-build-info.json", "meta-runner"),
-      loadMeta("./build-info.json", "meta-classic"),
+      loadMeta("./lab3d-build-info.json", null, null),
+      loadMeta("./physics-build-info.json", "meta-physics", "badge-physics"),
+      loadMeta("./hs-build-info.json", "meta-hs", "badge-hs"),
+      loadMeta("./runner-build-info.json", "meta-runner", "badge-runner"),
+      loadMeta("./build-info.json", "meta-classic", "badge-classic"),
     ]);
     const total = vals.reduce((a, b) => a + b, 0);
-    document.getElementById("stat-total-gz").textContent = total > 0 ? `${(total / 1024).toFixed(1)} KiB gz` : "--";
+    document.getElementById("hub-colophon").textContent =
+      `v0.18 / blood 0.0.26 / 43 engine + 7 UI / 127/127 PASSED / ${total > 0 ? (total / 1024).toFixed(1) + " KiB gz łączny WASM" : "WASM"}`;
   </script>
 </body>
 </html>

@@ -1,0 +1,983 @@
+/* Darkest Dungeon x Hearthstone sculpted component system (zero Lucide, zero SaaS box-soup).
+ * Built around physical silhouettes: protruding swallowtail banners, corner attack/shield
+ * medallions, 3D tilt+flip card backs, 3D sinking keycap plaques, End-Turn wax orbs,
+ * Iron Crown stress diamonds, and an interactive room torchlight dimmer.
+ */
+
+:root {
+  --dd-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --dd-body: "Alegreya", Georgia, serif;
+  --dd-mono: "Kode Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --dd-torch: 0.9;
+  --dd-torch-warm: 0.82;
+
+  --dd-obsidian: #0a0705;
+  --dd-iron-hi: #342b24;
+  --dd-iron: #1a1410;
+  --dd-iron-lo: #0f0b08;
+
+  --dd-brass-hi: #ecc575;
+  --dd-brass: #b58638;
+  --dd-brass-lo: #634416;
+
+  --dd-blood-hi: #d13832;
+  --dd-blood: #8c1a1c;
+  --dd-blood-lo: #470a0c;
+
+  --dd-emerald: #2a8754;
+  --dd-emerald-hi: #55d48e;
+  --dd-amber: #e2a246;
+  --dd-bone: #f2e4c6;
+  --dd-bone-sec: #d4c29e;
+  --dd-bone-muted: #ac9874;
+
+  --dd-ink: #1e130c;
+  --dd-ink-sec: #3b281a;
+  --dd-ink-crimson: #7a1618;
+  --dd-parchment: #e7d5b0;
+
+  --dd-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dd-ease-press: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--dd-obsidian);
+  color: var(--dd-bone);
+  color-scheme: dark;
+}
+
+body.dd-body {
+  margin: 0;
+  min-height: 100vh;
+  position: relative;
+  font-family: var(--dd-body);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--dd-bone);
+  background:
+    url("../assets/dd/table_walnut_dark.webp") center top / 1440px auto repeat-y,
+    var(--dd-obsidian);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Dynamic torchlight darkness layer controlled by the Iron Crown Torch Altar */
+body.dd-body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(
+    ellipse 78% 68% at 50% 24%,
+    rgba(242, 166, 62, calc(0.16 * var(--dd-torch-warm))) 0%,
+    rgba(10, 6, 4, calc(0.92 - 0.56 * var(--dd-torch))) 64%,
+    rgba(4, 2, 2, calc(0.98 - 0.22 * var(--dd-torch))) 100%
+  );
+  transition: background 180ms linear;
+}
+
+body.dd-body > * {
+  position: relative;
+  z-index: 2;
+}
+
+h1, h2, h3, h4 {
+  margin: 0;
+  font-family: var(--dd-display);
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+:where(a, button, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--dd-brass-hi);
+  outline-offset: 4px;
+}
+
+/* Single forged-iron top rail */
+.dd-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: linear-gradient(180deg, #211a15 0%, #120d0a 100%);
+  border-bottom: 2px solid var(--dd-brass-lo);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.8);
+}
+
+.dd-topbar-inner {
+  max-width: 1220px;
+  margin-inline: auto;
+  padding: 6px 24px;
+  min-height: 54px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+.dd-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--dd-bone);
+}
+
+.dd-brand img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.9));
+}
+
+.dd-brand-name {
+  font-family: var(--dd-display);
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dd-brass-hi);
+}
+
+.dd-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.dd-nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 12px;
+  font-family: var(--dd-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--dd-bone-sec);
+  border-bottom: 2px solid transparent;
+  transition: color 130ms var(--dd-ease), border-color 130ms var(--dd-ease);
+}
+
+.dd-nav-link:hover,
+.dd-nav-link[aria-current="page"] {
+  color: var(--dd-brass-hi);
+  border-bottom-color: var(--dd-brass-hi);
+}
+
+/* Ornamental iron blade rule (replaces empty CSS spacer divs) */
+.dd-blade-rule {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.dd-blade-rule::before,
+.dd-blade-rule::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--dd-brass-lo) 20%, var(--dd-brass) 50%, var(--dd-brass-lo) 80%, transparent);
+}
+
+.dd-blade-rule span {
+  font-family: var(--dd-display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dd-brass-hi);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+  text-align: center;
+}
+
+/* =====================================================================
+ * 1. TACTILE 3D KEYCAP PLAQUE BUTTONS (21st.dev three-d-button physics)
+ * Physically sinks 4px down into its forged cast base on :active!
+ * ===================================================================== */
+.dd-plaque-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 9px 22px;
+  font-family: var(--dd-display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  color: var(--dd-bone);
+  border: 2px solid var(--dd-brass-lo);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #3c3128 0%, #241b15 62%, #18110d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(248, 224, 168, 0.34),
+    0 5px 0 #0c0806,
+    0 7px 14px rgba(0, 0, 0, 0.72);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
+  transition: transform 90ms var(--dd-ease-press), box-shadow 90ms var(--dd-ease-press), filter 120ms var(--dd-ease);
+}
+
+.dd-plaque-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+  border-color: var(--dd-brass);
+}
+
+.dd-plaque-btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.55),
+    0 1px 0 #0c0806,
+    0 2px 6px rgba(0, 0, 0, 0.75);
+}
+
+.dd-plaque-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.7);
+}
+
+.dd-plaque-btn.crimson {
+  border-color: #d9a952;
+  background: linear-gradient(180deg, #c22e2b 0%, #8d1719 64%, #5f0c0e 100%);
+  color: #fff3da;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 206, 178, 0.55),
+    0 5px 0 #320506,
+    0 8px 18px rgba(0, 0, 0, 0.76);
+}
+
+.dd-plaque-btn.crimson:active:not(:disabled) {
+  box-shadow:
+    inset 0 2px 5px rgba(24, 2, 3, 0.7),
+    0 1px 0 #320506,
+    0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+.dd-plaque-btn.brass {
+  border-color: #f6d586;
+  background: linear-gradient(180deg, #eac16e 0%, #c9963c 66%, #9c6c1e 100%);
+  color: #150c02;
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.65),
+    0 5px 0 #3d2606,
+    0 8px 16px rgba(0, 0, 0, 0.72);
+}
+
+.dd-plaque-btn.brass:active:not(:disabled) {
+  box-shadow:
+    inset 0 2px 4px rgba(48, 28, 4, 0.55),
+    0 1px 0 #3d2606;
+}
+
+.dd-plaque-btn.ghost {
+  background: rgba(14, 10, 7, 0.42);
+  border-color: rgba(181, 134, 56, 0.35);
+  box-shadow: none;
+  color: var(--dd-bone-sec);
+}
+
+.dd-plaque-btn.ghost:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* =====================================================================
+ * 2. SWALLOWTAIL HERALDIC BANNER BUTTON (unclipped focus wrapper)
+ * ===================================================================== */
+.dd-banner-btn-wrap {
+  display: inline-block;
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.72));
+}
+
+.dd-banner-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 34px;
+  cursor: pointer;
+  border: 0;
+  text-decoration: none;
+  font-family: var(--dd-display);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1c1108;
+  background: linear-gradient(180deg, #ecd39c 0%, #c8a25f 55%, #9d7536 100%);
+  clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%);
+  transition: filter 120ms var(--dd-ease), transform 100ms var(--dd-ease-press);
+}
+
+.dd-banner-btn:hover { filter: brightness(1.08); }
+.dd-banner-btn:active { transform: translateY(2px); }
+
+/* =====================================================================
+ * 3. HEARTHSTONE "END TURN" WAX SEAL ORB BUTTON
+ * ===================================================================== */
+.dd-seal-orb {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 10px;
+  cursor: pointer;
+  text-decoration: none;
+  border: 5px solid #261d16;
+  outline: 3px solid var(--dd-brass);
+  background: radial-gradient(circle at 32% 28%, #b82924 0%, #831517 54%, #420709 100%);
+  box-shadow:
+    inset 0 3px 6px rgba(255, 206, 186, 0.35),
+    0 6px 0 #140c08,
+    0 12px 24px rgba(0, 0, 0, 0.85);
+  color: #fff7e6;
+  font-family: var(--dd-display);
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.92);
+  transition: transform 100ms var(--dd-ease-press), box-shadow 100ms var(--dd-ease-press), filter 120ms var(--dd-ease);
+}
+
+.dd-seal-orb::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 232, 184, 0.45);
+  pointer-events: none;
+}
+
+.dd-seal-orb:hover { filter: brightness(1.1); }
+.dd-seal-orb:active {
+  transform: translateY(5px);
+  box-shadow:
+    inset 0 3px 8px rgba(24, 2, 3, 0.72),
+    0 1px 0 #140c08,
+    0 4px 10px rgba(0, 0, 0, 0.88);
+}
+
+.dd-seal-orb.amber {
+  background: radial-gradient(circle at 32% 28%, #f5c66c 0%, #b0741c 56%, #4d2c05 100%);
+  color: #1c1004;
+  text-shadow: 0 1px 0 rgba(255, 234, 182, 0.45);
+}
+
+/* =====================================================================
+ * 4. TRUE SCULPTED 3D TILT + FLIP COLLECTIBLE CARD (Hearthstone x DD)
+ * Protruding swallowtail banner, AP ruby gem, sword/shield medallions,
+ * rarity diamond, candlelit glare, and embossed dd_card_back.webp flip!
+ * ===================================================================== */
+.dd-tcg {
+  position: relative;
+  perspective: 1100px;
+  cursor: pointer;
+  --dd-rx: 0deg;
+  --dd-ry: 0deg;
+  --dd-mx: 50%;
+  --dd-my: 30%;
+  --dd-sheen: 0;
+  --dd-base-rot: 0deg;
+  --dd-base-y: 0px;
+  transform: translateY(var(--dd-base-y)) rotate(var(--dd-base-rot));
+  transition: transform 220ms var(--dd-ease), z-index 0s;
+}
+
+.dd-tcg:hover {
+  z-index: 12;
+  transform: translateY(calc(var(--dd-base-y) - 10px)) rotate(0deg);
+}
+
+.dd-tcg-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 416px;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--dd-rx)) rotateY(var(--dd-ry));
+  transition: transform 460ms var(--dd-ease);
+}
+
+.dd-tcg[data-flipped="true"] .dd-tcg-inner {
+  transform: rotateY(180deg);
+}
+
+.dd-tcg-front,
+.dd-tcg-back {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 416px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.dd-tcg-front {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 12px 24px;
+  background: linear-gradient(155deg, #433426 0%, #1d150f 46%, #110c09 100%);
+  border: 3px solid var(--dd-brass);
+  outline: 2.5px solid #090604;
+  border-radius: 10px 10px 14px 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 228, 160, 0.42),
+    inset 0 0 18px rgba(0, 0, 0, 0.72),
+    0 14px 28px rgba(0, 0, 0, 0.85);
+}
+
+/* Pointer-following candlelit specular gleam */
+.dd-tcg-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: calc(var(--dd-sheen) * 0.45);
+  background: radial-gradient(circle 180px at var(--dd-mx) var(--dd-my), rgba(255, 224, 152, 0.45), transparent 72%);
+  transition: opacity 200ms var(--dd-ease);
+  z-index: 8;
+}
+
+/* Carved gothic cathedral arch art frame */
+.dd-tcg-arch {
+  position: relative;
+  aspect-ratio: 10 / 9;
+  overflow: hidden;
+  background: #0a0705;
+  border: 3px solid var(--dd-brass-lo);
+  border-radius: 50% 50% 6px 6px / 34% 34% 6px 6px;
+  box-shadow:
+    inset 0 0 24px rgba(0, 0, 0, 0.85),
+    0 0 0 2px #140e09;
+}
+
+.dd-tcg-arch img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Protruding octagonal AP blood-ruby gem (even 8-sided brass rim!) */
+.dd-tcg-cost {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  z-index: 12;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  font-family: var(--dd-display);
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff6df;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.96);
+  background: linear-gradient(145deg, #f6d584 0%, #b58638 55%, #5c3f12 100%);
+  clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%);
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.88));
+  font-variant-numeric: tabular-nums;
+}
+
+.dd-tcg-cost::before {
+  content: "";
+  position: absolute;
+  inset: 3.5px;
+  z-index: -1;
+  background: radial-gradient(circle at 32% 28%, #c22e2a 0%, #891618 54%, #440709 100%);
+  clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%);
+}
+
+.dd-tcg-cost.emerald::before {
+  background: radial-gradient(circle at 32% 28%, #2fa062 0%, #17673b 54%, #092c18 100%);
+}
+.dd-tcg-cost.amber::before {
+  background: radial-gradient(circle at 32% 28%, #b87a1e 0%, #825010 54%, #422404 100%);
+}
+.dd-tcg-cost.iron::before {
+  background: radial-gradient(circle at 32% 28%, #73685d 0%, #3d342c 54%, #17120e 100%);
+}
+
+/* PROTRUDING SWALLOWTAIL HERALDIC NAMEPLATE (extends 12px OUTSIDE the frame!) */
+.dd-tcg-ribbon-wrap {
+  position: relative;
+  z-index: 10;
+  margin: -18px -22px 0;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.85));
+}
+
+.dd-tcg-ribbon {
+  display: block;
+  padding: 7px 26px 8px;
+  text-align: center;
+  background: linear-gradient(180deg, #ecd8aa 0%, #c8a464 52%, #9a7438 100%);
+  clip-path: polygon(0 0, 100% 0, 95% 50%, 100% 100%, 0 100%, 5% 50%);
+  font-family: var(--dd-display);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #1c1208;
+  line-height: 1.15;
+}
+
+/* Embedded faceted rarity diamond centered right under the banner */
+.dd-tcg-rarity {
+  position: relative;
+  z-index: 11;
+  width: 14px;
+  height: 14px;
+  margin: -7px auto 4px;
+  transform: rotate(45deg);
+  border: 2px solid #2b1d0d;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.8);
+  background: #b8c2c7;
+}
+.dd-tcg-rarity.rare { background: #3b96e8; }
+.dd-tcg-rarity.epic { background: #cf7a2e; }
+.dd-tcg-rarity.legendary { background: #f2be42; }
+
+/* Aged parchment rules box inside card */
+.dd-tcg-scroll {
+  flex: 1;
+  padding: 12px 13px 16px;
+  background:
+    url("../assets/dd/parchment_sheet.webp") center / cover no-repeat,
+    var(--dd-parchment);
+  border: 2px solid #4a351c;
+  box-shadow: inset 0 0 18px rgba(58, 34, 14, 0.38);
+  color: var(--dd-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: center;
+}
+
+.dd-tcg-scroll p {
+  font-size: 14.5px;
+  line-height: 1.38;
+  color: var(--dd-ink);
+}
+
+.dd-tcg-scroll .flavor {
+  font-style: italic;
+  font-size: 13.5px;
+  color: #5b3f28;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(68, 44, 20, 0.32);
+}
+
+/* Protruding bottom-left Sword & bottom-right Shield medallions */
+.dd-tcg-atk,
+.dd-tcg-def {
+  position: absolute;
+  bottom: -14px;
+  z-index: 12;
+  min-width: 44px;
+  height: 44px;
+  padding-inline: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--dd-display);
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff6df;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.95);
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.85));
+  font-variant-numeric: tabular-nums;
+}
+
+.dd-tcg-atk {
+  left: -10px;
+  border-radius: 50%;
+  border: 2.5px solid #f0ce7c;
+  background: radial-gradient(circle at 35% 30%, #f3d485 0%, #cfa042 62%, #9a6c1c 100%);
+  color: #150c02;
+  text-shadow: 0 1px 0 rgba(255, 242, 204, 0.5);
+}
+
+.dd-tcg-def {
+  right: -10px;
+  border: 2.5px solid #e6be6c;
+  background: radial-gradient(circle at 35% 28%, #b82722 0%, #7f1416 62%, #420709 100%);
+  border-radius: 4px 4px 50% 50% / 4px 4px 70% 70%;
+}
+
+/* Card Back (3D flip face using sculpted dd_card_back.webp!) */
+.dd-tcg-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  border-radius: 10px 10px 14px 14px;
+  overflow: hidden;
+  border: 3px solid var(--dd-brass);
+  outline: 2.5px solid #090604;
+  background: #140e0a url("../assets/dd/dd_card_back.webp") center / cover no-repeat;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.88);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 12px;
+}
+
+.dd-tcg-back-plate {
+  padding: 10px 13px;
+  background: rgba(16, 11, 8, 0.92);
+  border: 2px solid var(--dd-brass);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--dd-bone);
+}
+
+.dd-tcg-back-plate h2 {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dd-brass-hi);
+}
+
+.dd-tcg-back-plate dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  font-family: var(--dd-mono);
+  font-size: 12px;
+}
+
+.dd-tcg-back-plate dt { color: var(--dd-bone-muted); }
+.dd-tcg-back-plate dd { margin: 0; color: var(--dd-bone); text-align: right; }
+
+.dd-tcg-back-plate a {
+  margin-top: 4px;
+}
+
+/* =====================================================================
+ * 5. DARKEST DUNGEON TORCH ALTAR (controls live room --dd-torch!)
+ * ===================================================================== */
+.dd-torch-altar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 14px 22px;
+  background: linear-gradient(180deg, rgba(32, 22, 14, 0.94) 0%, rgba(15, 10, 7, 0.96) 100%);
+  border-block: 2px solid var(--dd-brass-lo);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 200, 120, 0.22),
+    0 10px 24px rgba(0, 0, 0, 0.78);
+}
+
+.dd-torch-flame {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #f6b952;
+  font-family: var(--dd-display);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  filter: drop-shadow(0 0 calc(10px * var(--dd-torch-warm)) rgba(245, 166, 56, 0.65));
+}
+
+.dd-torch-slider {
+  flex: 1;
+  min-width: 180px;
+  height: 10px;
+  appearance: none;
+  background: linear-gradient(90deg, #2b140d 0%, #8e3b14 35%, #d98828 70%, #f5cb6e 100%);
+  border: 2px solid #090604;
+  outline: 1px solid var(--dd-brass-lo);
+  cursor: pointer;
+}
+
+.dd-torch-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 35% 30%, #fff0c0 0%, #e2a246 55%, #78480e 100%);
+  border: 2px solid #160c05;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.dd-torch-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 0;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 35% 30%, #fff0c0 0%, #e2a246 55%, #78480e 100%);
+  border: 2px solid #160c05;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.dd-torch-readout {
+  font-family: var(--dd-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dd-brass-hi);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* =====================================================================
+ * 6. DARKEST DUNGEON BLOOD VITALITY & STRESS DIAMOND PIPS
+ * ===================================================================== */
+.dd-blood-bar {
+  position: relative;
+  height: 20px;
+  background: #0a0605;
+  border: 2px solid var(--dd-brass-lo);
+  outline: 1.5px solid #050302;
+  overflow: hidden;
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.9);
+}
+
+.dd-blood-fill {
+  height: 100%;
+  background: linear-gradient(180deg, #df4c44 0%, #9b1d1f 58%, #4d090b 100%);
+  border-right: 2px solid #f4cf88;
+  transition: width 180ms var(--dd-ease);
+}
+
+.dd-blood-ticks {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 2px), rgba(8, 5, 4, 0.78) calc(10% - 2px), rgba(8, 5, 4, 0.78) 10%);
+  pointer-events: none;
+}
+
+.dd-stress-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 2px;
+}
+
+.dd-stress-pip {
+  width: 15px;
+  height: 15px;
+  transform: rotate(45deg);
+  background: #17120e;
+  border: 2px solid #594632;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+.dd-stress-pip.lit {
+  background: radial-gradient(circle at 35% 30%, #fff7e2 0%, #e6d2aa 70%, #9e875d 100%);
+  border-color: var(--dd-brass-hi);
+  box-shadow: 0 0 8px rgba(242, 224, 180, 0.35);
+}
+
+.dd-stress-pip.afflict {
+  background: radial-gradient(circle at 35% 30%, #ff8274 0%, #b82120 75%, #52090a 100%);
+  border-color: #f4b678;
+}
+
+/* =====================================================================
+ * 7. RECESSED RELIC / EQUIPMENT SLOTS (woodcut SVG silhouettes)
+ * ===================================================================== */
+.dd-relic-slot {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  color: #b8a381;
+  background: radial-gradient(circle at 50% 42%, #241b15 0%, #0e0a07 82%);
+  border: 2.5px solid #5c4322;
+  outline: 2px solid #080504;
+  box-shadow:
+    inset 0 4px 12px rgba(0, 0, 0, 0.92),
+    0 3px 0 #090604;
+  transition: color 130ms var(--dd-ease), border-color 130ms var(--dd-ease), transform 90ms var(--dd-ease-press);
+}
+
+.dd-relic-slot:hover {
+  border-color: var(--dd-brass);
+  color: var(--dd-brass-hi);
+}
+
+.dd-relic-slot:active {
+  transform: translateY(2px);
+}
+
+.dd-relic-slot[aria-pressed="true"] {
+  border-color: var(--dd-brass-hi);
+  color: #fff2d4;
+  background: radial-gradient(circle at 50% 40%, #572419 0%, #1d0c09 85%);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(242, 206, 126, 0.55);
+}
+
+.dd-relic-slot .k {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  font-family: var(--dd-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dd-brass-hi);
+}
+
+.dd-relic-slot .q {
+  position: absolute;
+  bottom: 2px;
+  right: 5px;
+  font-family: var(--dd-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dd-bone);
+}
+
+/* Aged parchment folio sheet (used selectively — NOT on every single box) */
+.dd-parchment {
+  position: relative;
+  background:
+    url("../assets/dd/parchment_sheet.webp") center / cover no-repeat,
+    var(--dd-parchment);
+  color: var(--dd-ink);
+  border: 2.5px solid #4a351c;
+  box-shadow:
+    inset 0 0 28px rgba(58, 34, 14, 0.42),
+    0 12px 28px rgba(0, 0, 0, 0.72);
+}
+
+.dd-parchment h2, .dd-parchment h3 { color: var(--dd-ink); }
+.dd-parchment p { color: var(--dd-ink-sec); }
+
+/* Keycaps */
+.dd-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 26px;
+  padding-inline: 7px;
+  background: linear-gradient(180deg, #3c3127 0%, #1d1510 100%);
+  border: 1.5px solid var(--dd-brass-lo);
+  box-shadow: 0 3px 0 #090604;
+  font-family: var(--dd-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dd-brass-hi);
+}
+
+/* Wax-sealed parchment decree <dialog> */
+.dd-dialog {
+  width: min(460px, calc(100vw - 32px));
+  padding: 28px 30px;
+  background:
+    url("../assets/dd/parchment_sheet.webp") center / cover no-repeat,
+    var(--dd-parchment);
+  color: var(--dd-ink);
+  border: 3px solid var(--dd-brass);
+  outline: 4px solid #120c08;
+  box-shadow:
+    inset 0 0 28px rgba(58, 34, 14, 0.48),
+    0 24px 60px rgba(0, 0, 0, 0.9);
+}
+
+.dd-dialog::backdrop {
+  background: rgba(6, 4, 3, 0.82);
+}
+
+.dd-dialog h2 {
+  font-size: 20px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--dd-ink);
+  margin-bottom: 10px;
+}
+
+.dd-dialog p {
+  font-size: 16px;
+  line-height: 1.48;
+  color: var(--dd-ink-sec);
+  margin-bottom: 22px;
+}
+
+.dd-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.dd-dialog-actions .dd-plaque-btn.ghost {
+  color: var(--dd-ink-crimson);
+  border-color: rgba(74, 53, 28, 0.45);
+  background: rgba(255, 248, 228, 0.35);
+}
+
+/* Heraldic toast banners */
+.dd-toast-stack {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.dd-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px 10px 14px;
+  background: linear-gradient(90deg, #2b1a14 0%, #160f0b 100%);
+  border-left: 4px solid var(--dd-brass-hi);
+  border-block: 1.5px solid var(--dd-brass-lo);
+  border-right: 1.5px solid var(--dd-brass-lo);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.85);
+  font-family: var(--dd-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--dd-bone);
+}
+
+.dd-toast.danger { border-left-color: #e0473f; color: #ffd4cc; }
+.dd-toast.ok { border-left-color: var(--dd-emerald-hi); color: #d8f7e6; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
