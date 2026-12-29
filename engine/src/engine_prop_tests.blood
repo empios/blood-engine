@@ -202,5 +202,91 @@ test "prop: trigger pool emits strictly alternating Entered and Exited events pe
     }
 }
 
+test "prop: swept AABB never tunnels through thin solid walls at extreme speeds" (_seed: u64, mut t: std.Tape) {
+    let wy = 40.0 + t.pick(80).to_f32()
+    let wall_x = 120.0 + t.pick(200).to_f32()
+    let wall_w = 2.0 + t.pick(12).to_f32()
+    let wall = engine.physics.Rect2.new(wall_x, 0.0, wall_w, 300.0)
+    let box_sz = 6.0 + t.pick(18).to_f32()
+    let mover = engine.physics.Rect2.new(10.0, wy, box_sz, box_sz)
+    let speed = 500.0 + t.pick(2000).to_f32()
+
+    let hit = engine.collision.sweep_rect_rect(mover, speed, 0.0, wall)
+    assert hit is .Some
+    if hit is .Some(sh) {
+        assert sh.t >= 0.0 && sh.t <= 1.0
+        assert sh.nx < -0.99 && sh.ny == 0.0
+        let stop_right = mover.x + speed * sh.t + mover.w
+        assert std.f32.abs(stop_right - wall_x) < 0.05
+    }
+}
+
+test "prop: SpatialHash2D broadphase is a strict superset of brute-force overlaps" (_seed: u64, mut t: std.Tape) {
+    let n = t.pick(10) + 4
+    let rects: Vec<engine.physics.Rect2> = Vec.with_capacity<engine.physics.Rect2>(16)
+    let sh = engine.collision.SpatialHash2D.new(64.0, 32, 128, 32)
+    for i in 0..n {
+        let rx = t.pick(400).to_f32() - 100.0
+        let ry = t.pick(400).to_f32() - 100.0
+        let rw = 10.0 + t.pick(80).to_f32()
+        let rh = 10.0 + t.pick(80).to_f32()
+        let r = engine.physics.Rect2.new(rx, ry, rw, rh)
+        rects.push(r)
+        sh.insert(i.to_u32(), r)
+    }
+    let out: Vec<u32> = Vec.with_capacity<u32>(32)
+    for i in 0..n {
+        let cnt = sh.query(rects[i], mut out)
+        assert cnt >= 1
+        for j in 0..n {
+            if engine.physics.Rect2.intersects(rects[i], rects[j]) {
+                let found = false
+                for k in 0..out.len() {
+                    if out[k] == j.to_u32() { found = true }
+                }
+                assert found
+            }
+        }
+    }
+}
+
+test "prop: PhysicsWorld2D stays finite, keeps static bodies fixed, and is deterministic" (_seed: u64, mut t: std.Tape) {
+    let w1 = engine.rigidbody.PhysicsWorld2D.new(12, 0.0, 980.0)
+    let w2 = engine.rigidbody.PhysicsWorld2D.new(12, 0.0, 980.0)
+    let f1 = w1.add_box(.Static, 250.0, 420.0, 800.0, 40.0, 0.0, 0.5, 0.5, 1, 1, 1)
+    let f2 = w2.add_box(.Static, 250.0, 420.0, 800.0, 40.0, 0.0, 0.5, 0.5, 1, 1, 1)
+
+    let body_count = t.pick(4) + 2
+    for i in 0..body_count {
+        let x = 80.0 + i.to_f32() * 90.0 + t.pick(30).to_f32()
+        let y = 40.0 + t.pick(120).to_f32()
+        let rest = t.pick(10).to_f32() * 0.1
+        let ix = t.pick(400).to_f32() - 200.0
+        let h1 = if (i & 1) == 0 {
+            w1.add_circle(.Dynamic, x, y, 16.0, 1.0, rest, 0.4, 1, 1, 2)
+        } else {
+            w1.add_box(.Dynamic, x, y, 30.0, 30.0, 1.5, rest, 0.5, 1, 1, 3)
+        }
+        let h2 = if (i & 1) == 0 {
+            w2.add_circle(.Dynamic, x, y, 16.0, 1.0, rest, 0.4, 1, 1, 2)
+        } else {
+            w2.add_box(.Dynamic, x, y, 30.0, 30.0, 1.5, rest, 0.5, 1, 1, 3)
+        }
+        let _ = w1.apply_impulse(h1, ix, -120.0)
+        let _ = w2.apply_impulse(h2, ix, -120.0)
+    }
+
+    for _ in 0..35 {
+        let _ = w1.step(0.016, 2)
+        let _ = w2.step(0.016, 2)
+        assert w1.all_finite()
+        assert w2.all_finite()
+    }
+    assert w1.checksum() == w2.checksum()
+    assert w1.body(f1) is .Some(b1) && b1.y == 420.0
+    assert w2.body(f2) is .Some(b2) && b2.y == 420.0
+}
+
+
 
 

@@ -110,3 +110,34 @@ test "UiTree hit-test, click-release activation, disabled guard, and keyboard fo
         assert snap.get(3) == cmds.len().to_u32()
     }
 }
+
+test "menu presets build centered interactive trees with keyboard and pointer actions" {
+    let vp = engine.physics.Rect2.new(0.0, 0.0, 1280.0, 720.0)
+    let tree = engine_ui.widgets.UiTree.new(vp.w, vp.h, 32)
+    let bounds = engine_ui.menu.pause_menu(vp, mut tree, 1, 2, 3, 4, 5, 10, 20, 30, 40)
+    assert engine_ui.layout.rect_inside(bounds, vp)
+    assert tree.is_finite()
+    assert tree.len() >= 6
+
+    // Keyboard Down selects first button (Resume = 10), Confirm activates it
+    assert engine_ui.menu.menu_key(mut tree, engine_ui.menu.KEY_DOWN) == .None
+    assert engine_ui.menu.menu_key(mut tree, engine_ui.menu.KEY_CONFIRM) == .Pressed { action_id: 10 }
+    assert engine_ui.menu.menu_key(mut tree, engine_ui.menu.KEY_DOWN) == .None
+    assert engine_ui.menu.menu_key(mut tree, engine_ui.menu.KEY_CONFIRM) == .Pressed { action_id: 20 }
+    assert engine_ui.menu.menu_key(mut tree, engine_ui.menu.KEY_CANCEL) == .Dismissed
+
+    // Settings menu + Confirm dialog presets stay finite and bounded
+    tree.clear()
+    let sb = engine_ui.menu.settings_menu(
+        vp, mut tree, 1, 2, 3, 4
+        engine_ui.menu.AudioSettings { volume: 0.7, music_on: true, sfx_on: false }
+        5, 11, 12, 13
+    )
+    assert engine_ui.layout.rect_inside(sb, vp)
+    assert tree.is_finite()
+
+    tree.clear()
+    let cb = engine_ui.menu.confirm_dialog(vp, mut tree, 1, 2, 3, 4, 99, 100)
+    assert engine_ui.layout.rect_inside(cb, vp)
+    assert tree.is_finite()
+}

@@ -77,3 +77,41 @@ test "prop: UiTree draw commands stay finite across random bars, leds, and click
         assert std.f32.is_finite(c.value)
     }
 }
+
+test "prop: MenuBuilder keeps every widget inside modal bounds with zero overlap across viewports" (_seed: u64, mut t: std.Tape) {
+    let vw = 640.0 + t.pick(800).to_f32()
+    let vh = 480.0 + t.pick(420).to_f32()
+    let vp = engine.physics.Rect2.new(0.0, 0.0, vw, vh)
+    let tree = engine_ui.widgets.UiTree.new(vw, vh, 40)
+
+    let mb = engine_ui.menu.MenuBuilder.centered(vp, 320.0 + t.pick(160).to_f32(), 1, 18.0, 8.0)
+    let items = t.pick(4) + 2
+    for i in 0..items {
+        let kind = t.pick(5)
+        if kind == 0 {
+            mb.button((i + 10).to_u32(), (i + 1).to_u32(), 0, (t.pick(5)).to_u8(), true)
+        } else if kind == 1 {
+            mb.row_buttons((i + 20).to_u32(), 2, 2, (i + 30).to_u32(), 3, 4)
+        } else if kind == 2 {
+            mb.toggle((i + 40).to_u32(), 4, t.pick(2) == 1)
+        } else if kind == 3 {
+            mb.bar_row(5, t.pick(101).to_f32() * 0.01, 0)
+        } else {
+            mb.slot_row((i + 50).to_u32(), (t.pick(4) + 2).to_u32(), 1, true)
+        }
+    }
+    let modal_r = mb.build_into(mut tree)
+    assert engine_ui.layout.rect_inside(modal_r, vp)
+    assert tree.is_finite()
+    // Node 0 is the backdrop panel; all children 1..len must stay inside modal_r and never overlap!
+    assert tree.len() >= 2
+    for i in 1..tree.len() {
+        let ri = tree.nodes[i].rect
+        assert engine_ui.layout.rect_inside(ri, modal_r)
+        for j in (i + 1)..tree.len() {
+            let rj = tree.nodes[j].rect
+            assert !engine_ui.layout.rects_overlap_strict(ri, rj)
+        }
+    }
+}
+

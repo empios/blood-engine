@@ -1,0 +1,276 @@
+namespace engine.collision
+
+/// Narrowphase contact manifold with unit normal pointing from shape A toward shape B.
+@derive(Copy, std.Eq, std.Show)
+pub struct Contact {
+    nx: f32
+    ny: f32
+    depth: f32
+    cx: f32
+    cy: f32
+}
+
+/// Result of a swept AABB cast along velocity vector (dx, dy).
+/// `t` is in [0.0, 1.0]; (nx, ny) points back toward the moving box.
+@derive(Copy, std.Eq, std.Show)
+pub struct SweepHit {
+    t: f32
+    nx: f32
+    ny: f32
+}
+
+/// AABB vs AABB narrowphase solver returning Minimum Translation Vector (A -> B).
+pub fn collide_rect_rect(a: engine.physics.Rect2, b: engine.physics.Rect2) -> Option<Contact> {
+    let ax_mid = a.x + a.w * 0.5
+    let ay_mid = a.y + a.h * 0.5
+    let bx_mid = b.x + b.w * 0.5
+    let by_mid = b.y + b.h * 0.5
+
+    let dx = bx_mid - ax_mid
+    let dy = by_mid - ay_mid
+    let ox = (a.w + b.w) * 0.5 - std.f32.abs(dx)
+    if ox <= 0.0 { return .None }
+    let oy = (a.h + b.h) * 0.5 - std.f32.abs(dy)
+    if oy <= 0.0 { return .None }
+
+    if ox < oy {
+        let nx: f32 = if dx < 0.0 { -1.0 } else { 1.0 }
+        let cx = if dx < 0.0 { b.x + b.w } else { b.x }
+        .Some(Contact { nx, ny: 0.0, depth: ox, cx, cy: (ay_mid + by_mid) * 0.5 })
+    } else {
+        let ny: f32 = if dy < 0.0 { -1.0 } else { 1.0 }
+        let cy = if dy < 0.0 { b.y + b.h } else { b.y }
+        .Some(Contact { nx: 0.0, ny, depth: oy, cx: (ax_mid + bx_mid) * 0.5, cy })
+    }
+}
+
+/// Circle vs Circle narrowphase solver returning unit normal (A -> B) and overlap depth.
+pub fn collide_circle_circle(a: engine.physics.Circle, b: engine.physics.Circle) -> Option<Contact> {
+    let dx = b.cx - a.cx
+    let dy = b.cy - a.cy
+    let r_sum = a.radius + b.radius
+    let d_sq = dx * dx + dy * dy
+    if d_sq >= r_sum * r_sum { return .None }
+
+    if d_sq < 0.000001 {
+        return .Some(Contact { nx: 0.0, ny: -1.0, depth: r_sum, cx: a.cx, cy: a.cy })
+    }
+    let d = std.f32.sqrt(d_sq)
+    let nx = dx / d
+    let ny = dy / d
+    .Some(Contact {
+        nx, ny
+        depth: r_sum - d
+        cx: a.cx + nx * a.radius
+        cy: a.cy + ny * a.radius
+    })
+}
+
+/// Circle (A) vs AABB (B) narrowphase solver. Handles circle center both outside and inside the box.
+pub fn collide_circle_rect(c: engine.physics.Circle, r: engine.physics.Rect2) -> Option<Contact> {
+    let px = std.f32.clamp(c.cx, r.x, r.x + r.w)
+    let py = std.f32.clamp(c.cy, r.y, r.y + r.h)
+    let dx = px - c.cx
+    let dy = py - c.cy
+    let d_sq = dx * dx + dy * dy
+
+    if d_sq > 0.000001 {
+        if d_sq >= c.radius * c.radius { return .None }
+        let d = std.f32.sqrt(d_sq)
+        return .Some(Contact {
+            nx: dx / d
+            ny: dy / d
+            depth: c.radius - d
+            cx: px
+            cy: py
+        })
+    }
+
+    // Center lies inside rectangle — push out along nearest edge!
+    let dl = c.cx - r.x
+    let dr = (r.x + r.w) - c.cx
+    let dt = c.cy - r.y
+    let db = (r.y + r.h) - c.cy
+
+    let min_d = dl
+    let nx: f32 = 1.0 // normal points from circle toward box interior/opposite face
+    let ny: f32 = 0.0
+    if dr < min_d { min_d = dr; nx = -1.0; ny = 0.0 }
+    if dt < min_d { min_d = dt; nx = 0.0; ny = 1.0 }
+    if db < min_d { min_d = db; nx = 0.0; ny = -1.0 }
+
+    .Some(Contact {
+        nx, ny
+        depth: c.radius + min_d
+        cx: px
+        cy: py
+    })
+}
+
+/// Swept AABB vs static AABB using Minkowski expansion (prevents tunneling at arbitrary velocities).
+pub fn sweep_rect_rect(moving: engine.physics.Rect2, dx: f32, dy: f32, solid: engine.physics.Rect2) -> Option<SweepHit> {
+    if !std.f32.is_finite(dx) || !std.f32.is_finite(dy) { return .None }
+    if std.f32.abs(dx) < 0.00001 && std.f32.abs(dy) < 0.00001 { return .None }
+
+    // Expand solid box by moving box half-extents and cast center ray.
+    let ox = moving.x + moving.w * 0.5
+    let oy = moving.y + moving.h * 0.5
+    let ex_x = solid.x - moving.w * 0.5
+    let ex_y = solid.y - moving.h * 0.5
+    let ex_w = solid.w + moving.w
+    let ex_h = solid.h + moving.h
+
+    let t_entry_x: f32 = -1000000.0
+    let t_exit_x: f32 = 1000000.0
+    if std.f32.abs(dx) < 0.00001 {
+        if ox <= ex_x || ox >= ex_x + ex_w { return .None }
+    } else {
+        let inv_x = 1.0 / dx
+        let t1 = (ex_x - ox) * inv_x
+        let t2 = (ex_x + ex_w - ox) * inv_x
+        t_entry_x = if t1 < t2 { t1 } else { t2 }
+        t_exit_x = if t1 > t2 { t1 } else { t2 }
+    }
+
+    let t_entry_y: f32 = -1000000.0
+    let t_exit_y: f32 = 1000000.0
+    if std.f32.abs(dy) < 0.00001 {
+        if oy <= ex_y || oy >= ex_y + ex_h { return .None }
+    } else {
+        let inv_y = 1.0 / dy
+        let t1 = (ex_y - oy) * inv_y
+        let t2 = (ex_y + ex_h - oy) * inv_y
+        t_entry_y = if t1 < t2 { t1 } else { t2 }
+        t_exit_y = if t1 > t2 { t1 } else { t2 }
+    }
+
+    let t_entry = if t_entry_x > t_entry_y { t_entry_x } else { t_entry_y }
+    let t_exit = if t_exit_x < t_exit_y { t_exit_x } else { t_exit_y }
+    if t_entry > t_exit || t_entry < 0.0 || t_entry > 1.0 { return .None }
+
+    if t_entry_x > t_entry_y {
+        let nx: f32 = if dx > 0.0 { -1.0 } else { 1.0 }
+        .Some(SweepHit { t: t_entry, nx, ny: 0.0 })
+    } else {
+        let ny: f32 = if dy > 0.0 { -1.0 } else { 1.0 }
+        .Some(SweepHit { t: t_entry, nx: 0.0, ny })
+    }
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct HashEntry {
+    id: u32
+    next: i32
+}
+
+/// Zero-allocation O(n) broadphase Spatial Hash Grid using flat intrusive linked lists.
+/// Supports fast stamped deduplication for queries across multi-cell objects.
+pub struct SpatialHash2D {
+    cell_size: f32
+    inv_cell: f32
+    bucket_count: u64
+    heads: Vec<i32>
+    entries: Vec<HashEntry>
+    seen_stamp: Vec<u32>
+    cur_stamp: u32
+}
+
+pub fn SpatialHash2D.new(cell_size: f32, bucket_count: u64, entry_cap: u64, id_cap: u64) -> SpatialHash2D {
+    let cs = engine.fx.clamp_finite(cell_size, 4.0, 4096.0, 64.0)
+    let bc = if bucket_count < 8 { 8 } else { bucket_count }
+    let heads = Vec.with_capacity<i32>(bc)
+    for _ in 0..bc { heads.push(-1) }
+    let seen_stamp = Vec.with_capacity<u32>(if id_cap < 1 { 1 } else { id_cap })
+    for _ in 0..(if id_cap < 1 { 1 } else { id_cap }) { seen_stamp.push(0) }
+    SpatialHash2D {
+        cell_size: cs
+        inv_cell: 1.0 / cs
+        bucket_count: bc
+        heads
+        entries: Vec.with_capacity<HashEntry>(entry_cap)
+        seen_stamp
+        cur_stamp: 0
+    }
+}
+
+priv fn cell_floor(v: f32, inv_cell: f32) -> i32 {
+    let scaled = engine.fx.clamp_finite(v * inv_cell, -100000.0, 100000.0, 0.0)
+    let i = scaled.to_i32()
+    if scaled < 0.0 && i.to_f32() > scaled { i - 1 } else { i }
+}
+
+priv fn hash_cell(cx: i32, cy: i32, bucket_count: u64) -> u64 {
+    let hx = cx.to_u32().to_u64() * 73856093
+    let hy = cy.to_u32().to_u64() * 19349663
+    (hx ^ hy) % bucket_count
+}
+
+pub fn SpatialHash2D.clear(mut sh: SpatialHash2D) {
+    sh.entries.clear()
+    for i in 0..sh.bucket_count {
+        sh.heads[i] = -1
+    }
+}
+
+pub fn SpatialHash2D.insert(mut sh: SpatialHash2D, id: u32, rect: engine.physics.Rect2) {
+    let x0 = cell_floor(rect.x, sh.inv_cell)
+    let y0 = cell_floor(rect.y, sh.inv_cell)
+    let x1 = cell_floor(rect.x + rect.w, sh.inv_cell)
+    let y1 = cell_floor(rect.y + rect.h, sh.inv_cell)
+
+    // Guard against huge rects spamming thousands of cells
+    let max_x = if x1 - x0 > 16 { x0 + 16 } else { x1 }
+    let max_y = if y1 - y0 > 16 { y0 + 16 } else { y1 }
+    let cy = y0
+    while cy <= max_y {
+        let cx = x0
+        while cx <= max_x {
+            let b = hash_cell(cx, cy, sh.bucket_count)
+            let prev = sh.heads[b]
+            let idx = sh.entries.len().to_i32()
+            sh.entries.push(HashEntry { id, next: prev })
+            sh.heads[b] = idx
+            cx += 1
+        }
+        cy += 1
+    }
+}
+
+/// Appends unique candidate IDs overlapping cells covered by `area` into `out_ids`.
+pub fn SpatialHash2D.query(mut sh: SpatialHash2D, area: engine.physics.Rect2, mut out_ids: Vec<u32>) -> u32 {
+    out_ids.clear()
+    sh.cur_stamp += 1
+    if sh.cur_stamp == 0 {
+        for i in 0..sh.seen_stamp.len() { sh.seen_stamp[i] = 0 }
+        sh.cur_stamp = 1
+    }
+    let stamp = sh.cur_stamp
+
+    let x0 = cell_floor(area.x, sh.inv_cell)
+    let y0 = cell_floor(area.y, sh.inv_cell)
+    let x1 = cell_floor(area.x + area.w, sh.inv_cell)
+    let y1 = cell_floor(area.y + area.h, sh.inv_cell)
+    let max_x = if x1 - x0 > 16 { x0 + 16 } else { x1 }
+    let max_y = if y1 - y0 > 16 { y0 + 16 } else { y1 }
+
+    let cy = y0
+    while cy <= max_y {
+        let cx = x0
+        while cx <= max_x {
+            let b = hash_cell(cx, cy, sh.bucket_count)
+            let cur = sh.heads[b]
+            while cur >= 0 {
+                let e = sh.entries[cur.to_u64()]
+                let eid = e.id.to_u64()
+                if eid < sh.seen_stamp.len() && sh.seen_stamp[eid] != stamp {
+                    sh.seen_stamp[eid] = stamp
+                    out_ids.push(e.id)
+                }
+                cur = e.next
+            }
+            cx += 1
+        }
+        cy += 1
+    }
+    out_ids.len().to_u32()
+}

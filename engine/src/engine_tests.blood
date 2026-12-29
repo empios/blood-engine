@@ -449,5 +449,93 @@ test "trigger pool emits exact Entered and Exited edge events respecting masks" 
     assert tp.event_at(0) is .Some(ev1) && ev1.kind == .Exited && ev1.actor_id == 3
 }
 
+test "collision narrowphase resolves AABB, Circle, Circle-Rect, and swept anti-tunneling" {
+    // Box vs Box overlap from left
+    let a = engine.physics.Rect2.new(0.0, 0.0, 40.0, 40.0)
+    let b = engine.physics.Rect2.new(30.0, 0.0, 40.0, 40.0)
+    assert engine.collision.collide_rect_rect(a, b) is .Some
+    if engine.collision.collide_rect_rect(a, b) is .Some(m) {
+        assert m.nx > 0.99 && m.ny == 0.0
+        assert std.f32.abs(m.depth - 10.0) < 0.01
+    }
+
+    // Circle vs Circle
+    let c1 = engine.physics.Circle.new(10.0, 10.0, 12.0)
+    let c2 = engine.physics.Circle.new(26.0, 10.0, 10.0)
+    assert engine.collision.collide_circle_circle(c1, c2) is .Some
+    if engine.collision.collide_circle_circle(c1, c2) is .Some(mc) {
+        assert mc.nx > 0.99
+        assert std.f32.abs(mc.depth - 6.0) < 0.01
+    }
+
+    // Circle vs Rect (both outside & center inside)
+    let cr_out = engine.collision.collide_circle_rect(engine.physics.Circle.new(45.0, 20.0, 10.0), a)
+    assert cr_out is .Some
+    if cr_out is .Some(mo) {
+        assert mo.nx < -0.99 && std.f32.abs(mo.depth - 5.0) < 0.01
+    }
+    let cr_in = engine.collision.collide_circle_rect(engine.physics.Circle.new(5.0, 20.0, 8.0), a)
+    assert cr_in is .Some
+    if cr_in is .Some(mi) {
+        assert mi.nx > 0.99 && std.f32.abs(mi.depth - 13.0) < 0.01
+    }
+
+    // High-speed swept AABB stops against a thin 4px wall without tunneling!
+    let bullet = engine.physics.Rect2.new(0.0, 10.0, 8.0, 8.0)
+    let thin_wall = engine.physics.Rect2.new(100.0, 0.0, 4.0, 60.0)
+    let hit = engine.collision.sweep_rect_rect(bullet, 500.0, 0.0, thin_wall)
+    assert hit is .Some
+    if hit is .Some(sh) {
+        assert sh.nx < -0.99
+        assert sh.t > 0.18 && sh.t < 0.19
+    }
+}
+
+test "spatial hash 2D finds exact candidates across negative and multi-cell bounds with dedupe" {
+    let sh = engine.collision.SpatialHash2D.new(64.0, 32, 64, 16)
+    sh.insert(1, engine.physics.Rect2.new(-20.0, -20.0, 120.0, 120.0)) // spans 4+ cells
+    sh.insert(2, engine.physics.Rect2.new(20.0, 20.0, 16.0, 16.0))
+    sh.insert(3, engine.physics.Rect2.new(800.0, 800.0, 20.0, 20.0))
+
+    let out: Vec<u32> = Vec.with_capacity<u32>(16)
+    let n = sh.query(engine.physics.Rect2.new(-10.0, -10.0, 80.0, 80.0), mut out)
+    assert n == 2
+    let saw1 = false
+    let saw2 = false
+    for id in out {
+        if id == 1 { saw1 = true }
+        if id == 2 { saw2 = true }
+        assert id != 3
+    }
+    assert saw1 && saw2
+}
+
+test "rigidbody physics world bounces dynamic ball, stops box on static floor, and sets on_ground" {
+    let w = engine.rigidbody.PhysicsWorld2D.new(16, 0.0, 980.0)
+    let floor = w.add_box(.Static, 200.0, 300.0, 600.0, 40.0, 0.0, 0.8, 0.5, 1, 1, 10)
+    let box_h = w.add_box(.Dynamic, 120.0, 100.0, 32.0, 32.0, 2.0, 0.0, 0.6, 1, 1, 20)
+    let ball = w.add_circle(.Dynamic, 260.0, 100.0, 16.0, 1.0, 0.9, 0.2, 1, 1, 30)
+
+    let saw_impact = false
+    let max_vy_up: f32 = 0.0
+    for _ in 0..90 {
+        let evs = w.step(0.016, 2)
+        if evs > 0 { saw_impact = true }
+        if w.body(ball) is .Some(bb) {
+            if bb.vy < max_vy_up { max_vy_up = bb.vy }
+        }
+    }
+
+    assert saw_impact
+    assert max_vy_up < -100.0 // bouncy ball clearly rebounded upward!
+    assert w.all_finite()
+    assert w.body(floor) is .Some(fb) && fb.y == 300.0
+    assert w.body(box_h) is .Some(bx) && bx.on_ground && bx.y < 290.0 && bx.y > 250.0
+    // NaN dt must never corrupt physics world!
+    assert w.step(std.f32.NAN, 2) == 0
+    assert w.all_finite()
+}
+
+
 
 

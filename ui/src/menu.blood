@@ -1,0 +1,379 @@
+namespace engine_ui.menu
+
+// Canonical platform-agnostic menu navigation key codes
+pub const KEY_UP: u32 = 1
+pub const KEY_DOWN: u32 = 2
+pub const KEY_TAB: u32 = 3
+pub const KEY_SHIFT_TAB: u32 = 4
+pub const KEY_CONFIRM: u32 = 5
+pub const KEY_CANCEL: u32 = 6
+
+@derive(Copy, std.Eq, std.Show)
+pub enum MenuAction {
+    None
+    Pressed { action_id: u32 }
+    Dismissed
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub enum MenuItemKind {
+    Heading
+    Badge
+    Divider
+    Button
+    RowButtons
+    Toggle
+    BarRow
+    SlotRow
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct MenuItem {
+    kind: MenuItemKind
+    action_a: u32
+    action_b: u32
+    label_a: u32
+    label_b: u32
+    icon_id: u32
+    role_a: u8
+    role_b: u8
+    enabled: bool
+    flag: bool
+    ratio: f32
+    count: u32
+}
+
+/// Declarative, zero-boilerplate menu builder for fast creation of Title, Pause,
+/// Settings, Inventory, and Confirm screens on top of `engine_ui.widgets.UiTree`.
+pub struct MenuBuilder {
+    viewport: engine.physics.Rect2
+    width: f32
+    padding: f32
+    gap: f32
+    title_label_id: u32
+    items: Vec<MenuItem>
+}
+
+pub fn MenuBuilder.centered(
+    viewport: engine.physics.Rect2
+    width: f32
+    title_label_id: u32
+    padding: f32
+    gap: f32
+) -> MenuBuilder {
+    MenuBuilder {
+        viewport
+        width: engine.fx.clamp_finite(width, 160.0, viewport.w, 360.0)
+        padding: engine.fx.clamp_finite(padding, 4.0, 64.0, 20.0)
+        gap: engine.fx.clamp_finite(gap, 2.0, 40.0, 10.0)
+        title_label_id
+        items: Vec.with_capacity<MenuItem>(16)
+    }
+}
+
+priv fn item_height(it: MenuItem) -> f32 {
+    match it.kind {
+        .Heading => 26.0
+        .Badge => 22.0
+        .Divider => 2.0
+        .Button => 40.0
+        .RowButtons => 40.0
+        .Toggle => 38.0
+        .BarRow => 28.0
+        .SlotRow => 52.0
+    }
+}
+
+pub fn MenuBuilder.heading(mut mb: MenuBuilder, label_id: u32) {
+    mb.items.push(MenuItem {
+        kind: .Heading, action_a: 0, action_b: 0, label_a: label_id, label_b: 0, icon_id: 0
+        role_a: 0, role_b: 0, enabled: true, flag: false, ratio: 0.0, count: 0
+    })
+}
+
+pub fn MenuBuilder.badge(mut mb: MenuBuilder, label_id: u32, accent_role: u8) {
+    mb.items.push(MenuItem {
+        kind: .Badge, action_a: 0, action_b: 0, label_a: label_id, label_b: 0, icon_id: 0
+        role_a: accent_role, role_b: 0, enabled: true, flag: false, ratio: 0.0, count: 0
+    })
+}
+
+pub fn MenuBuilder.divider(mut mb: MenuBuilder) {
+    mb.items.push(MenuItem {
+        kind: .Divider, action_a: 0, action_b: 0, label_a: 0, label_b: 0, icon_id: 0
+        role_a: 4, role_b: 0, enabled: true, flag: false, ratio: 0.0, count: 0
+    })
+}
+
+pub fn MenuBuilder.button(
+    mut mb: MenuBuilder
+    action_id: u32
+    label_id: u32
+    icon_id: u32
+    accent_role: u8
+    enabled: bool
+) {
+    mb.items.push(MenuItem {
+        kind: .Button, action_a: action_id, action_b: 0, label_a: label_id, label_b: 0, icon_id
+        role_a: accent_role, role_b: 0, enabled, flag: false, ratio: 0.0, count: 0
+    })
+}
+
+pub fn MenuBuilder.row_buttons(
+    mut mb: MenuBuilder
+    action_a: u32
+    label_a: u32
+    role_a: u8
+    action_b: u32
+    label_b: u32
+    role_b: u8
+) {
+    mb.items.push(MenuItem {
+        kind: .RowButtons, action_a, action_b, label_a, label_b, icon_id: 0
+        role_a, role_b, enabled: true, flag: false, ratio: 0.0, count: 0
+    })
+}
+
+pub fn MenuBuilder.toggle(mut mb: MenuBuilder, action_id: u32, label_id: u32, on: bool) {
+    mb.items.push(MenuItem {
+        kind: .Toggle, action_a: action_id, action_b: 0, label_a: label_id, label_b: 0, icon_id: 0
+        role_a: if on { 3 } else { 4 }, role_b: 0, enabled: true, flag: on, ratio: 0.0, count: 0
+    })
+}
+
+pub fn MenuBuilder.bar_row(mut mb: MenuBuilder, label_id: u32, ratio: f32, accent_role: u8) {
+    mb.items.push(MenuItem {
+        kind: .BarRow, action_a: 0, action_b: 0, label_a: label_id, label_b: 0, icon_id: 0
+        role_a: accent_role, role_b: 0, enabled: true, flag: false
+        ratio: engine.fx.clamp_finite(ratio, 0.0, 1.0, 0.0), count: 0
+    })
+}
+
+pub fn MenuBuilder.slot_row(mut mb: MenuBuilder, base_action_id: u32, count: u32, icon_base: u32, enabled: bool) {
+    let safe_n = if count == 0 { 1 } else if count > 6 { 6 } else { count }
+    mb.items.push(MenuItem {
+        kind: .SlotRow, action_a: base_action_id, action_b: 0, label_a: 0, label_b: 0, icon_id: icon_base
+        role_a: 0, role_b: 0, enabled, flag: false, ratio: 0.0, count: safe_n
+    })
+}
+
+/// Auto-sizes, centers, and populates a `UiTree` with guaranteed contained, non-overlapping rects.
+pub fn MenuBuilder.build_into(mb: MenuBuilder, mut tree: engine_ui.widgets.UiTree) -> engine.physics.Rect2 {
+    let header_h: f32 = if mb.title_label_id != 0 { 30.0 + mb.gap } else { 0.0 }
+    let items_h: f32 = 0.0
+    for i in 0..mb.items.len() {
+        items_h += item_height(mb.items[i])
+        if i + 1 < mb.items.len() {
+            items_h += mb.gap
+        }
+    }
+    let total_h = mb.padding * 2.0 + header_h + items_h
+    let modal_rect = engine_ui.layout.resolve_anchor(
+        mb.viewport, .Center, mb.width, total_h, engine_ui.layout.Margins.all(12.0)
+    )
+    let inner = engine_ui.layout.inset(modal_rect, engine_ui.layout.Margins.all(mb.padding))
+
+    // Push modal container behind interactive children
+    let _ = tree.add_panel(modal_rect)
+
+    let cy = inner.y
+    if mb.title_label_id != 0 {
+        let hdr = engine.physics.Rect2.new(inner.x, cy, inner.w, 30.0)
+        let _ = tree.add_label(hdr, mb.title_label_id, 0)
+        cy += 30.0 + mb.gap
+    }
+
+    for i in 0..mb.items.len() {
+        let it = mb.items[i]
+        let ih = item_height(it)
+        let row = engine_ui.layout.clamp_rect_inside(
+            engine.physics.Rect2.new(inner.x, cy, inner.w, ih),
+            inner
+        )
+        match it.kind {
+            .Heading => {
+                let _ = tree.add_label(row, it.label_a, 0)
+            }
+            .Badge => {
+                let _ = tree.add_badge(row, it.label_a, it.role_a)
+            }
+            .Divider => {
+                let _ = tree.add_panel(row)
+            }
+            .Button => {
+                let _ = tree.add_button(row, it.action_a, it.label_a, it.icon_id, it.role_a, it.enabled)
+            }
+            .RowButtons => {
+                let cols: Vec<engine.physics.Rect2> = Vec.with_capacity<engine.physics.Rect2>(2)
+                let weights: Vec<f32> = Vec.with_capacity<f32>(2)
+                weights.push(1.0)
+                weights.push(1.0)
+                engine_ui.layout.hbox_layout(row, weights.view_of(), mb.gap, mut cols)
+                if cols.len() == 2 {
+                    let _ = tree.add_button(cols[0], it.action_a, it.label_a, 0, it.role_a, true)
+                    let _ = tree.add_button(cols[1], it.action_b, it.label_b, 0, it.role_b, true)
+                }
+            }
+            .Toggle => {
+                let led_w: f32 = 34.0
+                let (btn_r, led_r) = engine_ui.layout.split_left(row, row.w - led_w - mb.gap, mb.gap)
+                let _ = tree.add_button(btn_r, it.action_a, it.label_a, 0, it.role_a, true)
+                let _ = tree.add_led_strip(led_r, if it.flag { 2 } else { 0 }, 2, if it.flag { 3 } else { 4 })
+            }
+            .BarRow => {
+                let _ = tree.add_bar(row, it.ratio, it.label_a, 0, it.role_a)
+            }
+            .SlotRow => {
+                let cells: Vec<engine.physics.Rect2> = Vec.with_capacity<engine.physics.Rect2>(6)
+                engine_ui.layout.grid_layout(row, it.count, 1, mb.gap, mut cells)
+                for k in 0..cells.len() {
+                    let _ = tree.add_slot(cells[k], it.action_a + k.to_u32(), it.icon_id + k.to_u32(), 1, it.enabled)
+                }
+            }
+        }
+        cy += ih + mb.gap
+    }
+    modal_rect
+}
+
+/// 1-call preset: Game Title Menu.
+pub fn title_menu(
+    viewport: engine.physics.Rect2
+    mut tree: engine_ui.widgets.UiTree
+    title_id: u32
+    play_lbl: u32
+    settings_lbl: u32
+    quit_lbl: u32
+    act_play: u32
+    act_settings: u32
+    act_quit: u32
+) -> engine.physics.Rect2 {
+    let mb = MenuBuilder.centered(viewport, 380.0, title_id, 22.0, 12.0)
+    mb.divider()
+    mb.button(act_play, play_lbl, 0, 2, true)
+    mb.button(act_settings, settings_lbl, 0, 0, true)
+    mb.button(act_quit, quit_lbl, 0, 4, true)
+    mb.build_into(mut tree)
+}
+
+/// 1-call preset: Pause Overlay Menu.
+pub fn pause_menu(
+    viewport: engine.physics.Rect2
+    mut tree: engine_ui.widgets.UiTree
+    title_id: u32
+    resume_lbl: u32
+    restart_lbl: u32
+    settings_lbl: u32
+    quit_lbl: u32
+    act_resume: u32
+    act_restart: u32
+    act_settings: u32
+    act_quit: u32
+) -> engine.physics.Rect2 {
+    let mb = MenuBuilder.centered(viewport, 360.0, title_id, 20.0, 10.0)
+    mb.divider()
+    mb.button(act_resume, resume_lbl, 0, 3, true)
+    mb.button(act_restart, restart_lbl, 0, 1, true)
+    mb.button(act_settings, settings_lbl, 0, 0, true)
+    mb.button(act_quit, quit_lbl, 0, 4, true)
+    mb.build_into(mut tree)
+}
+
+/// 1-call preset: Confirm / Cancel Modal Dialog.
+pub fn confirm_dialog(
+    viewport: engine.physics.Rect2
+    mut tree: engine_ui.widgets.UiTree
+    title_id: u32
+    body_id: u32
+    ok_lbl: u32
+    cancel_lbl: u32
+    act_ok: u32
+    act_cancel: u32
+) -> engine.physics.Rect2 {
+    let mb = MenuBuilder.centered(viewport, 400.0, title_id, 22.0, 12.0)
+    mb.heading(body_id)
+    mb.divider()
+    mb.row_buttons(act_ok, ok_lbl, 2, act_cancel, cancel_lbl, 4)
+    mb.build_into(mut tree)
+}
+
+/// Typed settings snapshot passed to `settings_menu` (avoids transposed boolean flags).
+@derive(Copy, std.Eq, std.Show)
+pub struct AudioSettings {
+    volume: f32
+    music_on: bool
+    sfx_on: bool
+}
+
+/// 1-call preset: Audio & Settings Menu with live toggles and volume bar.
+pub fn settings_menu(
+    viewport: engine.physics.Rect2
+    mut tree: engine_ui.widgets.UiTree
+    title_id: u32
+    music_lbl: u32
+    sfx_lbl: u32
+    vol_lbl: u32
+    audio: AudioSettings
+    back_lbl: u32
+    act_music: u32
+    act_sfx: u32
+    act_back: u32
+) -> engine.physics.Rect2 {
+    let mb = MenuBuilder.centered(viewport, 400.0, title_id, 20.0, 10.0)
+    mb.divider()
+    mb.bar_row(vol_lbl, audio.volume, 0)
+    mb.toggle(act_music, music_lbl, audio.music_on)
+    mb.toggle(act_sfx, sfx_lbl, audio.sfx_on)
+    mb.divider()
+    mb.button(act_back, back_lbl, 0, 0, true)
+    mb.build_into(mut tree)
+}
+
+/// 1-call preset: Victory / Defeat End-Screen Menu.
+pub fn game_over_menu(
+    viewport: engine.physics.Rect2
+    mut tree: engine_ui.widgets.UiTree
+    title_id: u32
+    badge_id: u32
+    retry_lbl: u32
+    menu_lbl: u32
+    victory: bool
+    act_retry: u32
+    act_menu: u32
+) -> engine.physics.Rect2 {
+    let mb = MenuBuilder.centered(viewport, 380.0, title_id, 22.0, 12.0)
+    mb.badge(badge_id, if victory { 3 } else { 2 })
+    mb.divider()
+    mb.row_buttons(act_retry, retry_lbl, if victory { 3 } else { 2 }, act_menu, menu_lbl, 4)
+    mb.build_into(mut tree)
+}
+
+/// Routes pointer state into a `UiTree` menu and returns a typed `MenuAction`.
+pub fn menu_pointer(mut tree: engine_ui.widgets.UiTree, px: f32, py: f32, down: bool) -> MenuAction {
+    if tree.pointer_event(px, py, down) is .Some(aid) {
+        .Pressed { action_id: aid }
+    } else {
+        .None
+    }
+}
+
+/// Routes keyboard navigation keys (`KEY_UP/DOWN/TAB/SHIFT_TAB/CONFIRM/CANCEL`) into any menu.
+pub fn menu_key(mut tree: engine_ui.widgets.UiTree, key_code: u32) -> MenuAction {
+    match key_code {
+        KEY_UP => { let _ = tree.move_focus(-1); .None }
+        KEY_SHIFT_TAB => { let _ = tree.move_focus(-1); .None }
+        KEY_DOWN => { let _ = tree.move_focus(1); .None }
+        KEY_TAB => { let _ = tree.move_focus(1); .None }
+        KEY_CANCEL => .Dismissed
+        KEY_CONFIRM => {
+            if tree.focused_idx >= 0 && tree.focused_idx.to_u64() < tree.nodes.len() {
+                let n = tree.nodes[tree.focused_idx.to_u64()]
+                if n.enabled && n.visible && n.action_id != 0 {
+                    return .Pressed { action_id: n.action_id }
+                }
+            }
+            .None
+        }
+        _ => .None
+    }
+}
