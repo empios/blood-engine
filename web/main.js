@@ -1,7 +1,9 @@
 import { HorrorAudio } from "./audio.js";
-import { FONT_DISPLAY, FONT_SANS, FONT_MONO, BUI_THEMES, traceChamferRect } from "./ui/blood-ui.js";
+import { FONT_MONO, BUI_THEMES, traceChamferRect } from "./ui/blood-ui.js";
 
-const BUI = BUI_THEMES.bsl4;
+const FONT_DISPLAY = '"Cinzel", Georgia, serif';
+const FONT_SANS = '"Alegreya", Georgia, serif';
+const BUI = BUI_THEMES.amber;
 const LOGICAL_W = 1280;
 const LOGICAL_H = 720;
 const SNAP_MAGIC = 0x424c4f44;

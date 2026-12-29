@@ -1,110 +1,107 @@
 <!doctype html>
-<html lang="pl" data-ui-theme="bsl4">
+<html lang="pl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark light">
-  <title>SEKTOR ZERO: Kwarantanna Biologiczna (blood-engine)</title>
+  <meta name="color-scheme" content="dark">
+  <title>Sektor Zero — Kampania (blood-engine)</title>
   <meta name="description" content="Pierwszy deckbuilder na silniku blood-engine: 4 sektory, odporność na wirusa, deterministyczny replay i dowód konserwacji kart.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23a82825'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%231b1612' stroke='%23e2b866' stroke-width='2'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23b82927'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
-  <link rel="stylesheet" href="./ui/blood-ui.css">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./ui/dd-fonts.css">
+  <link rel="stylesheet" href="./ui/dd-hs.css">
+  <link rel="stylesheet" href="./ui/dd-game.css">
 </head>
-<body class="bui-body">
-  <div class="shell">
-    <header class="topbar" aria-label="Pasek gry">
-      <div class="brand">
-        <a class="bui-brand" href="./hub.html">
-          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" width="28" height="28" alt="">
-          <span class="bui-brand-name">blood-engine</span>
+<body class="dd-body">
+  <div class="dd-game-shell">
+    <header class="dd-topbar dd-game-topbar" aria-label="Pasek gry">
+      <div class="dd-game-brand">
+        <a class="dd-brand" href="./hub.html">
+          <img src="./assets/dd/dd_wax_crest.webp" width="32" height="32" alt="">
+          <span class="dd-brand-name">Blood-Engine</span>
         </a>
-        <span class="bui-divider" aria-hidden="true"></span>
-        <h1>SEKTOR ZERO</h1>
+        <h1>Sektor Zero</h1>
       </div>
 
-      <div class="controls">
-        <a class="bui-btn bui-btn-ghost" href="./hub.html">Hub</a>
-        <a class="bui-btn bui-btn-ghost" href="./index.html">BSL-4</a>
-        <div class="seed-box" title="Deterministyczne ziarno symulacji">
+      <div class="dd-game-controls">
+        <a class="dd-plaque-btn ghost" href="./hub.html">Stół</a>
+        <a class="dd-plaque-btn ghost" href="./index.html">BSL-4</a>
+        <div class="dd-seed-plaque" title="Deterministyczne ziarno symulacji">
           <span class="label">ID</span>
           <code id="seed-display">--</code>
         </div>
-        <button id="btn-replay" type="button" class="bui-btn" disabled title="Odtwórz nagranie z kamery ochrony">
-          Replay
-        </button>
-        <button id="btn-new" type="button" class="bui-btn" title="Nowy protokół (R)">
-          Reset [R]
-        </button>
-        <button id="btn-mute" type="button" class="bui-btn" aria-pressed="false" title="Włącz/wyłącz dźwięk (M)">
-          Audio: Wł. [M]
-        </button>
+        <button id="btn-replay" type="button" class="dd-plaque-btn" disabled title="Odtwórz nagranie z kamery ochrony">Replay</button>
+        <button id="btn-new" type="button" class="dd-plaque-btn" title="Nowy protokół (R)">Reset [R]</button>
+        <button id="btn-mute" type="button" class="dd-plaque-btn" aria-pressed="false" title="Włącz/wyłącz dźwięk (M)">Audio [M]</button>
       </div>
     </header>
 
-    <main class="stage-main">
-      <div class="stage-wrap">
-        <canvas id="game-canvas" width="1280" height="720" aria-label="Izolatka kwarantanny SEKTOR ZERO"></canvas>
+    <main class="dd-stage-main">
+      <div class="dd-stage-wrap">
+        <div class="dd-canvas-frame">
+          <canvas id="game-canvas" width="1280" height="720" aria-label="Izolatka kwarantanny SEKTOR ZERO"></canvas>
+        </div>
 
-        <div id="overlay-controls" class="overlay-controls" aria-live="polite">
-          <div id="title-panel" class="bui-surface panel" hidden>
-            <div class="panel-head">
-              <h2>SEKTOR ZERO</h2>
-              <span class="panel-tag">KAMPANIA / 4 SEKTORY</span>
+        <div id="overlay-controls" class="dd-overlay" aria-live="polite">
+          <div id="title-panel" class="dd-parchment dd-decree-panel" hidden>
+            <div class="dd-decree-head">
+              <h2>Sektor Zero</h2>
+              <span class="dd-decree-tag">Kampania / 4 sektory</span>
             </div>
-            <p class="panel-copy">
+            <p class="dd-decree-copy">
               Śluzy padły. Przebij się przez cztery zainfekowane sektory kompleksu.
               Pilnuj <strong>Zdrowia</strong>, utrzymuj <strong>Odporność</strong> przed wirusem
-              i mądrze wydawaj <strong>Akcje</strong>: jeśli zakażenie sięgnie zera, dołączysz do hordy.
+              i mądrze wydawaj <strong>Akcje</strong> — jeśli zakażenie sięgnie zera, dołączysz do hordy.
             </p>
-            <div class="panel-actions">
-              <button id="btn-start" type="button" class="bui-btn bui-btn-primary">Otwórz śluzę</button>
-              <a class="bui-btn bui-btn-ghost" href="./ui-kit.html">BloodUI Kit</a>
+            <div class="dd-decree-actions">
+              <button id="btn-start" type="button" class="dd-plaque-btn crimson">Otwórz śluzę</button>
+              <span class="dd-banner-btn-wrap"><a class="dd-banner-btn" href="./ui-kit.html">Kodeks UI</a></span>
             </div>
           </div>
 
-          <div id="reward-panel" class="bui-surface panel panel-wide" hidden>
-            <div class="panel-head">
+          <div id="reward-panel" class="dd-parchment dd-decree-panel dd-decree-wide" hidden>
+            <div class="dd-decree-head">
               <h2>Wybierz sprzęt lub lek</h2>
-              <span class="panel-tag">ZASOBY ZABEZPIECZONE</span>
+              <span class="dd-decree-tag">Zasoby zabezpieczone</span>
             </div>
             <div id="reward-buttons" class="reward-grid"></div>
-            <button id="btn-skip-reward" type="button" class="bui-btn">Opatrz rany (+8 HP, +5 Odporności)</button>
+            <button id="btn-skip-reward" type="button" class="dd-plaque-btn brass">Opatrz rany (+8 HP, +5 Odporności)</button>
           </div>
 
-          <div id="end-panel" class="bui-surface panel" hidden>
-            <div class="panel-head">
+          <div id="end-panel" class="dd-parchment dd-decree-panel" hidden>
+            <div class="dd-decree-head">
               <h2 id="end-title">Raport</h2>
-              <span id="end-eyebrow" class="panel-tag">KONIEC</span>
+              <span id="end-eyebrow" class="dd-decree-tag">Koniec</span>
             </div>
-            <p id="end-copy" class="panel-copy">Oczekiwanie na dane.</p>
-            <div class="end-actions">
-              <button id="btn-end-replay" type="button" class="bui-btn">Odtwórz nagranie</button>
-              <button id="btn-end-restart" type="button" class="bui-btn bui-btn-primary">Nowy protokół</button>
+            <p id="end-copy" class="dd-decree-copy">Oczekiwanie na dane.</p>
+            <div class="dd-decree-actions">
+              <button id="btn-end-replay" type="button" class="dd-plaque-btn">Odtwórz nagranie</button>
+              <button id="btn-end-restart" type="button" class="dd-plaque-btn crimson">Nowy protokół</button>
             </div>
           </div>
         </div>
 
-        <button id="btn-end-turn" type="button" class="bui-btn bui-btn-primary btn-turn" hidden>
-          Zakończ turę <kbd class="bui-kbd">E</kbd>
+        <button id="btn-end-turn" type="button" class="dd-seal-orb dd-btn-turn" hidden>
+          Koniec<br>tury
+          <kbd class="dd-kbd">E</kbd>
         </button>
 
-        <div id="hand-a11y" class="bui-sr-only" aria-live="polite"></div>
+        <div id="hand-a11y" class="dd-sr-only" aria-live="polite"></div>
       </div>
     </main>
 
-    <footer class="statusbar" aria-label="Informacje techniczne">
-      <div class="status-group">
-        <span class="chip" id="info-blood">Blood 0.0.26</span>
-        <span class="chip" id="info-wasm">WASM: ładowanie…</span>
-        <span class="chip" id="info-cards">Talia: --</span>
-        <span class="chip bui-mono" id="info-checksum">CRC: --</span>
+    <footer class="dd-statusbar" aria-label="Informacje techniczne">
+      <div class="dd-status-group">
+        <span class="dd-chip" id="info-blood">Blood 0.0.26</span>
+        <span class="dd-chip" id="info-wasm">WASM: ładowanie…</span>
+        <span class="dd-chip" id="info-cards">Talia: --</span>
+        <span class="dd-chip" id="info-checksum">CRC: --</span>
       </div>
-      <div class="status-hints">
-        <span><kbd class="bui-kbd">1</kbd>–<kbd class="bui-kbd">7</kbd> karta</span>
-        <span><kbd class="bui-kbd">E</kbd> / <kbd class="bui-kbd">Spacja</kbd> koniec tury</span>
-        <span><kbd class="bui-kbd">R</kbd> reset</span>
-        <span><kbd class="bui-kbd">M</kbd> audio</span>
+      <div class="dd-status-hints">
+        <span><kbd class="dd-kbd">1–7</kbd> karta</span>
+        <span><kbd class="dd-kbd">E</kbd> / <kbd class="dd-kbd">Spacja</kbd> koniec tury</span>
+        <span><kbd class="dd-kbd">R</kbd> reset</span>
+        <span><kbd class="dd-kbd">M</kbd> audio</span>
       </div>
     </footer>
   </div>
