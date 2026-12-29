@@ -1,0 +1,152 @@
+namespace engine.camera_rig
+
+/// Infinite scrolling parallax layer descriptor (mirrors Godot's Parallax2D).
+@derive(Copy, std.Eq, std.Show)
+pub struct ParallaxLayer {
+    scroll_x: f32
+    scroll_y: f32
+    tile_w: f32
+    tile_h: f32
+}
+
+/// Computes wrapped screen offset (ox, oy) for a scrolling parallax layer.
+pub fn parallax_offset(cam: engine.scene.Camera2D, layer: ParallaxLayer) -> (f32, f32) {
+    let sx = engine.fx.clamp_finite(layer.scroll_x, -4.0, 4.0, 0.5)
+    let sy = engine.fx.clamp_finite(layer.scroll_y, -4.0, 4.0, 0.5)
+    let raw_x = -cam.x * sx
+    let raw_y = -cam.y * sy
+    let ox = if layer.tile_w > 1.0 && std.f32.is_finite(layer.tile_w) {
+        let m = raw_x - ((raw_x / layer.tile_w).to_i32().to_f32() * layer.tile_w)
+        if m > 0.0 { m - layer.tile_w } else { m }
+    } else { raw_x }
+    let oy = if layer.tile_h > 1.0 && std.f32.is_finite(layer.tile_h) {
+        let m = raw_y - ((raw_y / layer.tile_h).to_i32().to_f32() * layer.tile_h)
+        if m > 0.0 { m - layer.tile_h } else { m }
+    } else { raw_y }
+    (engine.fx.clamp_finite(ox, -50000.0, 50000.0, 0.0), engine.fx.clamp_finite(oy, -50000.0, 50000.0, 0.0))
+}
+
+/// Pro action/platformer camera rig wrapping `engine.scene.Camera2D`:
+/// deadzone window, velocity lookahead, quadratic trauma shake, zoom lerp, and hitstop freeze timer.
+pub struct CameraRig {
+    cam: engine.scene.Camera2D
+    target_zoom: f32
+    deadzone_w: f32
+    deadzone_h: f32
+    lookahead_x: f32
+    lookahead_y: f32
+    trauma: f32
+    trauma_decay: f32
+    max_shake_px: f32
+    shake_time: f32
+    hitstop_timer: f32
+    bounds_enabled: bool
+    min_x: f32
+    min_y: f32
+    max_x: f32
+    max_y: f32
+}
+
+pub fn CameraRig.new(viewport_w: f32, viewport_h: f32) -> CameraRig {
+    CameraRig {
+        cam: engine.scene.Camera2D.new(viewport_w, viewport_h)
+        target_zoom: 1.0
+        deadzone_w: 48.0
+        deadzone_h: 32.0
+        lookahead_x: 0.0
+        lookahead_y: 0.0
+        trauma: 0.0
+        trauma_decay: 2.2
+        max_shake_px: 18.0
+        shake_time: 0.0
+        hitstop_timer: 0.0
+        bounds_enabled: false
+        min_x: 0.0, min_y: 0.0, max_x: viewport_w, max_y: viewport_h
+    }
+}
+
+pub fn CameraRig.set_deadzone(mut rig: CameraRig, dw: f32, dh: f32) {
+    rig.deadzone_w = engine.fx.clamp_finite(dw, 0.0, 600.0, 0.0)
+    rig.deadzone_h = engine.fx.clamp_finite(dh, 0.0, 400.0, 0.0)
+}
+
+pub fn CameraRig.set_world_bounds(mut rig: CameraRig, min_x: f32, min_y: f32, max_x: f32, max_y: f32) {
+    rig.bounds_enabled = true
+    rig.min_x = engine.fx.clamp_finite(min_x, -40000.0, 40000.0, 0.0)
+    rig.min_y = engine.fx.clamp_finite(min_y, -40000.0, 40000.0, 0.0)
+    rig.max_x = engine.fx.clamp_finite(max_x, rig.min_x + 1.0, 40000.0, 1280.0)
+    rig.max_y = engine.fx.clamp_finite(max_y, rig.min_y + 1.0, 40000.0, 720.0)
+}
+
+pub fn CameraRig.set_target_zoom(mut rig: CameraRig, z: f32) {
+    rig.target_zoom = engine.fx.clamp_finite(z, 0.2, 6.0, 1.0)
+}
+
+pub fn CameraRig.add_trauma(mut rig: CameraRig, amount: f32) {
+    let a = engine.fx.clamp_finite(amount, 0.0, 1.0, 0.0)
+    rig.trauma = engine.fx.clamp_finite(rig.trauma + a, 0.0, 1.0, 0.0)
+}
+
+/// Triggers an impact freeze-frame (hitstop). Returns true in `consume_hitstop()` while simulation should pause.
+pub fn CameraRig.trigger_hitstop(mut rig: CameraRig, duration_sec: f32) {
+    let d = engine.fx.clamp_finite(duration_sec, 0.0, 0.5, 0.0)
+    if d > rig.hitstop_timer { rig.hitstop_timer = d }
+}
+
+/// Steps trauma shake and follow logic. Returns `true` if simulation should freeze this tick (hitstop active).
+pub fn CameraRig.step(mut rig: CameraRig, target_x: f32, target_y: f32, vel_x: f32, vel_y: f32, dt_raw: f32) -> bool {
+    let dt = engine.fx.clamp_finite(dt_raw, 0.0, 0.1, 0.0)
+    rig.shake_time = engine.fx.clamp_finite(rig.shake_time + dt * 42.0, 0.0, 100000.0, 0.0)
+    if rig.shake_time > 6283.0 { rig.shake_time = rig.shake_time - 6283.0 }
+
+    // Quadratic trauma decay (Vlambeer juice feel)
+    if rig.trauma > 0.0 {
+        let next_t = rig.trauma - rig.trauma_decay * dt
+        rig.trauma = if next_t > 0.0 { next_t } else { 0.0 }
+        let mag = rig.trauma * rig.trauma * rig.max_shake_px
+        let sx = engine.fx.fast_sin(rig.shake_time * 1.7) * mag
+        let sy = engine.fx.fast_cos(rig.shake_time * 2.3) * mag
+        rig.cam.set_shake(sx, sy)
+    } else {
+        rig.cam.set_shake(0.0, 0.0)
+    }
+
+    // Smooth lookahead proportional to velocity
+    let want_lx = engine.fx.clamp_finite(vel_x * 0.22, -110.0, 110.0, 0.0)
+    let want_ly = engine.fx.clamp_finite(vel_y * 0.14, -70.0, 70.0, 0.0)
+    let la_alpha = engine.fx.clamp_finite(dt * 4.5, 0.0, 1.0, 0.1)
+    rig.lookahead_x = rig.lookahead_x + (want_lx - rig.lookahead_x) * la_alpha
+    rig.lookahead_y = rig.lookahead_y + (want_ly - rig.lookahead_y) * la_alpha
+
+    let goal_x = engine.fx.clamp_finite(target_x + rig.lookahead_x, -40000.0, 40000.0, rig.cam.x)
+    let goal_y = engine.fx.clamp_finite(target_y + rig.lookahead_y, -40000.0, 40000.0, rig.cam.y)
+    let half_dw = rig.deadzone_w * 0.5
+    let half_dh = rig.deadzone_h * 0.5
+    let follow_x = if goal_x > rig.cam.x + half_dw { goal_x - half_dw }
+        else if goal_x < rig.cam.x - half_dw { goal_x + half_dw }
+        else { rig.cam.x }
+    let follow_y = if goal_y > rig.cam.y + half_dh { goal_y - half_dh }
+        else if goal_y < rig.cam.y - half_dh { goal_y + half_dh }
+        else { rig.cam.y }
+
+    let smooth = engine.fx.clamp_finite(dt * 8.0, 0.0, 1.0, 0.15)
+    rig.cam.set_target(follow_x, follow_y, smooth)
+    let next_z = rig.cam.zoom + (rig.target_zoom - rig.cam.zoom) * smooth
+    rig.cam.set_zoom(next_z)
+    if rig.bounds_enabled {
+        rig.cam.clamp_to_world(rig.min_x, rig.min_y, rig.max_x, rig.max_y)
+    }
+
+    if rig.hitstop_timer > 0.0 {
+        let next_hs = rig.hitstop_timer - dt
+        rig.hitstop_timer = if next_hs > 0.0 { next_hs } else { 0.0 }
+        return true
+    }
+    false
+}
+
+pub fn CameraRig.is_finite(rig: CameraRig) -> bool {
+    std.f32.is_finite(rig.cam.x) && std.f32.is_finite(rig.cam.y) &&
+    std.f32.is_finite(rig.cam.zoom) && std.f32.is_finite(rig.trauma) &&
+    std.f32.is_finite(rig.cam.shake_x) && std.f32.is_finite(rig.cam.shake_y)
+}

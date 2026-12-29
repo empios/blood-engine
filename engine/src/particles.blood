@@ -1,0 +1,349 @@
+namespace engine.particles
+
+/// World-space particle columns stored via `@derive(Copy, std.SoA)` (cache-friendly, zero allocs/frame).
+@derive(Copy, std.SoA)
+pub struct WorldParticle {
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    life: f32
+    max_life: f32
+    size_start: f32
+    size_end: f32
+    grav_x: f32
+    grav_y: f32
+    drag: f32
+    color_start: u32
+    color_end: u32
+    kind: u32
+}
+
+/// Declarative emitter configuration (fits in 64 bytes; zero NaN/Inf via presets/clamping).
+@derive(Copy, std.Eq, std.Show)
+pub struct EmitterConfig {
+    rate: f32         // particles per second (0 for burst-only)
+    life_min: f32
+    life_max: f32
+    speed_min: f32
+    speed_max: f32
+    angle: f32        // center emission direction in radians
+    spread: f32       // full cone angle in radians
+    grav_x: f32
+    grav_y: f32
+    drag: f32         // linear damping per second
+    size_start: f32
+    size_end: f32
+    color_start: u32  // 0xRRGGBBAA
+    color_end: u32    // 0xRRGGBBAA
+    kind: u32
+    burst: u16
+    looping: bool
+}
+
+pub fn preset_explosion() -> EmitterConfig {
+    EmitterConfig {
+        rate: 0.0, life_min: 0.25, life_max: 0.75
+        speed_min: 90.0, speed_max: 290.0
+        angle: 0.0, spread: 6.283_185
+        grav_x: 0.0, grav_y: 180.0, drag: 2.2
+        size_start: 7.0, size_end: 1.5
+        color_start: 0xFFE27AFF, color_end: 0xC42E2900
+        kind: 1, burst: 24, looping: false
+    }
+}
+
+pub fn preset_sparks() -> EmitterConfig {
+    EmitterConfig {
+        rate: 0.0, life_min: 0.14, life_max: 0.38
+        speed_min: 140.0, speed_max: 360.0
+        angle: -1.570_796, spread: 1.6
+        grav_x: 0.0, grav_y: 520.0, drag: 1.0
+        size_start: 3.5, size_end: 1.0
+        color_start: 0xFFF7C9FF, color_end: 0xE2A03F00
+        kind: 2, burst: 12, looping: false
+    }
+}
+
+pub fn preset_smoke() -> EmitterConfig {
+    EmitterConfig {
+        rate: 14.0, life_min: 0.8, life_max: 1.8
+        speed_min: 12.0, speed_max: 42.0
+        angle: -1.570_796, spread: 0.7
+        grav_x: 8.0, grav_y: -28.0, drag: 0.6
+        size_start: 5.0, size_end: 18.0
+        color_start: 0x8A9B91AA, color_end: 0x202A2500
+        kind: 3, burst: 0, looping: true
+    }
+}
+
+pub fn preset_blood_spray() -> EmitterConfig {
+    EmitterConfig {
+        rate: 0.0, life_min: 0.2, life_max: 0.55
+        speed_min: 80.0, speed_max: 240.0
+        angle: 0.0, spread: 1.1
+        grav_x: 0.0, grav_y: 440.0, drag: 1.8
+        size_start: 4.5, size_end: 2.0
+        color_start: 0xD43832FF, color_end: 0x59151200
+        kind: 4, burst: 14, looping: false
+    }
+}
+
+pub fn preset_fire() -> EmitterConfig {
+    EmitterConfig {
+        rate: 28.0, life_min: 0.22, life_max: 0.55
+        speed_min: 35.0, speed_max: 95.0
+        angle: -1.570_796, spread: 0.65
+        grav_x: 0.0, grav_y: -110.0, drag: 1.2
+        size_start: 7.5, size_end: 2.0
+        color_start: 0xFFDA66FF, color_end: 0xC8321F00
+        kind: 5, burst: 0, looping: true
+    }
+}
+
+pub fn preset_rain() -> EmitterConfig {
+    EmitterConfig {
+        rate: 60.0, life_min: 0.5, life_max: 0.9
+        speed_min: 420.0, speed_max: 560.0
+        angle: 1.72, spread: 0.06
+        grav_x: 0.0, grav_y: 60.0, drag: 0.0
+        size_start: 2.2, size_end: 1.5
+        color_start: 0xA8C8D499, color_end: 0x6A8A9600
+        kind: 6, burst: 0, looping: true
+    }
+}
+
+@derive(std.Eq, std.Show)
+pub struct EmitterSlot {
+    active: bool
+    emitting: bool
+    x: f32
+    y: f32
+    accum: f32
+    cfg: EmitterConfig
+}
+
+/// Deterministic, zero-allocation-per-frame multi-emitter CPU particle system.
+/// Supports arbitrary world coordinates and RGBA/size interpolation.
+pub struct ParticleSystem2D {
+    handles: engine.handles.SlotPool
+    emitters: Vec<EmitterSlot>
+    pool: WorldParticle.SoA
+    capacity: u64
+    rng: engine.rng.StreamRng
+}
+
+pub fn ParticleSystem2D.new(seed: u64, emitter_cap: u64, particle_cap: u64) -> ParticleSystem2D {
+    let ecap = if emitter_cap < 2 { 2 } else { emitter_cap }
+    let pcap = if particle_cap < 16 { 16 } else { particle_cap }
+    ParticleSystem2D {
+        handles: engine.handles.SlotPool.new(ecap)
+        emitters: Vec.with_capacity<EmitterSlot>(ecap)
+        pool: WorldParticle.SoA.with_capacity(pcap)
+        capacity: pcap
+        rng: engine.rng.StreamRng.seeded(seed ^ 0x5041_5254_4943_4C45)
+    }
+}
+
+priv fn rand_unit(mut rng: engine.rng.StreamRng) -> f32 {
+    rng.unit_f32()
+}
+
+priv fn lerp_f32(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+priv fn lerp_rgba(c0: u32, c1: u32, t_raw: f32) -> u32 {
+    let t = engine.fx.clamp_finite(t_raw, 0.0, 1.0, 0.0)
+    let r = lerp_f32(((c0 >> 24) & 0xFF).to_f32(), ((c1 >> 24) & 0xFF).to_f32(), t).to_u32() & 0xFF
+    let g = lerp_f32(((c0 >> 16) & 0xFF).to_f32(), ((c1 >> 16) & 0xFF).to_f32(), t).to_u32() & 0xFF
+    let b = lerp_f32(((c0 >> 8) & 0xFF).to_f32(), ((c1 >> 8) & 0xFF).to_f32(), t).to_u32() & 0xFF
+    let a = lerp_f32((c0 & 0xFF).to_f32(), (c1 & 0xFF).to_f32(), t).to_u32() & 0xFF
+    (r << 24) | (g << 16) | (b << 8) | a
+}
+
+priv fn emit_one(mut ps: ParticleSystem2D, x: f32, y: f32, cfg: EmitterConfig) {
+    if ps.pool.len() >= ps.capacity { return }
+    let t_life = rand_unit(mut ps.rng)
+    let t_spd = rand_unit(mut ps.rng)
+    let t_ang = rand_unit(mut ps.rng) - 0.5
+    let lmin = engine.fx.clamp_finite(cfg.life_min, 0.02, 30.0, 0.25)
+    let lmax = engine.fx.clamp_finite(if cfg.life_max < lmin { lmin } else { cfg.life_max }, lmin, 30.0, 0.5)
+    let life = lerp_f32(lmin, lmax, t_life)
+    let spd = lerp_f32(
+        engine.fx.clamp_finite(cfg.speed_min, 0.0, 2000.0, 0.0)
+        engine.fx.clamp_finite(cfg.speed_max, 0.0, 2000.0, 100.0)
+        t_spd
+    )
+    let ang = engine.fx.clamp_finite(cfg.angle, -64.0, 64.0, 0.0) + t_ang * engine.fx.clamp_finite(cfg.spread, 0.0, 6.283_185, 0.0)
+    let vx = engine.fx.fast_cos(ang) * spd
+    let vy = engine.fx.fast_sin(ang) * spd
+    ps.pool.push(WorldParticle {
+        x: engine.fx.clamp_finite(x, -40000.0, 40000.0, 0.0)
+        y: engine.fx.clamp_finite(y, -40000.0, 40000.0, 0.0)
+        vx, vy, life, max_life: life
+        size_start: engine.fx.clamp_finite(cfg.size_start, 0.5, 256.0, 4.0)
+        size_end: engine.fx.clamp_finite(cfg.size_end, 0.0, 256.0, 1.0)
+        grav_x: engine.fx.clamp_finite(cfg.grav_x, -4000.0, 4000.0, 0.0)
+        grav_y: engine.fx.clamp_finite(cfg.grav_y, -4000.0, 4000.0, 0.0)
+        drag: engine.fx.clamp_finite(cfg.drag, 0.0, 20.0, 0.0)
+        color_start: cfg.color_start
+        color_end: cfg.color_end
+        kind: cfg.kind
+    })
+}
+
+pub fn ParticleSystem2D.add_emitter(mut ps: ParticleSystem2D, x: f32, y: f32, cfg: EmitterConfig) -> engine.handles.Handle {
+    let h = ps.handles.alloc()
+    let slot = EmitterSlot {
+        active: true
+        emitting: cfg.looping
+        x: engine.fx.clamp_finite(x, -40000.0, 40000.0, 0.0)
+        y: engine.fx.clamp_finite(y, -40000.0, 40000.0, 0.0)
+        accum: 0.0
+        cfg
+    }
+    let sx = slot.x
+    let sy = slot.y
+    let idx = h.idx.to_u64()
+    if idx < ps.emitters.len() {
+        ps.emitters[idx] = slot
+    } else {
+        ps.emitters.push(slot)
+    }
+    if cfg.burst > 0 {
+        for _ in 0..cfg.burst.to_u64() {
+            emit_one(mut ps, sx, sy, cfg)
+        }
+    }
+    h
+}
+
+pub fn ParticleSystem2D.burst_at(mut ps: ParticleSystem2D, x: f32, y: f32, cfg: EmitterConfig, count: u32) {
+    let safe_n = if count > 128 { 128 } else { count }
+    for _ in 0..safe_n.to_u64() {
+        emit_one(mut ps, x, y, cfg)
+    }
+}
+
+pub fn ParticleSystem2D.set_emitter_pos(mut ps: ParticleSystem2D, h: engine.handles.Handle, x: f32, y: f32) -> bool {
+    let r = ps.handles.resolve(h)
+    if r is .Some(i) {
+        if i < ps.emitters.len() {
+            ps.emitters[i].x = engine.fx.clamp_finite(x, -40000.0, 40000.0, 0.0)
+            ps.emitters[i].y = engine.fx.clamp_finite(y, -40000.0, 40000.0, 0.0)
+            return true
+        }
+    }
+    false
+}
+
+pub fn ParticleSystem2D.set_emitting(mut ps: ParticleSystem2D, h: engine.handles.Handle, emitting: bool) -> bool {
+    let r = ps.handles.resolve(h)
+    if r is .Some(i) {
+        if i < ps.emitters.len() {
+            ps.emitters[i].emitting = emitting
+            return true
+        }
+    }
+    false
+}
+
+pub fn ParticleSystem2D.remove_emitter(mut ps: ParticleSystem2D, h: engine.handles.Handle) -> bool {
+    let r = ps.handles.resolve(h)
+    if r is .Some(i) {
+        if i < ps.emitters.len() {
+            ps.emitters[i].active = false
+            ps.emitters[i].emitting = false
+        }
+    }
+    ps.handles.free(h)
+}
+
+pub fn ParticleSystem2D.step(mut ps: ParticleSystem2D, dt_raw: f32) -> u32 {
+    let dt = engine.fx.clamp_finite(dt_raw, 0.0, 0.1, 0.0)
+    if dt <= 0.0 { return ps.pool.len().to_u32() }
+
+    // 1. Emit continuous streams
+    for i in 0..ps.emitters.len() {
+        let em = ps.emitters[i]
+        if !em.active || !em.emitting || em.cfg.rate <= 0.0 { continue }
+        let rate = engine.fx.clamp_finite(em.cfg.rate, 0.0, 500.0, 0.0)
+        em.accum = engine.fx.clamp_finite(em.accum + rate * dt, 0.0, 64.0, 0.0)
+        let emit_n = em.accum.to_u32()
+        em.accum = em.accum - emit_n.to_f32()
+        let ex = em.x
+        let ey = em.y
+        let ecfg = em.cfg
+        ps.emitters[i] = em
+        for _ in 0..emit_n.to_u64() {
+            emit_one(mut ps, ex, ey, ecfg)
+        }
+    }
+
+    // 2. Step SoA particles in place with swap-remove on expiration
+    let idx: u64 = 0
+    while idx < ps.pool.len() {
+        let life = ps.pool.life[idx] - dt
+        if life <= 0.0 || !std.f32.is_finite(life) {
+            let ok = try { let _ = ps.pool.swap_remove(idx)?; true } catch { std.NotFound { .. } => false }
+            if !ok { break }
+            continue
+        }
+        let damp = engine.fx.clamp_finite(1.0 - ps.pool.drag[idx] * dt, 0.0, 1.0, 1.0)
+        let nvx = engine.fx.clamp_finite((ps.pool.vx[idx] + ps.pool.grav_x[idx] * dt) * damp, -3000.0, 3000.0, 0.0)
+        let nvy = engine.fx.clamp_finite((ps.pool.vy[idx] + ps.pool.grav_y[idx] * dt) * damp, -3000.0, 3000.0, 0.0)
+        let nx = engine.fx.clamp_finite(ps.pool.x[idx] + nvx * dt, -40000.0, 40000.0, 0.0)
+        let ny = engine.fx.clamp_finite(ps.pool.y[idx] + nvy * dt, -40000.0, 40000.0, 0.0)
+        ps.pool.vx[idx] = nvx
+        ps.pool.vy[idx] = nvy
+        ps.pool.x[idx] = nx
+        ps.pool.y[idx] = ny
+        ps.pool.life[idx] = life
+        idx += 1
+    }
+    ps.pool.len().to_u32()
+}
+
+pub fn ParticleSystem2D.active_count(ps: ParticleSystem2D) -> u64 { ps.pool.len() }
+
+pub fn ParticleSystem2D.all_finite(ps: ParticleSystem2D) -> bool {
+    let n = ps.pool.len()
+    for i in 0..n {
+        if !std.f32.is_finite(ps.pool.x[i]) || !std.f32.is_finite(ps.pool.y[i]) { return false }
+        if !std.f32.is_finite(ps.pool.vx[i]) || !std.f32.is_finite(ps.pool.vy[i]) { return false }
+        if !std.f32.is_finite(ps.pool.life[i]) || !std.f32.is_finite(ps.pool.max_life[i]) { return false }
+    }
+    true
+}
+
+/// Encodes up to `limit` particles as 6 u32 words each: (x, y, size, color_rgba, kind, alpha).
+pub fn ParticleSystem2D.encode_snapshot(ps: ParticleSystem2D, limit: u64, mut words: Vec<u32>) -> u32 {
+    let count = if ps.pool.len() < limit { ps.pool.len() } else { limit }
+    for i in 0..count {
+        let max_l = ps.pool.max_life[i]
+        let t = if max_l > 0.001 { engine.fx.clamp_finite(1.0 - ps.pool.life[i] / max_l, 0.0, 1.0, 0.0) } else { 1.0 }
+        let sz = lerp_f32(ps.pool.size_start[i], ps.pool.size_end[i], t)
+        let col = lerp_rgba(ps.pool.color_start[i], ps.pool.color_end[i], t)
+        let alpha = (col & 0xFF).to_f32() / 255.0
+        words.push(std.f32.to_bits(ps.pool.x[i]))
+        words.push(std.f32.to_bits(ps.pool.y[i]))
+        words.push(std.f32.to_bits(sz))
+        words.push(col)
+        words.push(ps.pool.kind[i])
+        words.push(std.f32.to_bits(alpha))
+    }
+    count.to_u32()
+}
+
+pub fn ParticleSystem2D.checksum(ps: ParticleSystem2D) -> u64 {
+    let h = engine.rng.Hasher.new()
+    h.u32(ps.pool.len().to_u32())
+    for i in 0..ps.pool.len() {
+        h.u32(std.f32.to_bits(ps.pool.x[i]))
+        h.u32(std.f32.to_bits(ps.pool.y[i]))
+        h.u32(std.f32.to_bits(ps.pool.life[i]))
+        h.u32(ps.pool.kind[i])
+    }
+    h.finish()
+}

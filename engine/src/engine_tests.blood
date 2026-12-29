@@ -536,6 +536,89 @@ test "rigidbody physics world bounces dynamic ball, stops box on static floor, a
     assert w.all_finite()
 }
 
+test "particle system emits presets, interpolates RGBA snapshot, expires, and survives NaN dt" {
+    let ps = engine.particles.ParticleSystem2D.new(42, 8, 128)
+    let _ = ps.add_emitter(100.0, 200.0, engine.particles.preset_explosion())
+    let h_smoke = ps.add_emitter(300.0, 150.0, engine.particles.preset_smoke())
+    assert ps.active_count() == 24
+
+    // Step with NaN dt -> zero crash, still finite
+    assert ps.step(std.f32.NAN) == 24
+    assert ps.all_finite()
+
+    // Continuous smoke emits while explosion particles expire
+    for _ in 0..10 {
+        let _ = ps.step(0.05)
+    }
+    assert ps.all_finite()
+    let words: Vec<u32> = Vec.with_capacity<u32>(256)
+    let n_enc = ps.encode_snapshot(32, mut words)
+    assert n_enc > 0
+    assert words.len() == n_enc.to_u64() * 6
+
+    // Turn off smoke and advance past max particle lifetime -> all expire cleanly
+    assert ps.set_emitting(h_smoke, false)
+    for _ in 0..60 {
+        let _ = ps.step(0.05)
+    }
+    assert ps.active_count() == 0
+}
+
+test "camera rig applies deadzone, quadratic trauma shake, hitstop freeze, and parallax wrapping" {
+    let rig = engine.camera_rig.CameraRig.new(1280.0, 720.0)
+    rig.set_deadzone(60.0, 40.0)
+    rig.set_world_bounds(0.0, 0.0, 2400.0, 1200.0)
+    rig.add_trauma(0.8)
+    rig.trigger_hitstop(0.05)
+
+    // Hitstop (0.05s) stays active while remaining > 0 across 3 ticks of 20ms, clears by tick 4
+    assert rig.step(800.0, 400.0, 200.0, 0.0, 0.02)
+    assert rig.is_finite()
+    assert std.f32.abs(rig.cam.shake_x) + std.f32.abs(rig.cam.shake_y) > 0.5
+    assert rig.step(800.0, 400.0, 200.0, 0.0, 0.02)
+    assert rig.step(800.0, 400.0, 200.0, 0.0, 0.02)
+    assert !rig.step(800.0, 400.0, 200.0, 0.0, 0.02)
+
+    // Trauma decays cleanly to zero
+    for _ in 0..40 {
+        let _ = rig.step(800.0, 400.0, 0.0, 0.0, 0.05)
+    }
+    assert std.f32.abs(rig.cam.shake_x) < 0.01 && std.f32.abs(rig.cam.shake_y) < 0.01
+
+    // Parallax wraps neatly inside [-tile_w, 0]
+    let layer = engine.camera_rig.ParallaxLayer { scroll_x: 0.5, scroll_y: 0.25, tile_w: 256.0, tile_h: 128.0 }
+    let (ox, oy) = engine.camera_rig.parallax_offset(rig.cam, layer)
+    assert ox <= 0.0 && ox >= -256.0
+    assert oy <= 0.0 && oy >= -128.0
+}
+
+test "world bake greedily merges solid runs and PlatformerFeel grants coyote and buffered jumps" {
+    let tm = engine.tilemap.TileMap2D.new(10, 4, 32.0)
+    // Solid floor row of 10 tiles -> merges into EXACTLY 1 wide Static Box!
+    for tx in 0..10 {
+        tm.set_cell(tx.to_i32(), 3, 1, engine.tilemap.TF_SOLID)
+    }
+    // Two disjoint solid platforms on row 1 -> 2 Static Boxes!
+    tm.set_cell(1, 1, 1, engine.tilemap.TF_SOLID)
+    tm.set_cell(2, 1, 1, engine.tilemap.TF_SOLID)
+    tm.set_cell(6, 1, 1, engine.tilemap.TF_SOLID)
+    tm.set_cell(7, 1, 1, engine.tilemap.TF_SOLID)
+    tm.set_cell(8, 1, 1, engine.tilemap.TF_SOLID)
+
+    let world = engine.rigidbody.PhysicsWorld2D.new(16, 0.0, 980.0)
+    let count = engine.world_bake.bake_tilemap_to_physics(tm, mut world, 1, 1, 99)
+    assert count == 3
+
+    // Coyote time allows jump 0.08s after walking off ledge, plus 1 air double-jump
+    let pf = engine.world_bake.PlatformerFeel.new(0.12, 0.12, 2)
+    assert !pf.should_jump(engine.world_bake.JumpInput { on_ground: true, jump_pressed: false }, 0.016)
+    assert !pf.should_jump(engine.world_bake.JumpInput { on_ground: false, jump_pressed: false }, 0.08)
+    assert pf.should_jump(engine.world_bake.JumpInput { on_ground: false, jump_pressed: true }, 0.016)  // coyote jump
+    assert pf.should_jump(engine.world_bake.JumpInput { on_ground: false, jump_pressed: true }, 0.016)  // air double-jump
+    assert !pf.should_jump(engine.world_bake.JumpInput { on_ground: false, jump_pressed: true }, 0.016) // exhausted until grounded
+}
+
+
 
 
 

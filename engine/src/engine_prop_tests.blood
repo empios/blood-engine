@@ -287,6 +287,79 @@ test "prop: PhysicsWorld2D stays finite, keeps static bodies fixed, and is deter
     assert w2.body(f2) is .Some(b2) && b2.y == 420.0
 }
 
+test "prop: ParticleSystem2D stays finite, bounded by capacity, and deterministic" (_seed: u64, mut t: std.Tape) {
+    let seed = t.pick(10000) + 1
+    let ps1 = engine.particles.ParticleSystem2D.new(seed, 4, 64)
+    let ps2 = engine.particles.ParticleSystem2D.new(seed, 4, 64)
+    let x = 100.0 + t.pick(500).to_f32()
+    let y = 100.0 + t.pick(300).to_f32()
+    let _ = ps1.add_emitter(x, y, engine.particles.preset_explosion())
+    let _ = ps2.add_emitter(x, y, engine.particles.preset_explosion())
+    let _ = ps1.add_emitter(x, y, engine.particles.preset_fire())
+    let _ = ps2.add_emitter(x, y, engine.particles.preset_fire())
+    let _ = ps1.add_emitter(x, y, engine.particles.preset_rain())
+    let _ = ps2.add_emitter(x, y, engine.particles.preset_rain())
+
+    let ticks = t.pick(20) + 5
+    for _ in 0..ticks {
+        let dt = (t.pick(5) + 1).to_f32() * 0.016
+        let _ = ps1.step(dt)
+        let _ = ps2.step(dt)
+        assert ps1.active_count() <= 64
+        assert ps1.all_finite()
+        assert ps2.all_finite()
+    }
+    assert ps1.checksum() == ps2.checksum()
+}
+
+test "prop: CameraRig never leaves world bounds or emits non-finite shake" (_seed: u64, mut t: std.Tape) {
+    let rig = engine.camera_rig.CameraRig.new(1280.0, 720.0)
+    rig.set_world_bounds(0.0, 0.0, 2560.0, 1440.0)
+    let ticks = t.pick(25) + 5
+    for _ in 0..ticks {
+        let tx = t.pick(4000).to_f32() - 500.0
+        let ty = t.pick(2400).to_f32() - 400.0
+        let vx = t.pick(800).to_f32() - 400.0
+        let vy = t.pick(800).to_f32() - 400.0
+        if t.pick(4) == 0 {
+            rig.add_trauma(t.pick(10).to_f32() * 0.1)
+        }
+        let _ = rig.step(tx, ty, vx, vy, 0.016)
+        assert rig.is_finite()
+        assert rig.cam.x >= 640.0 && rig.cam.x <= 1920.0
+        assert rig.cam.y >= 360.0 && rig.cam.y <= 1080.0
+    }
+}
+
+test "prop: greedy tilemap bake never exceeds individual solid tile count and stops dynamic bodies" (_seed: u64, mut t: std.Tape) {
+    let tm = engine.tilemap.TileMap2D.new(12, 8, 32.0)
+    let solid_tiles: u32 = 0
+    // Guarantee bottom floor across row 7
+    for tx in 0..12 {
+        tm.set_cell(tx.to_i32(), 7, 1, engine.tilemap.TF_SOLID)
+        solid_tiles += 1
+    }
+    for ty in 2..6 {
+        for tx in 0..12 {
+            if t.pick(3) == 0 {
+                tm.set_cell(tx.to_i32(), ty.to_i32(), 1, engine.tilemap.TF_SOLID)
+                solid_tiles += 1
+            }
+        }
+    }
+    let world = engine.rigidbody.PhysicsWorld2D.new(120, 0.0, 980.0)
+    let baked = engine.world_bake.bake_tilemap_to_physics(tm, mut world, 1, 1, 1)
+    assert baked >= 1
+    assert baked <= solid_tiles
+    let ball = world.add_circle(.Dynamic, 192.0, 16.0, 10.0, 1.0, 0.4, 0.4, 1, 1, 2)
+    for _ in 0..45 {
+        let _ = world.step(0.016, 2)
+        assert world.all_finite()
+    }
+    assert world.body(ball) is .Some(b) && b.y < 230.0
+}
+
+
 
 
 

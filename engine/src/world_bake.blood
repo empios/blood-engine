@@ -1,0 +1,101 @@
+namespace engine.world_bake
+
+/// Greedily merges contiguous horizontal runs of `TF_SOLID` tiles into single wide Static Box
+/// bodies inside `PhysicsWorld2D`. Cuts collision pair counts drastically for platformers/arenas.
+pub fn bake_tilemap_to_physics(
+    tm: engine.tilemap.TileMap2D
+    mut world: engine.rigidbody.PhysicsWorld2D
+    layer: u32
+    mask: u32
+    tag: u32
+) -> u32 {
+    let ts = tm.tile_size
+    let created: u32 = 0
+    for ty in 0..tm.height.to_i32() {
+        let tx: i32 = 0
+        while tx < tm.width.to_i32() {
+            if !tm.is_solid(tx, ty) {
+                tx += 1
+                continue
+            }
+            let start = tx
+            while tx < tm.width.to_i32() && tm.is_solid(tx, ty) {
+                tx += 1
+            }
+            let span = (tx - start).to_f32()
+            let w = span * ts
+            let h = ts
+            let cx = start.to_f32() * ts + w * 0.5
+            let cy = ty.to_f32() * ts + h * 0.5
+            let _ = world.add_box(.Static, cx, cy, w, h, 0.0, 0.0, 0.6, layer, mask, tag)
+            created += 1
+        }
+    }
+    created
+}
+
+/// Crisp platformer jump feel helper (coyote time + jump buffer + double/multi-jump counter).
+@derive(Copy, std.Eq, std.Show)
+pub struct PlatformerFeel {
+    coyote_t: f32
+    coyote_max: f32
+    jump_buf_t: f32
+    jump_buf_max: f32
+    max_jumps: u8
+    jumps_left: u8
+}
+
+pub fn PlatformerFeel.new(coyote_sec: f32, buffer_sec: f32, max_jumps: u8) -> PlatformerFeel {
+    let mj: u8 = if max_jumps == 0 { 1 } else { max_jumps }
+    PlatformerFeel {
+        coyote_t: 0.0
+        coyote_max: engine.fx.clamp_finite(coyote_sec, 0.0, 0.5, 0.12)
+        jump_buf_t: 0.0
+        jump_buf_max: engine.fx.clamp_finite(buffer_sec, 0.0, 0.5, 0.12)
+        max_jumps: mj
+        jumps_left: mj
+    }
+}
+
+/// Typed per-tick jump query (prevents transposing grounded and pressed booleans).
+@derive(Copy, std.Eq, std.Show)
+pub struct JumpInput {
+    on_ground: bool
+    jump_pressed: bool
+}
+
+/// Call once per fixed physics tick. Returns `true` on the exact tick a jump impulse should fire.
+pub fn PlatformerFeel.should_jump(mut pf: PlatformerFeel, inp: JumpInput, dt_raw: f32) -> bool {
+    let dt = engine.fx.clamp_finite(dt_raw, 0.0, 0.1, 0.0)
+    if inp.on_ground {
+        pf.coyote_t = pf.coyote_max
+        pf.jumps_left = pf.max_jumps
+    } else if pf.coyote_t > 0.0 {
+        let next_c = pf.coyote_t - dt
+        pf.coyote_t = if next_c > 0.0 { next_c } else { 0.0 }
+    }
+
+    if inp.jump_pressed {
+        pf.jump_buf_t = pf.jump_buf_max
+    } else if pf.jump_buf_t > 0.0 {
+        let next_b = pf.jump_buf_t - dt
+        pf.jump_buf_t = if next_b > 0.0 { next_b } else { 0.0 }
+    }
+
+    if pf.jump_buf_t > 0.0 {
+        // Grounded or within coyote window -> primary jump
+        if pf.coyote_t > 0.0 {
+            pf.coyote_t = 0.0
+            pf.jump_buf_t = 0.0
+            pf.jumps_left = if pf.max_jumps > 0 { pf.max_jumps - 1 } else { 0 }
+            return true
+        }
+        // Air jump (double/triple jump)
+        if pf.jumps_left > 0 {
+            pf.jump_buf_t = 0.0
+            pf.jumps_left = pf.jumps_left - 1
+            return true
+        }
+    }
+    false
+}
