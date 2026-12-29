@@ -488,7 +488,7 @@ class BloodGameHost {
         this.el.endTitle.textContent = "Sektor oczyszczony";
         this.el.endCopy.textContent = `Pacjent Zero zneutralizowany. HP: ${s.playerHp}/${s.playerMaxHp}, Odporność: ${s.playerSanity}/${s.playerMaxSanity}.`;
       } else if (s.phase === PHASE.DEFEAT) {
-        const why = s.playerSanity === 0 ? "Wirus przejął układ nerwowy — mutacja 100%." : "Utrata funkcji życiowych w strefie kwarantanny.";
+        const why = s.playerSanity === 0 ? "Wirus przejął układ nerwowy: mutacja 100%." : "Utrata funkcji życiowych w strefie kwarantanny.";
         this.el.endEyebrow.textContent = "ZGON · ZAKAŻENIE";
         this.el.endTitle.textContent = "Brak sygnału";
         this.el.endCopy.textContent = `${why} Zneutralizowane obiekty: ${s.enemiesDefeated}/4.`;

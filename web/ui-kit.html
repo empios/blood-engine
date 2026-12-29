@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>BloodUI v3.0 — Diegetyczny System UI · blood-engine</title>
+  <title>BloodUI 3.0: Diegetyczny system UI (blood-engine)</title>
+  <meta name="description" content="Interaktywna biblioteka UI dla silnika blood-engine: 4 motywy AA, symulator HUD 60 Hz, 20 ikon wektorowych i tekstury 9-slice WebP.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23b8292f'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
   <link rel="stylesheet" href="./ui/blood-ui.css">
@@ -230,13 +231,13 @@
 </head>
 <body class="bui-body">
   <div class="bui-backdrop" aria-hidden="true">
-    <img src="./assets/bg_bunker.webp" alt="">
+    <img src="./assets/bg_bunker.webp" width="1280" height="720" alt="">
   </div>
 
   <header class="bui-topbar">
     <div class="bui-topbar-inner">
       <a class="bui-brand" href="./hub.html">
-        <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
+        <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" width="28" height="28" alt="">
         <span class="bui-brand-name">BloodUI</span>
         <span class="bui-brand-ver">3.0</span>
       </a>
@@ -259,9 +260,9 @@
   <main class="kit-shell">
     <section class="kit-hero" aria-labelledby="page-title">
       <div class="kit-hero-id">
-        <img class="kit-crest" src="./assets/ui/ui_crest_blood.webp" alt="Emblemat blood-engine">
+        <img class="kit-crest" src="./assets/ui/ui_crest_blood.webp" width="72" height="72" alt="Emblemat blood-engine">
         <div>
-          <h1 id="page-title">BloodUI // Engine HUD</h1>
+          <h1 id="page-title">BloodUI 3.0</h1>
           <p>
             Diegetyczna biblioteka interfejsu dla gier 2D w języku Blood: narożniki celownika, segmentowane wskaźniki energii, oscyloskop EKG, zintegrowany radar i czysty pakiet <code>engine_ui</code>.
           </p>
@@ -276,7 +277,7 @@
     <section class="bui-surface kit-stage" aria-labelledby="sec-live">
       <div class="kit-section-head" style="margin:0">
         <h2 id="sec-live">Symulator HUD w czasie rzeczywistym (60 Hz)</h2>
-        <span id="sim-status">STAN: STABILNY · EKG 68 BPM</span>
+        <span id="sim-status">STAN: STABILNY  EKG 68 BPM</span>
       </div>
       <canvas id="canvas-preview" width="1100" height="310" aria-label="Interaktywny podgląd HUD BloodCanvasUI v3.0"></canvas>
       <div class="kit-stage-bar">
@@ -286,12 +287,12 @@
           <button id="sim-fire" type="button" class="bui-btn">Strzał (−1)</button>
           <button id="sim-reload" type="button" class="bui-btn">Przeładuj</button>
         </div>
-        <span class="kit-stage-meta">BloodCanvasUI v3.0 · ECG + ghost bar + radar sweep</span>
+        <span class="kit-stage-meta">BloodCanvasUI v3.0: EKG, ghost bar, radar sweep</span>
       </div>
     </section>
 
     <section class="kit-grid-2" aria-label="Kontrolki i telemetria">
-      <div class="bui-surface kit-tile">
+      <div class="bui-plate kit-tile">
         <div class="kit-section-head" style="margin:0">
           <h2>Przyciski i stany</h2>
           <span>140 ms snap</span>
@@ -321,7 +322,7 @@
         </p>
       </div>
 
-      <div class="bui-surface kit-tile">
+      <div class="bui-plate kit-tile">
         <div class="kit-section-head" style="margin:0">
           <h2>Telemetria i sloty</h2>
           <span>tabular-nums</span>
@@ -357,14 +358,14 @@
     <section aria-labelledby="sec-cards">
       <div class="kit-section-head">
         <h2 id="sec-cards">Karty akt taktycznych</h2>
-        <span>SPECIMEN DOSSIER · 4:3</span>
+        <span>SPECIMEN DOSSIER 4:3</span>
       </div>
       <div class="kit-cards-grid">
         <article class="bui-card-art">
           <div class="bui-card-media">
             <span class="bui-card-cost">2 AP</span>
             <span class="bui-card-code">WPN-04</span>
-            <img src="./assets/card_shotgun.webp" alt="Strzelba M4">
+            <img src="./assets/card_shotgun.webp" width="384" height="384" alt="Strzelba M4">
           </div>
           <div class="bui-card-content">
             <h3>Strzelba M4</h3>
@@ -376,7 +377,7 @@
           <div class="bui-card-media">
             <span class="bui-card-cost">2 AP</span>
             <span class="bui-card-code">INC-02</span>
-            <img src="./assets/card_molotov.webp" alt="Zapłon aerozolu">
+            <img src="./assets/card_molotov.webp" width="384" height="384" alt="Zapłon aerozolu">
           </div>
           <div class="bui-card-content">
             <h3>Zapłon aerozolu</h3>
@@ -388,7 +389,7 @@
           <div class="bui-card-media">
             <span class="bui-card-cost">1 AP</span>
             <span class="bui-card-code">MED-01</span>
-            <img src="./assets/card_medkit.webp" alt="Zestaw chirurgiczny">
+            <img src="./assets/card_medkit.webp" width="384" height="384" alt="Zestaw chirurgiczny">
           </div>
           <div class="bui-card-content">
             <h3>Zestaw chirurgiczny</h3>
@@ -402,7 +403,7 @@
     <section aria-labelledby="sec-icons">
       <div class="kit-section-head">
         <h2 id="sec-icons">Ikony wektorowe (1.65 px stroke)</h2>
-        <span>20 glifów · SVG i Canvas 2D</span>
+        <span>20 glifów: SVG i Canvas 2D</span>
       </div>
       <div id="icon-grid" class="kit-icons-grid"></div>
     </section>
@@ -522,12 +523,12 @@
     // Visible material texture swatches
     const assetGrid = document.getElementById("asset-grid");
     if (uiAssets.manifest) {
-      document.getElementById("asset-total").textContent = `${Object.keys(uiAssets.manifest.assets).length} plików · ${(uiAssets.manifest.totalBytes / 1024).toFixed(1)} KiB`;
+      document.getElementById("asset-total").textContent = `${Object.keys(uiAssets.manifest.assets).length} plików (${(uiAssets.manifest.totalBytes / 1024).toFixed(1)} KiB)`;
       for (const [key, info] of Object.entries(uiAssets.manifest.assets)) {
         const el = document.createElement("div");
         el.className = "kit-raster-item";
         el.innerHTML = `
-          <div class="kit-raster-img"><img src="${info.file}" alt="${key}"></div>
+          <div class="kit-raster-img"><img src="${info.file}" width="${info.w || 256}" height="${info.h || 256}" alt="${key}"></div>
           <div class="kit-raster-meta"><strong>${key}</strong><span>${(info.bytes / 1024).toFixed(1)} KiB</span></div>
         `;
         assetGrid.appendChild(el);
@@ -581,7 +582,7 @@
     function syncSimStatus() {
       const bpm = simHp <= 30 ? 128 : simHp <= 60 ? 92 : 68;
       const state = simHp <= 30 ? "KRYTYCZNY" : simHp <= 60 ? "OSTRZEŻENIE" : "STABILNY";
-      simStatus.textContent = `STAN: ${state} · EKG ${bpm} BPM`;
+      simStatus.textContent = `STAN: ${state}  EKG ${bpm} BPM`;
       domHpVal.textContent = `${simHp} / 100`;
       domHpBar.setAttribute("aria-valuenow", String(simHp));
       fillSegBar(domHpBar, Math.round(simHp / 5), "hp");
@@ -604,7 +605,7 @@
         uiBeep(150, 0.06, "square", 0.035);
       } else {
         uiBeep(300, 0.04, "triangle", 0.025);
-        toastBus.push("PUSTY MAGAZYNEK — PRZEŁADUJ", { tone: "warn", icon: "ammo" });
+        toastBus.push("PUSTY MAGAZYNEK: PRZEŁADUJ", { tone: "warn", icon: "ammo" });
       }
     });
     document.getElementById("sim-reload").addEventListener("click", () => {
@@ -670,7 +671,7 @@
 
       // Top-left operator RIG panel
       const hpCol = simHp <= 30 ? th.danger : simHp <= 60 ? th.warn : th.ok;
-      cui.panel(ctx, 20, 20, 420, 170, { header: "OPERATOR // RIG-04" });
+      cui.panel(ctx, 20, 20, 420, 170, { header: "RIG-04" });
       cui.bar(ctx, 36, 56, 388, 30, simHp / 100, hpCol, {
         label: "Zdrowie operatywy",
         valueText: `${Math.round(simHp)} / 100`,
@@ -697,11 +698,11 @@
       ctx.fillText("XY 24.8 / 12.1", 480, 163);
       ctx.textAlign = "right";
       ctx.fillStyle = th.bio;
-      ctx.fillText("FALA 2 · RDZENIE 1/3", 792, 163);
+      ctx.fillText("FALA 2  RDZENIE 1/3", 792, 163);
 
       // Integrated radar minimap (right)
       cui.minimap(ctx, 832, 20, 248, 170, map, 14, 8, 3.2 + Math.sin(t * 0.001) * 1.1, 2.5, 11, 2, simHp > 30, {
-        title: "MINIMAPA // S01",
+        title: "SEKTOR 01",
         sweepTime: t,
       });
 
@@ -718,7 +719,7 @@
       ctx.font = `600 12px "Kode Mono", monospace`;
       ctx.textAlign = "right";
       ctx.fillStyle = th.text;
-      ctx.fillText("60 FPS · 0.4 ms/kl", 1060, 254);
+      ctx.fillText("60 FPS  0.4 ms/kl", 1060, 254);
 
       requestAnimationFrame(draw);
     }

@@ -251,10 +251,10 @@
   color: var(--bui-accent-fg);
 }
 
-.bsl-rule-cell.ap { border-inline-start: 2px solid var(--bui-accent); }
-.bsl-rule-cell.bio { border-inline-start: 2px solid var(--bui-ok); }
-.bsl-rule-cell.fire { border-inline-start: 2px solid var(--bui-warn); }
-.bsl-rule-cell.alert { border-inline-start: 2px solid var(--bui-danger); }
+.bsl-rule-cell.ap strong { color: var(--bui-accent-fg); }
+.bsl-rule-cell.bio strong { color: var(--bui-ok-fg); }
+.bsl-rule-cell.fire strong { color: var(--bui-warn); }
+.bsl-rule-cell.alert strong { color: var(--bui-danger-fg); }
 
 .bsl-actions {
   display: flex;

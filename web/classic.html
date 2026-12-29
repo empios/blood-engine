@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>SEKTOR ZERO — Kwarantanna Biologiczna · blood-engine</title>
+  <title>SEKTOR ZERO: Kwarantanna Biologiczna (blood-engine)</title>
+  <meta name="description" content="Pierwszy deckbuilder na silniku blood-engine: 4 sektory, odporność na wirusa, deterministyczny replay i dowód konserwacji kart.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23a82825'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
   <link rel="stylesheet" href="./ui/blood-ui.css">
@@ -15,7 +16,7 @@
     <header class="topbar" aria-label="Pasek gry">
       <div class="brand">
         <a class="bui-brand" href="./hub.html">
-          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
+          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" width="28" height="28" alt="">
           <span class="bui-brand-name">blood-engine</span>
         </a>
         <span class="bui-divider" aria-hidden="true"></span>
@@ -27,7 +28,7 @@
         <a class="bui-btn bui-btn-ghost" href="./index.html">BSL-4</a>
         <div class="seed-box" title="Deterministyczne ziarno symulacji">
           <span class="label">ID</span>
-          <code id="seed-display">—</code>
+          <code id="seed-display">--</code>
         </div>
         <button id="btn-replay" type="button" class="bui-btn" disabled title="Odtwórz nagranie z kamery ochrony">
           Replay
@@ -49,12 +50,12 @@
           <div id="title-panel" class="bui-surface panel" hidden>
             <div class="panel-head">
               <h2>SEKTOR ZERO</h2>
-              <span class="panel-tag">KAMPANIA · 4 SEKTORY</span>
+              <span class="panel-tag">KAMPANIA / 4 SEKTORY</span>
             </div>
             <p class="panel-copy">
               Śluzy padły. Przebij się przez cztery zainfekowane sektory kompleksu.
               Pilnuj <strong>Zdrowia</strong>, utrzymuj <strong>Odporność</strong> przed wirusem
-              i mądrze wydawaj <strong>Akcje</strong> — jeśli zakażenie sięgnie zera, dołączysz do hordy.
+              i mądrze wydawaj <strong>Akcje</strong>: jeśli zakażenie sięgnie zera, dołączysz do hordy.
             </p>
             <div class="panel-actions">
               <button id="btn-start" type="button" class="bui-btn bui-btn-primary">Otwórz śluzę</button>
@@ -73,10 +74,10 @@
 
           <div id="end-panel" class="bui-surface panel" hidden>
             <div class="panel-head">
-              <h2 id="end-title">—</h2>
+              <h2 id="end-title">Raport</h2>
               <span id="end-eyebrow" class="panel-tag">KONIEC</span>
             </div>
-            <p id="end-copy" class="panel-copy">—</p>
+            <p id="end-copy" class="panel-copy">Oczekiwanie na dane.</p>
             <div class="end-actions">
               <button id="btn-end-replay" type="button" class="bui-btn">Odtwórz nagranie</button>
               <button id="btn-end-restart" type="button" class="bui-btn bui-btn-primary">Nowy protokół</button>
@@ -96,8 +97,8 @@
       <div class="status-group">
         <span class="chip" id="info-blood">Blood 0.0.26</span>
         <span class="chip" id="info-wasm">WASM: ładowanie…</span>
-        <span class="chip" id="info-cards">Talia: —</span>
-        <span class="chip bui-mono" id="info-checksum">CRC: —</span>
+        <span class="chip" id="info-cards">Talia: --</span>
+        <span class="chip bui-mono" id="info-checksum">CRC: --</span>
       </div>
       <div class="status-hints">
         <span><kbd class="bui-kbd">1</kbd>–<kbd class="bui-kbd">7</kbd> karta</span>

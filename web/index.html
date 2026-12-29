@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>PROTOKÓŁ KWARANTANNY — Stół Dowodzenia BSL-4 · blood-engine</title>
+  <title>PROTOKÓŁ KWARANTANNY: Stół Dowodzenia BSL-4 (blood-engine)</title>
+  <meta name="description" content="Taktyczna karcianka BSL-4 na siatce 2x5 kolumn zbudowana na deterministycznym silniku blood-engine i WASM.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23a82825'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
   <link rel="stylesheet" href="./ui/blood-ui.css">
@@ -15,7 +16,7 @@
     <header class="bsl-topbar" aria-label="Pasek dowodzenia BSL-4">
       <div class="bsl-brand">
         <a class="bui-brand" href="./hub.html">
-          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
+          <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" width="28" height="28" alt="">
           <span class="bui-brand-name">blood-engine</span>
         </a>
         <span class="bui-divider" aria-hidden="true"></span>
@@ -38,9 +39,9 @@
       <div class="bsl-dev-group">
         <span class="bsl-chip" id="info-blood">Blood 0.0.26</span>
         <span class="bsl-chip" id="info-wasm">WASM: ładowanie…</span>
-        <span class="bsl-chip" id="info-seed">SEED: —</span>
-        <span class="bsl-chip" id="info-cards">KARTY: —</span>
-        <span class="bsl-chip" id="info-checksum">CRC: —</span>
+        <span class="bsl-chip" id="info-seed">SEED: --</span>
+        <span class="bsl-chip" id="info-cards">KARTY: --</span>
+        <span class="bsl-chip" id="info-checksum">CRC: --</span>
       </div>
       <div class="bsl-dev-group">
         <span>[1–8] Akta</span>
@@ -54,17 +55,17 @@
 
     <main class="bsl-stage-main">
       <div class="bsl-stage-wrap">
-        <canvas id="game-canvas" width="1280" height="720" aria-label="Stół dowodzenia BSL-4 — 5 kolumn korytarza kwarantanny"></canvas>
+        <canvas id="game-canvas" width="1280" height="720" aria-label="Stół dowodzenia BSL-4: 5 kolumn korytarza kwarantanny"></canvas>
 
         <div id="overlay-controls" class="bsl-overlay" aria-live="polite">
           <div id="title-panel" class="bui-surface bsl-panel" hidden>
             <div class="bsl-panel-head">
               <h2>PROTOKÓŁ KWARANTANNY</h2>
-              <p class="bsl-meta-tag">5 KOLUMN · BSL-4</p>
+              <p class="bsl-meta-tag">5 KOLUMN / BSL-4</p>
             </div>
             <p class="bsl-copy">
               Zabezpiecz 5-kolumnowy korytarz przed <strong>Pacjentem Zero</strong> (30 HP).
-              Każdy mutant uderza wyłącznie w swoją kolumnę — pusta linia to bezpośredni <strong>wyłom</strong>.
+              Każdy mutant uderza wyłącznie w swoją kolumnę: pusta linia to bezpośredni <strong>wyłom</strong>.
             </p>
             <div class="bsl-rules-grid">
               <div class="bsl-rule-cell ap"><strong>ZASILANIE 4 AP</strong> + rezerwa 0–2 i czerwone LED Overdrive (+1 AP, +1 Hałas).</div>
@@ -80,10 +81,10 @@
 
           <div id="end-panel" class="bui-surface bsl-panel" hidden>
             <div class="bsl-panel-head">
-              <h2 id="end-title">—</h2>
+              <h2 id="end-title">Raport</h2>
               <p id="end-eyebrow" class="bsl-meta-tag">RAPORT KOŃCOWY</p>
             </div>
-            <p id="end-copy" class="bsl-copy">—</p>
+            <p id="end-copy" class="bsl-copy">Oczekiwanie na dane.</p>
             <div class="bsl-actions">
               <button id="btn-end-replay" type="button" class="bui-btn">Odtwórz replay</button>
               <button id="btn-end-restart" type="button" class="bui-btn bui-btn-primary">Nowa procedura</button>

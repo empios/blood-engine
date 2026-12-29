@@ -607,7 +607,7 @@ class SectorRunnerHost {
       const cui = this.cui;
       const th = cui.theme;
       const hpCol = s.hp <= 30 ? th.danger : s.hp <= 60 ? th.warn : th.ok;
-      cui.panel(ctx, 16, 16, 372, 152, { header: "OPERATOR // RIG-04" });
+      cui.panel(ctx, 16, 16, 372, 152, { header: "RIG-04" });
       cui.bar(ctx, 30, 50, 342, 30, s.hp / 100, hpCol, {
         label: "Zdrowie operatywy",
         valueText: `${s.hp} / 100`,
@@ -623,7 +623,7 @@ class SectorRunnerHost {
       ctx.fillText(s.reload > 0 ? "PRZEŁADOWANIE…" : `AMMO ${s.ammo}/8`, 372, 134);
       ctx.textAlign = "left";
       ctx.fillStyle = th.text;
-      ctx.fillText(`RDZENIE ${s.cores}/3 · FALA ${s.wave}`, 30, 155);
+      ctx.fillText(`RDZENIE ${s.cores}/3  FALA ${s.wave}`, 30, 155);
       ctx.textAlign = "right";
       ctx.fillStyle = th.muted;
       ctx.fillText(`WYNIK ${s.score}`, 372, 155);
@@ -639,7 +639,7 @@ class SectorRunnerHost {
         }
       }
       cui.minimap(ctx, W - 216, H - 154, 200, 138, s.tiles, s.mapW, s.mapH, s.px / ts, s.py / ts, ex, ey, s.exitOpen, {
-        title: s.exitOpen ? "ŚLUZA OTWARTA" : "MINIMAPA // S01",
+        title: s.exitOpen ? "ŚLUZA OTWARTA" : "SEKTOR 01",
         sweepTime: nowMs,
       });
 

@@ -447,8 +447,15 @@
     border-radius: 0;
     padding: var(--bui-pad);
     box-shadow: var(--bui-shadow-panel);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+  }
+
+  /* Quiet steel plate for grid tiles and secondary cards so L-brackets stay reserved for focal HUD/hero panels */
+  .bui-plate {
+    position: relative;
+    background: var(--bui-surface);
+    border: 1px solid var(--bui-border);
+    border-radius: 0;
+    padding: var(--bui-pad);
   }
 
   /* Tactical Hardware Buttons */
@@ -801,11 +808,11 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 280ms var(--bui-ease);
+    transition: filter 160ms var(--bui-ease);
   }
 
   .bui-card-art:hover .bui-card-media img {
-    transform: scale(1.04);
+    filter: brightness(1.07);
   }
 
   .bui-card-media::after {

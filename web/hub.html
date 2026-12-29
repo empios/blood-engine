@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>blood-engine — Silnik gier 2D w języku Blood</title>
+  <title>blood-engine: Silnik gier 2D w języku Blood</title>
+  <meta name="description" content="Deterministyczny silnik gier 2D napisany w czystym języku Blood z modułem UI engine_ui i kompilacją do WebAssembly.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%230d1311' stroke='%23e2a03f' stroke-width='1.5'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23b8292f'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./ui/fonts.css">
   <link rel="stylesheet" href="./ui/blood-ui.css">
@@ -108,7 +109,7 @@
     }
     .hub-bento {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(12, minmax(0, 1fr));
       gap: 18px;
     }
     .hub-card {
@@ -118,14 +119,34 @@
       flex-direction: column;
       text-decoration: none;
       color: inherit;
-      transition: border-color var(--bui-dur) var(--bui-ease), transform 160ms var(--bui-ease);
+      transition: border-color var(--bui-dur) var(--bui-ease);
+    }
+    .hub-card-wide { grid-column: span 7; }
+    .hub-card-side { grid-column: span 5; }
+    .hub-card-feature {
+      grid-column: span 12;
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+    }
+    .hub-card-feature .hub-thumb {
+      height: 100%;
+      min-height: 280px;
+      border-block-end: 0;
+      border-inline-end: 1px solid var(--bui-border);
+    }
+    .hub-card-feature .hub-card-body {
+      justify-content: center;
+      padding: 26px 28px;
+      gap: 12px;
+    }
+    .hub-card-feature .hub-card-top h3 {
+      font-size: 24px;
     }
     .hub-card:hover {
       border-color: var(--bui-accent);
-      transform: translateY(-3px);
     }
     .hub-thumb {
-      height: 176px;
+      height: 224px;
       background: #070b09;
       border-block-end: 1px solid var(--bui-border);
       overflow: hidden;
@@ -135,15 +156,11 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      opacity: 0.9;
-      transition: transform 280ms var(--bui-ease);
+      opacity: 0.92;
+      transition: filter 160ms var(--bui-ease);
     }
     .hub-card:hover .hub-thumb img {
-      transform: scale(1.04);
-    }
-    .hub-thumb svg {
-      width: 100%;
-      height: 100%;
+      filter: brightness(1.07);
     }
     .hub-card-tag {
       position: absolute;
@@ -253,9 +270,13 @@
       color: var(--bui-accent-fg);
       text-decoration: none;
     }
-    .hub-footer a:hover { text-decoration: underline; }
+    .hub-footer a:hover { color: var(--bui-text); }
     @media (max-width: 880px) {
       .hub-hero, .hub-bento, .hub-modules { grid-template-columns: 1fr; }
+      .hub-card-wide, .hub-card-side, .hub-card-feature { grid-column: auto; }
+      .hub-card-feature { grid-template-columns: 1fr; }
+      .hub-card-feature .hub-thumb { min-height: 200px; border-inline-end: 0; border-block-end: 1px solid var(--bui-border); }
+      .hub-card-feature .hub-card-body { padding: 18px; }
       .hub-mod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 640px) {
@@ -263,6 +284,7 @@
       .hub-hero { gap: 24px; }
       .hub-title-lockup { gap: 14px; }
       .hub-crest { width: 56px; height: 56px; }
+      .hub-thumb { height: 184px; }
       .hub-mod-grid { grid-template-columns: 1fr; }
       .hub-mod-row { min-width: 0; }
       .hub-mod-row code { overflow-wrap: anywhere; }
@@ -272,13 +294,13 @@
 </head>
 <body class="bui-body">
   <div class="bui-backdrop" aria-hidden="true">
-    <img src="./assets/bg_bunker.webp" alt="">
+    <img src="./assets/bg_bunker.webp" width="1280" height="720" alt="">
   </div>
 
   <header class="bui-topbar">
     <div class="bui-topbar-inner">
       <a class="bui-brand" href="./hub.html">
-        <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" alt="">
+        <img class="bui-brand-crest" src="./assets/ui/ui_crest_blood.webp" width="28" height="28" alt="">
         <span class="bui-brand-name">blood-engine</span>
         <span class="bui-brand-ver">0.11</span>
       </a>
@@ -298,11 +320,11 @@
     <section class="hub-hero">
       <div>
         <div class="hub-title-lockup">
-          <img class="hub-crest" src="./assets/ui/ui_crest_blood.webp" alt="Godło blood-engine">
+          <img class="hub-crest" src="./assets/ui/ui_crest_blood.webp" width="78" height="78" alt="Godło blood-engine">
           <h1>blood-engine</h1>
         </div>
         <p>
-          Deterministyczny silnik gier 2D napisany w czystym języku Blood — zero zależności od DOM, GPU ani OS.
+          Deterministyczny silnik gier 2D napisany w czystym języku Blood: zero zależności od DOM, GPU ani OS.
           Każda gra kompiluje się do autonomicznego pliku WebAssembly z weryfikacją właściwości i pełnym replayem.
         </p>
         <div class="hub-cta-row">
@@ -314,7 +336,7 @@
 
       <dl class="hub-ledger" aria-label="Parametry projektu">
         <div class="hub-ledger-row"><span>Kompilator</span><strong>blood 0.0.26</strong></div>
-        <div class="hub-ledger-row"><span>Moduły rdzenia</span><strong>35 engine · 4 UI</strong></div>
+        <div class="hub-ledger-row"><span>Moduły rdzenia</span><strong>35 engine + 4 UI</strong></div>
         <div class="hub-ledger-row"><span>Weryfikacja</span><strong class="ok">97 / 97 PASSED</strong></div>
         <div class="hub-ledger-row"><span>Rozmiar łączny</span><strong id="stat-total-gz">ładuję…</strong></div>
       </dl>
@@ -323,25 +345,10 @@
     <section aria-labelledby="sec-projects">
       <h2 id="sec-projects" class="hub-section-title">Gry i biblioteka UI</h2>
       <div class="hub-bento">
-        <a class="bui-surface hub-card" href="./physics.html">
+        <a class="bui-surface hub-card hub-card-feature" href="./physics.html">
           <div class="hub-thumb">
             <span class="hub-card-tag">FIZYKA</span>
-            <svg viewBox="0 0 540 176" aria-hidden="true">
-              <rect width="540" height="176" fill="#070c0a"/>
-              <g stroke="rgba(154,184,168,0.08)" stroke-width="1">
-                <path d="M0 44h540M0 88h540M0 132h540M90 0v176M180 0v176M270 0v176M360 0v176M450 0v176"/>
-              </g>
-              <rect x="0" y="148" width="540" height="28" fill="#1b2622" stroke="#4bc48a" stroke-opacity="0.35"/>
-              <rect x="76" y="106" width="136" height="14" fill="#2d3b35" stroke="rgba(182,224,198,0.35)"/>
-              <rect x="274" y="76" width="160" height="14" fill="#2d3b35" stroke="rgba(182,224,198,0.35)"/>
-              <rect x="336" y="104" width="10" height="44" fill="#4b3830" stroke="#e2a03f"/>
-              <rect x="116" y="118" width="26" height="30" rx="4" fill="#3a5650" stroke="#4bc48a" stroke-width="2"/>
-              <rect x="186" y="122" width="24" height="26" fill="#5c462c" stroke="#d9a24c"/>
-              <circle cx="308" cy="54" r="14" fill="#4bc48a"/>
-              <circle cx="398" cy="52" r="14" fill="#e25849"/>
-              <line x1="142" y1="126" x2="334" y2="122" stroke="#fff8d6" stroke-width="2.5"/>
-              <circle cx="334" cy="122" r="5" fill="#e2a03f"/>
-            </svg>
+            <img src="./assets/hub_physics.webp" width="960" height="540" alt="Physics Lab: podziemna komora testowa z platformami, wahadłem bio-rdzenia i wiązką lasera">
           </div>
           <div class="hub-card-body">
             <div class="hub-card-top">
@@ -349,37 +356,14 @@
               <span id="meta-physics" class="hub-card-size">ładowanie…</span>
             </div>
             <p>Platformówka i piaskownica 60 Hz: PhysicsWorld2D, greedy bake, coyote/double-jump, pociski swept AABB, cząsteczki SoA, parallax i menu BUI1.</p>
-            <span class="hub-card-link">Wejdź do laboratorium →</span>
+            <span class="hub-card-link">Wejdź do laboratorium</span>
           </div>
         </a>
 
-        <a class="bui-surface hub-card" href="./runner.html">
+        <a class="bui-plate hub-card hub-card-wide" href="./runner.html">
           <div class="hub-thumb">
             <span class="hub-card-tag">60 HZ</span>
-            <svg viewBox="0 0 540 176" aria-hidden="true">
-              <defs>
-                <radialGradient id="beam" cx="0.22" cy="0.52" r="0.65">
-                  <stop offset="0%" stop-color="#e2a03f" stop-opacity="0.34"/>
-                  <stop offset="100%" stop-color="#e2a03f" stop-opacity="0"/>
-                </radialGradient>
-              </defs>
-              <rect width="540" height="176" fill="#070c0a"/>
-              <g stroke="rgba(154,184,168,0.08)" stroke-width="1">
-                <path d="M0 44h540M0 88h540M0 132h540M90 0v176M180 0v176M270 0v176M360 0v176M450 0v176"/>
-              </g>
-              <g fill="#121b17" stroke="rgba(210,224,212,0.16)">
-                <rect x="52" y="34" width="96" height="86"/>
-                <rect x="148" y="64" width="76" height="28"/>
-                <rect x="224" y="24" width="104" height="88"/>
-                <rect x="328" y="48" width="66" height="32"/>
-                <rect x="394" y="30" width="98" height="106"/>
-              </g>
-              <polygon points="104,82 320,24 338,116" fill="url(#beam)"/>
-              <circle cx="104" cy="82" r="6" fill="#ebe6d6"/>
-              <rect x="268" y="64" width="13" height="13" fill="#4bc48a"/>
-              <rect x="434" y="76" width="18" height="18" fill="#d4423b"/>
-              <polyline points="24,154 78,154 90,140 100,164 112,154 196,154" fill="none" stroke="#4bc48a" stroke-width="1.6"/>
-            </svg>
+            <img src="./assets/hub_runner.webp" width="960" height="540" alt="Bunkier 2D: operatywa z latarką i bio-rdzeniami w korytarzu BSL-4">
           </div>
           <div class="hub-card-body">
             <div class="hub-card-top">
@@ -387,14 +371,14 @@
               <span id="meta-runner" class="hub-card-size">ładowanie…</span>
             </div>
             <p>Proceduralny survival horror 60 Hz: FlowField omijający kwas, FSM zombie (stagger/atak), Timer/TriggerPool, cienie 25-ray i zapis F5/F9.</p>
-            <span class="hub-card-link">Wejdź do bunkra →</span>
+            <span class="hub-card-link">Wejdź do bunkra</span>
           </div>
         </a>
 
-        <a class="bui-surface hub-card" href="./index.html">
+        <a class="bui-plate hub-card hub-card-side" href="./index.html">
           <div class="hub-thumb">
             <span class="hub-card-tag">BSL-4</span>
-            <img src="./assets/bg_bunker.webp" alt="Protokół Kwarantanny BSL-4">
+            <img src="./assets/bg_bunker.webp" width="1280" height="720" alt="Protokół Kwarantanny BSL-4">
           </div>
           <div class="hub-card-body">
             <div class="hub-card-top">
@@ -402,30 +386,14 @@
               <span id="meta-hs" class="hub-card-size">ładowanie…</span>
             </div>
             <p>Taktyczna karcianka na siatce 2×5 kolumn: odrzut o ścianę, bariery, hałas 0–10, reakcje bio × ogień i Overdrive.</p>
-            <span class="hub-card-link">Uruchom protokół →</span>
+            <span class="hub-card-link">Uruchom protokół</span>
           </div>
         </a>
 
-        <a class="bui-surface hub-card" href="./ui-kit.html">
+        <a class="bui-plate hub-card hub-card-side" href="./ui-kit.html">
           <div class="hub-thumb">
             <span class="hub-card-tag">HUD v3</span>
-            <svg viewBox="0 0 540 176" aria-hidden="true">
-              <rect width="540" height="176" fill="#070c0a"/>
-              <g stroke="rgba(154,184,168,0.08)" stroke-width="1">
-                <path d="M0 44h540M0 88h540M0 132h540M90 0v176M180 0v176M270 0v176M360 0v176M450 0v176"/>
-              </g>
-              <polygon points="36,24 276,24 288,36 288,150 36,150" fill="rgba(14,22,19,0.92)" stroke="rgba(226,160,63,0.45)"/>
-              <g fill="#4bc48a">
-                <polygon points="56,52 68,52 64,64 52,64"/><polygon points="72,52 84,52 80,64 68,64"/>
-                <polygon points="88,52 100,52 96,64 84,64"/><polygon points="104,52 116,52 112,64 100,64"/>
-                <polygon points="120,52 132,52 128,64 116,64"/><polygon points="136,52 148,52 144,64 132,64"/>
-                <polygon points="152,52 164,52 160,64 148,64"/><polygon points="168,52 180,52 176,64 164,64"/>
-              </g>
-              <rect x="56" y="102" width="92" height="28" fill="#a82825" stroke="#f06d5b"/>
-              <rect x="160" y="102" width="92" height="28" fill="#18221e" stroke="rgba(222,232,218,0.28)"/>
-              <polygon points="308,24 494,24 506,36 506,150 308,150" fill="rgba(14,22,19,0.92)" stroke="rgba(210,224,212,0.18)"/>
-              <polyline points="326,88 358,88 368,62 378,114 390,88 424,88 434,74 442,98 452,88 488,88" fill="none" stroke="#e2a03f" stroke-width="2"/>
-            </svg>
+            <img src="./assets/hub_uikit.webp" width="960" height="540" alt="BloodUI Kit: stalowa konsola telemetryczna z oscyloskopem EKG i wskaźnikami LED">
           </div>
           <div class="hub-card-body">
             <div class="hub-card-top">
@@ -433,14 +401,14 @@
               <span class="hub-card-size">engine_ui + web/ui</span>
             </div>
             <p>Diegetyczne komponenty, symulator HUD 60 Hz z EKG i radarem, 4 motywy taktyczne, 20 ikon i tekstury 9-slice.</p>
-            <span class="hub-card-link">Otwórz bibliotekę →</span>
+            <span class="hub-card-link">Otwórz bibliotekę</span>
           </div>
         </a>
 
-        <a class="bui-surface hub-card" href="./classic.html">
+        <a class="bui-plate hub-card hub-card-wide" href="./classic.html">
           <div class="hub-thumb">
             <span class="hub-card-tag">DECK</span>
-            <img src="./assets/enemy_patient_zero.webp" alt="Sektor Zero Kampania">
+            <img src="./assets/enemy_patient_zero.webp" width="512" height="512" alt="Sektor Zero Kampania">
           </div>
           <div class="hub-card-body">
             <div class="hub-card-top">
@@ -448,7 +416,7 @@
               <span id="meta-classic" class="hub-card-size">ładowanie…</span>
             </div>
             <p>Pierwszy deckbuilder na silniku: 4 sektory, odporność na wirusa, deterministyczny replay i dowód konserwacji kart.</p>
-            <span class="hub-card-link">Zagraj w kampanię →</span>
+            <span class="hub-card-link">Zagraj w kampanię</span>
           </div>
         </a>
       </div>
@@ -457,7 +425,7 @@
     <section class="hub-modules" aria-label="Moduły silnika">
       <div>
         <h2 class="hub-section-title" style="margin:0">Architektura rdzenia</h2>
-        <p>Wszystkie moduły działają z <code>caps: []</code> — zero zależności od platformy lub <code>libm</code>.</p>
+        <p>Wszystkie moduły działają z <code>caps: []</code>: zero zależności od platformy lub <code>libm</code>.</p>
       </div>
       <div class="hub-mod-grid">
         <div class="hub-mod-row"><code>engine_ui.theme</code><span>motywy</span></div>
@@ -503,7 +471,7 @@
     </section>
 
     <footer class="hub-footer">
-      <span>MIT License · empios/blood-engine</span>
+      <span>MIT License (empios/blood-engine)</span>
       <a href="https://github.com/anomalyco/blood" target="_blank" rel="noopener noreferrer">Zbudowano na anomalyco/blood</a>
     </footer>
   </main>
@@ -529,7 +497,7 @@
       loadMeta("./build-info.json", "meta-classic"),
     ]);
     const total = vals.reduce((a, b) => a + b, 0);
-    document.getElementById("stat-total-gz").textContent = total > 0 ? `${(total / 1024).toFixed(1)} KiB gz` : "—";
+    document.getElementById("stat-total-gz").textContent = total > 0 ? `${(total / 1024).toFixed(1)} KiB gz` : "--";
   </script>
 </body>
 </html>
