@@ -131,6 +131,8 @@ class PhysicsLabHost {
         if (e.key === "Enter" || e.key === " ") e.preventDefault();
         if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") this.ex.phy_menu_key(this.handle, 1);
         else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") this.ex.phy_menu_key(this.handle, 2);
+        else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") this.ex.phy_menu_key(this.handle, 7);
+        else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") this.ex.phy_menu_key(this.handle, 8);
         else if (e.key === "Tab") this.ex.phy_menu_key(this.handle, e.shiftKey ? 4 : 3);
         else if (e.key === "Enter" || e.key === " ") this.ex.phy_menu_key(this.handle, 5);
         this._refreshAll();
@@ -150,7 +152,8 @@ class PhysicsLabHost {
       this.mouse.y = ((e.clientY - r.top) / r.height) * H;
       if (this.snap && this.snap.menuMode > 0) {
         this.ex.phy_menu_pointer(this.handle, Math.round(this.mouse.x), Math.round(this.mouse.y), this.mouseDown ? 1 : 0);
-        this._refreshUiCmds();
+        if (this.mouseDown) this._refreshAll();
+        else this._refreshUiCmds();
       }
     });
     this.canvas.addEventListener("pointerdown", (e) => {
@@ -161,7 +164,8 @@ class PhysicsLabHost {
       this.mouseDown = true;
       if (this.snap && this.snap.menuMode > 0) {
         this.ex.phy_menu_pointer(this.handle, Math.round(this.mouse.x), Math.round(this.mouse.y), 1);
-        this._refreshUiCmds();
+        this._refreshAll();
+        this._syncUI();
         return;
       }
       if (e.button === 2) this.spawnQueued = true;
@@ -312,6 +316,7 @@ class PhysicsLabHost {
   _syncUI() {
     const s = this.snap;
     if (!s) return;
+    this.audio.setVolume(s.volumePct / 100);
     this.infoBake.textContent = `BAKE: ${s.bakedCount} static boxes`;
     this.infoBodies.textContent = `BODIES: ${s.bodies.length}`;
     this.infoParticles.textContent = `PARTICLES: ${s.particles.length}`;
@@ -385,11 +390,23 @@ class PhysicsLabHost {
     ctx.fillStyle = "rgba(5, 8, 6, 0.74)";
     ctx.fillRect(0, 0, W, H);
 
-    // Render exact BUI1 draw commands emitted straight from Blood engine_ui.menu (1-indexed op codes 1..10)!
+    // Render exact BUI1 draw commands emitted straight from Blood engine_ui (1-indexed op codes 1..15)!
+    let clipDepth = 0;
     for (const c of this.uiCmds) {
       if (c.op === 10) { // ModalBackdrop
         ctx.fillStyle = rgbaU32(c.color);
         ctx.fillRect(c.x, c.y, c.w, c.h);
+      } else if (c.op === 12) { // PushClip
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(c.x, c.y, c.w, c.h);
+        ctx.clip();
+        clipDepth++;
+      } else if (c.op === 13) { // PopClip
+        if (clipDepth > 0) {
+          ctx.restore();
+          clipDepth--;
+        }
       } else if (c.op === 1) { // PanelNineSlice
         if (c.h <= 4) {
           ctx.fillStyle = "rgba(210, 224, 212, 0.22)";
@@ -404,12 +421,33 @@ class PhysicsLabHost {
         ctx.strokeStyle = rgbaU32(c.color);
         ctx.lineWidth = c.val > 1.5 ? 2.4 : 1.2;
         ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
-      } else if (c.op === 4) { // ProgressBar (volume)
-        this.cui.bar(ctx, c.x, c.y, c.w, c.h, c.val, "#e2a03f", {
+      } else if (c.op === 4) { // ProgressBar
+        this.cui.bar(ctx, c.x, c.y, c.w, c.h, c.val, rgbaU32(c.accent), {
           label: LABELS[c.auxB] || "POZIOM",
           valueText: `${Math.round(c.val * 100)}%`,
           segments: 16,
         });
+      } else if (c.op === 11) { // SliderTrack (interactive volume / setting slider)
+        this.cui.slider(ctx, c.x, c.y, c.w, c.h, c.val, rgbaU32(c.accent), {
+          label: LABELS[c.auxA] || "POZIOM",
+          valueText: `${Math.round(c.val * 100)}%`,
+          focused: (c.auxB & 1) !== 0,
+          active: (c.auxB & 2) !== 0,
+          enabled: (c.auxB & 4) !== 0,
+        });
+      } else if (c.op === 14) { // TabPill
+        ctx.fillStyle = rgbaU32(c.color);
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.strokeStyle = rgbaU32(c.accent);
+        ctx.lineWidth = c.val > 0.5 ? 2 : 1;
+        ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+        if (c.val > 0.5) {
+          ctx.fillStyle = rgbaU32(c.accent);
+          ctx.fillRect(c.x, c.y + c.h - 3, c.w, 3);
+        }
+      } else if (c.op === 15) { // TextCaret
+        ctx.fillStyle = rgbaU32(c.color);
+        ctx.fillRect(c.x, c.y, c.w, c.h);
       } else if (c.op === 5) { // LedPip (toggle status)
         ctx.fillStyle = rgbaU32(c.color);
         ctx.fillRect(c.x, c.y + 6, c.w, c.h - 12);
@@ -428,11 +466,15 @@ class PhysicsLabHost {
         ctx.fillText(text, c.x + c.w * 0.5, c.y + c.h * 0.5);
       }
     }
+    while (clipDepth > 0) {
+      ctx.restore();
+      clipDepth--;
+    }
     ctx.textBaseline = "alphabetic";
     ctx.font = `600 11px ${FONT_MONO}`;
     ctx.textAlign = "center";
     ctx.fillStyle = "#9ab8a8";
-    ctx.fillText("WYGENEROWANO W BLOOD (engine_ui.menu → BUI1) · [↑/↓] WYBÓR · [ENTER] AKTYWUJ · [ESC] ZAMKNIJ", W * 0.5, H - 30);
+    ctx.fillText("WYGENEROWANO W BLOOD (engine_ui.menu → BUI1) · [↑/↓] WYBÓR · [←/→] SUWAK · [ENTER] AKTYWUJ · [ESC] ZAMKNIJ", W * 0.5, H - 30);
   }
 
   _render() {

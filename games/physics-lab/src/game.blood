@@ -35,6 +35,7 @@ pub const ACT_CLOSE: u32 = 13
 pub const ACT_TOGGLE_MUSIC: u32 = 20
 pub const ACT_TOGGLE_SFX: u32 = 21
 pub const ACT_BACK: u32 = 22
+pub const ACT_SET_VOLUME: u32 = 23
 
 // Label IDs mapped by web/physics.js
 pub const LBL_PAUSE_TITLE: u32 = 1
@@ -113,7 +114,7 @@ pub fn rebuild_menu(mut g: LabState) {
             vp, mut g.ui_tree
             LBL_SETTINGS_TITLE, LBL_MUSIC, LBL_SFX, LBL_VOLUME
             engine_ui.menu.AudioSettings { volume: g.volume, music_on: g.music_on, sfx_on: g.sfx_on }
-            LBL_BACK, ACT_TOGGLE_MUSIC, ACT_TOGGLE_SFX, ACT_BACK
+            LBL_BACK, ACT_TOGGLE_MUSIC, ACT_TOGGLE_SFX, ACT_SET_VOLUME, ACT_BACK
         )
     }
     let theme = engine_ui.theme.theme_by_id(.Bsl4)
@@ -228,6 +229,14 @@ pub fn handle_menu_key(mut g: LabState, key_code: u32) -> bool {
     if g.menu_mode == MENU_CLOSED { return false }
     match engine_ui.menu.menu_key(mut g.ui_tree, key_code) {
         .Pressed { action_id } => apply_menu_action(mut g, action_id)
+        .ValueChanged { action_id, value } => {
+            if action_id == ACT_SET_VOLUME {
+                g.volume = engine.fx.clamp_finite(value, 0.0, 1.0, g.volume)
+            }
+            let theme = engine_ui.theme.theme_by_id(.Bsl4)
+            engine_ui.widgets.build_draw_list(g.ui_tree, theme, mut g.ui_cmds)
+            true
+        }
         .Dismissed => {
             toggle_menu(mut g)
             true
@@ -244,6 +253,14 @@ pub fn handle_menu_pointer(mut g: LabState, px: f32, py: f32, down: bool) -> boo
     if g.menu_mode == MENU_CLOSED { return false }
     match engine_ui.menu.menu_pointer(mut g.ui_tree, px, py, down) {
         .Pressed { action_id } => apply_menu_action(mut g, action_id)
+        .ValueChanged { action_id, value } => {
+            if action_id == ACT_SET_VOLUME {
+                g.volume = engine.fx.clamp_finite(value, 0.0, 1.0, g.volume)
+            }
+            let theme = engine_ui.theme.theme_by_id(.Bsl4)
+            engine_ui.widgets.build_draw_list(g.ui_tree, theme, mut g.ui_cmds)
+            true
+        }
         _ => {
             let theme = engine_ui.theme.theme_by_id(.Bsl4)
             engine_ui.widgets.build_draw_list(g.ui_tree, theme, mut g.ui_cmds)

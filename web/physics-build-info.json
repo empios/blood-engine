@@ -3,6 +3,6 @@
   "game": "physics_lab",
   "target": "wasm32-unknown-unknown",
   "opt": "z",
-  "rawBytes": 73440,
-  "gzipBytes": 28713
+  "rawBytes": 76155,
+  "gzipBytes": 29715
 }

@@ -87,7 +87,7 @@ test "prop: MenuBuilder keeps every widget inside modal bounds with zero overlap
     let mb = engine_ui.menu.MenuBuilder.centered(vp, 320.0 + t.pick(160).to_f32(), 1, 18.0, 8.0)
     let items = t.pick(4) + 2
     for i in 0..items {
-        let kind = t.pick(5)
+        let kind = t.pick(6)
         if kind == 0 {
             mb.button((i + 10).to_u32(), (i + 1).to_u32(), 0, (t.pick(5)).to_u8(), true)
         } else if kind == 1 {
@@ -96,8 +96,10 @@ test "prop: MenuBuilder keeps every widget inside modal bounds with zero overlap
             mb.toggle((i + 40).to_u32(), 4, t.pick(2) == 1)
         } else if kind == 3 {
             mb.bar_row(5, t.pick(101).to_f32() * 0.01, 0)
-        } else {
+        } else if kind == 4 {
             mb.slot_row((i + 50).to_u32(), (t.pick(4) + 2).to_u32(), 1, true)
+        } else {
+            mb.slider_row((i + 60).to_u32(), 6, t.pick(101).to_f32() * 0.01, 20, (t.pick(4)).to_u8())
         }
     }
     let modal_r = mb.build_into(mut tree)
@@ -115,3 +117,69 @@ test "prop: MenuBuilder keeps every widget inside modal bounds with zero overlap
     }
 }
 
+test "prop: ScrollList keeps scroll bounded and balances PushClip and PopClip commands" (_seed: u64, mut t: std.Tape) {
+    let vw = 120.0 + t.pick(400).to_f32()
+    let vh = 80.0 + t.pick(240).to_f32()
+    let row_h = 20.0 + t.pick(36).to_f32()
+    let count = (t.pick(40)).to_u32()
+    let sl = engine_ui.controls.ScrollList.new(engine.physics.Rect2.new(10.0, 10.0, vw, vh), row_h, 4.0, count)
+    for _ in 0..8 {
+        let delta = t.pick(400).to_f32() - 200.0
+        let sy = sl.scroll_by(delta)
+        assert std.f32.is_finite(sy)
+        assert sy >= -0.01 && sy <= sl.max_scroll() + 0.01
+    }
+    let cmds: Vec<engine_ui.widgets.UiDrawCmd> = Vec.with_capacity<engine_ui.widgets.UiDrawCmd>(64)
+    sl.emit_draw_cmds(engine_ui.theme.theme_by_id(.Bsl4), 10, mut cmds)
+    let depth: i32 = 0
+    for c in cmds {
+        assert engine_ui.layout.rect_is_finite(c.rect)
+        if c.op == .PushClip { depth += 1 }
+        else if c.op == .PopClip { depth -= 1 }
+        assert depth >= 0
+    }
+    assert depth == 0
+}
+
+test "prop: place_tooltip always fits inside viewport safe area for any anchor" (_seed: u64, mut t: std.Tape) {
+    let vp = engine.physics.Rect2.new(0.0, 0.0, 640.0 + t.pick(640).to_f32(), 480.0 + t.pick(420).to_f32())
+    let anchor = engine.physics.Rect2.new(
+        t.pick(vp.w.to_u64() + 1).to_f32()
+        t.pick(vp.h.to_u64() + 1).to_f32()
+        16.0 + t.pick(80).to_f32()
+        16.0 + t.pick(40).to_f32()
+    )
+    let tw = 60.0 + t.pick(260).to_f32()
+    let th = 24.0 + t.pick(120).to_f32()
+    let tip = engine_ui.controls.place_tooltip(anchor, tw, th, vp, 8.0)
+    assert engine_ui.layout.rect_is_finite(tip)
+    assert engine_ui.layout.rect_inside(tip, vp)
+}
+
+test "prop: TextInput preserves valid UTF-8 and max_bytes across random edits" (_seed: u64, mut t: std.Tape) {
+    let cap = 8 + t.pick(24)
+    let ti = engine_ui.controls.TextInput.new(engine.physics.Rect2.new(0.0, 0.0, 240.0, 32.0), cap, 1)
+    let pl_a: Vec<u8> = Vec.with_capacity<u8>(2)
+    pl_a.push(0xC4); pl_a.push(0x85) // 'ą'
+    let pl_z: Vec<u8> = Vec.with_capacity<u8>(2)
+    pl_z.push(0xC5); pl_z.push(0xBC) // 'ż'
+    for _ in 0..30 {
+        let op = t.pick(6)
+        if op == 0 {
+            let _ = ti.insert_ascii((32 + t.pick(94)).to_u8())
+        } else if op == 1 {
+            let _ = ti.insert_utf8_char(pl_a.view_of())
+        } else if op == 2 {
+            let _ = ti.insert_utf8_char(pl_z.view_of())
+        } else if op == 3 {
+            let _ = ti.backspace()
+        } else if op == 4 {
+            let _ = ti.move_left()
+        } else {
+            let _ = ti.move_right()
+        }
+        assert ti.len_bytes() <= cap
+        assert ti.cursor_pos() <= ti.len_bytes()
+        assert ti.is_valid_utf8()
+    }
+}

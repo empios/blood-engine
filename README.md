@@ -15,13 +15,13 @@ Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Tr
 
 ## Galeria (zrzuty ekranu `1280×800`)
 
-### Portal `blood-engine 0.9` (`web/hub.html`)
-![Portal blood-engine 0.9](docs/screenshots/hub.png)
+### Portal `blood-engine` (`web/hub.html`)
+![Portal blood-engine](docs/screenshots/hub.png)
 
 ### Physics Lab — platformówka i fizyka 2D (`web/physics.html`)
 ![Physics Lab gameplay](docs/screenshots/physics-lab.png)
 
-| Menu Pauzy (`engine_ui.menu → BUI1`) | Menu Ustawień Audio (`engine_ui.menu → BUI1`) |
+| Menu Pauzy (`engine_ui.menu → BUI1`) | Menu Ustawień Audio z interaktywnym `Slider` (`BUI1`) |
 |---|---|
 | ![Physics Lab menu pauzy BUI1](docs/screenshots/physics-lab-menu.png) | ![Physics Lab ustawienia audio BUI1](docs/screenshots/physics-lab-settings.png) |
 
@@ -41,34 +41,41 @@ Lekki, deterministyczny silnik gier 2D inspirowany **Godotem** (`SceneTree`, `Tr
 | Metryka | Wartość |
 |---|---|
 | Kompilator Blood | `blood 0.0.26 (#9278c48e, store vintage #33f2e756)` |
-| Moduły rdzenia (`caps: []`, zero `libm`) | **28 engine · 4 UI** (32 moduły) |
+| Moduły rdzenia (`caps: []`, zero `libm`) | **35 engine · 5 UI** (40 modułów) |
 | Importy hosta WASM | **0** (`IMPORTS: []`) we wszystkich 4 grach |
-| `physics_lab.wasm` (`PHY1` ABI v1 + `BUI1`) | **73 440 B (71.7 KiB raw)** / **28 713 B (28.0 KiB gzip)** |
+| `physics_lab.wasm` (`PHY1` ABI v1 + `BUI1` Slider) | **76 155 B (74.4 KiB raw)** / **29 715 B (29.0 KiB gzip)** |
 | `sector_runner.wasm` (`RUN4` ABI v3) | **80 458 B (78.6 KiB raw)** / **31 904 B (31.2 KiB gzip)** |
 | `sektor_hs.wasm` (`BSL4` ABI v2) | **69 886 B (68.2 KiB raw)** / **25 979 B (25.4 KiB gzip)** |
 | `blood_engine.wasm` (Kampania / Deckbuilder) | **46 386 B (45.3 KiB raw)** / **18 042 B (17.6 KiB gzip)** |
-| Łączny rozmiar 4 gier WASM | **102.2 KiB gzip** |
-| Testy Blood (`blood test`) | **82/82** (`engine` + `engine_ui` + 4 gry + `std.Tape` + `pkg/verify`) |
+| Łączny rozmiar 4 gier WASM | **103.2 KiB gzip** |
+| Testy Blood (`blood test`) | **104/104** (`engine` + `engine_ui` + 4 gry + `std.Tape` + `pkg/verify`) |
 | Lint (`blood lint`) | **0 findings** (zero błędów, ostrzeżeń i porad `advice`) |
-| Smoke testy WASM (Node.js) | `smoke.mjs` (12 meczów) · `smoke-hs.mjs` (12 meczów) · `smoke-runner.mjs` (`RUN4` + `FlowField` + `FSM` + `F5`/`F9`) · `smoke-physics.mjs` (`PHY1` + greedy bake `43` + `BUI1` `15` cmds) |
+| Smoke testy WASM (Node.js) | `smoke.mjs` (12 meczów) · `smoke-hs.mjs` (12 meczów) · `smoke-runner.mjs` (`RUN4` + `FlowField` + `FSM` + `F5`/`F9`) · `smoke-physics.mjs` (`PHY1` + greedy bake `43` + `BUI1` `18` cmds + `Slider` `75%->85%->25%`) |
 
 ## Struktura
 
 ```text
 blood-engine/
   workspace.blood          # przypięty toolchain: "0.0.26", 6 pakietów
-  engine/                  # pure, deterministyczny rdzeń 2D w stylu Godota (caps: [], 28 modułów)
+  engine/                  # pure, deterministyczny rdzeń 2D w stylu Godota (caps: [], 35 modułów)
     src/scene.blood        # SceneTree (z-sort, rotacja, reparent, subtree despawn) + Camera2D
     src/camera_rig.blood   # CameraRig (deadzone, lookahead, trauma^2, hitstop) + ParallaxLayer
     src/physics.blood      # Rect2, Circle, slab raycast_rect, ColliderPool (layer/mask)
     src/collision.blood    # MTV Contact (AABB/Circle/Circle-Rect), sweep_rect_rect, SpatialHash2D O(n)
-    src/rigidbody.blood    # PhysicsWorld2D (Static/Dynamic/Kinematic, impulsy, tarcie, on_ground)
+    src/rigidbody.blood    # PhysicsWorld2D (Static/Dynamic/Kinematic, impulsy, tarcie, on_ground, raycast)
+    src/joints.blood       # DistanceJoint, SpringJoint, OneWayPlatform, MovingPlatform
     src/world_bake.blood   # zachłanny baker TileMap2D -> PhysicsWorld2D + PlatformerFeel (coyote/double)
     src/tilemap.blood      # TileMap2D (move_and_slide, Bresenham LOS, BFS pathfinding)
     src/path.blood         # FlowField (Dijkstra min-heap, hazard_cost, zakaz corner-clip)
+    src/astar.blood        # ważony point-to-point A* (min-heap, hazard avoidance)
+    src/steering.blood     # seek, flee, arrive, pursuit, evade, wander, cohesion, alignment
     src/triggers.blood     # TriggerPool (Area2D na masce u64, Entered/Exited)
     src/fsm.blood          # StateMachine (tabela przejść, blokady min_time)
     src/timer.blood        # TimerPool (OneShot/Repeating, pause/resume/reset, bez dryfu)
+    src/ecs.blood          # EntityPool + generyczny SparseSet<T> (swap_remove, tag masks)
+    src/mixer.blood        # 5-bus AudioMixer (mute, ducking, cooldown, limit polifonii)
+    src/inventory.blood    # stackowalny Inventory (atomic remove) + LootTable
+    src/dialogue.blood     # graf dialogowy DialogueRunner (64 flagi fabularne u64)
     src/particles.blood    # ParticleSystem2D (@derive(Copy, std.SoA), RGBA lerp, 6 presetów)
     src/procgen.blood      # proceduralny generator bunkra (BFS-connected, pętle, rebuild_wall_colliders)
     src/anim.blood         # SpriteAtlas, AnimClip, deterministyczny AnimPlayer
@@ -87,23 +94,25 @@ blood-engine/
     src/fx.blood           # drgania, światło, mgła, trygonometria fast_sin/fast_cos
     src/snapshot.blood     # płaski bufor u32 pod pamięć liniową WASM
     src/engine_tests.blood & engine_prop_tests.blood # testy jednostkowe i std.Tape
-  ui/                      # dedykowana pure biblioteka UI (engine_ui, caps: [], 4 moduły)
+  ui/                      # dedykowana pure biblioteka UI (engine_ui, caps: [], 5 modułów)
     src/theme.blood        # 4 diegetyczne motywy (Bsl4, Amber, Signal, Paper) + kontrast WCAG AA
     src/layout.blood       # AnchorPreset, hbox/vbox/grid, split_*, clamp_rect_inside
-    src/widgets.blood      # płaski UiTree, hit_test, fokus, UiDrawCmd, enkoder BUI1 (1..10)
-    src/menu.blood         # deklaratywny MenuBuilder, 5 presetów menu, routing MenuAction
-    src/ui_tests.blood & ui_prop_tests.blood # AA, focus/click-release i std.Tape
-  games/physics-lab/       # Gra 1: Platformówka / piaskownica fizyki 2D + menu BUI1
+    src/widgets.blood      # płaski UiTree, interaktywny Slider, hit_test, fokus, BUI1 (1..15)
+    src/menu.blood         # deklaratywny MenuBuilder, 5 presetów menu, SliderRow / ValueChanged
+    src/controls.blood     # ScrollList (PushClip/PopClip), TabBar, place_tooltip, UTF-8 TextInput
+    src/ui_tests.blood & ui_prop_tests.blood # AA, focus/click-release, UTF-8 i std.Tape
+  games/physics-lab/       # Gra 1: Platformówka / piaskownica fizyki 2D + menu BUI1 z suwakiem audio
   games/sector-runner/     # Gra 2: Bunkier 2D real-time top-down (FlowField + FSM + F5/F9)
   games/sektor-hs/         # Gra 3: Protokół Kwarantanny BSL-4 (2×5 kolumn)
   games/horror-cards/      # Gra 4: Kampania roguelite deckbuilder
   web/                     # backend przeglądarkowy (zero bundlerów, zero node_modules)
-    ui/                    # blood-ui.css, blood-ui.js, fonts.css (self-hosted Chakra/Saira/Kode)
+    ui/                    # blood-ui.css, blood-ui.js (slider/9-slice/ikony), fonts.css
     hub.html, ui-kit.html, physics.html, runner.html, index.html, classic.html
     smoke.mjs, smoke-hs.mjs, smoke-runner.mjs, smoke-physics.mjs
   scripts/build-wasm*.sh   # build 4 celów freestanding WASM + pomiar raw/gzip
   docs/
     screenshots/           # zrzuty ekranu 1280×800 wszystkich dem i biblioteki UI
+    roadmap.md             # roadmapa pre-1.0 (v0.11–v0.14)
     godot-architecture.md  # Blood (natywny vs WASM) i mapowanie na koncepty Godota
     blood-notes.md         # szczere notatki z pracy z Blood 0.0.26
   .github/workflows/ci.yml # CI: check, lint, test, 4 buildy .wasm i 4 smoke testy

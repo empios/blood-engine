@@ -21,6 +21,7 @@ export class HorrorAudio {
     this.ctx = null;
     this.noiseBuffer = null;
     this.muted = false;
+    this.masterVolume = 0.75;
     this.lastHeartbeatMs = 0;
   }
 
@@ -41,6 +42,11 @@ export class HorrorAudio {
     this.muted = Boolean(m);
   }
 
+  setVolume(v) {
+    const n = Number(v);
+    if (Number.isFinite(n)) this.masterVolume = Math.max(0, Math.min(1, n));
+  }
+
   _buildNoise() {
     const len = this.ctx.sampleRate * 1.4;
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -54,9 +60,9 @@ export class HorrorAudio {
   }
 
   play(cueId, intensity = 1.0, param = 0.0) {
-    if (this.muted || !this.ctx || this.ctx.state !== "running") return;
+    if (this.muted || this.masterVolume <= 0.001 || !this.ctx || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
-    const vol = Math.max(0.05, Math.min(1.4, intensity));
+    const vol = Math.max(0.05, Math.min(1.4, intensity)) * this.masterVolume;
 
     switch (cueId) {
       case CUE.CARD_RUSTLE:

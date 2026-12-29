@@ -34,7 +34,10 @@ test "physics lab bakes greedy walls, jumps with double jump, blocks fast bolts,
     let _ = physics_lab.game.handle_menu_key(mut g, engine_ui.menu.KEY_DOWN)
     assert physics_lab.game.handle_menu_key(mut g, engine_ui.menu.KEY_CONFIRM)
     assert g.menu_mode == physics_lab.game.MENU_SETTINGS
-    // Select Volume bar (skipped), Music toggle (1), SFX toggle (2)
+    // Focus Volume Slider (1) -> KEY_RIGHT (+5%) -> Music toggle (2) -> SFX toggle (3)
+    let _ = physics_lab.game.handle_menu_key(mut g, engine_ui.menu.KEY_DOWN)
+    assert physics_lab.game.handle_menu_key(mut g, engine_ui.menu.KEY_RIGHT)
+    assert g.volume > 0.79 && g.volume < 0.81
     let _ = physics_lab.game.handle_menu_key(mut g, engine_ui.menu.KEY_DOWN)
     let _ = physics_lab.game.handle_menu_key(mut g, engine_ui.menu.KEY_DOWN)
     assert g.sfx_on

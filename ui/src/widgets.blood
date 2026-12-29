@@ -15,6 +15,7 @@ pub enum WidgetKind {
     Divider
     Toast
     Modal
+    Slider
 }
 
 /// Flat value node stored inside `UiTree` (zero nested references, data-oriented).
@@ -26,8 +27,8 @@ pub struct UiNode {
     action_id: u32
     icon_id: u32
     label_id: u32
-    value: f32      // 0..1 for Bar / filled ratio
-    max_value: u32  // pip count for LedStrip, ammo/max etc.
+    value: f32      // 0..1 for Bar / Slider ratio
+    max_value: u32  // pip count for LedStrip, step count for Slider
     current_u32: u32
     accent_role: u8 // 0=primary, 1=warn, 2=danger, 3=bio, 4=muted
     enabled: bool
@@ -50,6 +51,11 @@ pub enum DrawOp {
     TextLabel
     IconGlyph
     ModalBackdrop
+    SliderTrack
+    PushClip
+    PopClip
+    TabPill
+    TextCaret
 }
 
 @derive(Copy, std.Eq, std.Show)
@@ -151,11 +157,64 @@ pub fn UiTree.add_label(mut tree: UiTree, rect: engine.physics.Rect2, label_id: 
     idx
 }
 
+pub fn UiTree.add_slider(
+    mut tree: UiTree
+    rect: engine.physics.Rect2
+    action_id: u32
+    label_id: u32
+    value: f32
+    steps: u32
+    accent_role: u8
+    enabled: bool
+) -> u32 {
+    let idx = tree.nodes.len().to_u32()
+    let n = make_node(.Slider, rect, action_id, 0, label_id, accent_role)
+    n.value = engine.fx.clamp_finite(value, 0.0, 1.0, 0.0)
+    n.max_value = if steps == 0 { 20 } else if steps > 100 { 100 } else { steps }
+    n.enabled = enabled
+    tree.nodes.push(n)
+    idx
+}
+
+pub fn UiTree.slider_value_by_action(tree: UiTree, action_id: u32) -> Option<f32> {
+    if action_id == 0 { return .None }
+    for node in tree.nodes {
+        if node.active && node.kind == .Slider && node.action_id == action_id {
+            return .Some(engine.fx.clamp_finite(node.value, 0.0, 1.0, 0.0))
+        }
+    }
+    .None
+}
+
+pub fn UiTree.adjust_focused_slider(mut tree: UiTree, delta_steps: i32) -> Option<(u32, f32)> {
+    if tree.focused_idx < 0 || tree.focused_idx.to_u64() >= tree.nodes.len() {
+        return .None
+    }
+    let idx = tree.focused_idx.to_u64()
+    let node = tree.nodes[idx]
+    if !node.active || !node.visible || !node.enabled || node.kind != .Slider {
+        return .None
+    }
+    let steps = if node.max_value == 0 { 20 } else { node.max_value }
+    let step_f = 1.0 / steps.to_f32()
+    let next = engine.fx.clamp_finite(node.value + delta_steps.to_f32() * step_f, 0.0, 1.0, node.value)
+    node.value = next
+    tree.nodes[idx] = node
+    .Some((node.action_id, next))
+}
+
+priv fn slider_ratio_from_x(r: engine.physics.Rect2, px: f32, fallback: f32) -> f32 {
+    let w = if std.f32.is_finite(r.w) && r.w > 1.0 { r.w } else { 1.0 }
+    if !std.f32.is_finite(px) || !std.f32.is_finite(r.x) { return fallback }
+    engine.fx.clamp_finite((px - r.x) / w, 0.0, 1.0, fallback)
+}
+
 priv fn is_focusable(n: UiNode) -> bool {
     if !n.active || !n.visible || !n.enabled { return false }
     match n.kind {
         .Button => true
         .Slot => true
+        .Slider => true
         _ => false
     }
 }
@@ -175,7 +234,8 @@ pub fn UiTree.hit_test(tree: UiTree, px: f32, py: f32) -> Option<u32> {
     .None
 }
 
-/// Processes a pointer position + button state. Returns `Some(action_id)` on click-release inside an enabled widget.
+/// Processes a pointer position + button state. Returns `Some(action_id)` on button click-release
+/// or continuously while dragging/releasing a `Slider`.
 pub fn UiTree.pointer_event(mut tree: UiTree, px: f32, py: f32, down: bool) -> Option<u32> {
     let hit = tree.hit_test(px, py)
     let hit_i: i32 = match hit {
@@ -185,7 +245,7 @@ pub fn UiTree.pointer_event(mut tree: UiTree, px: f32, py: f32, down: bool) -> O
     for i in 0..tree.nodes.len() {
         let node = tree.nodes[i]
         node.hovered = i.to_i32() == hit_i
-        node.pressed = down && i.to_i32() == tree.pressed_idx && node.hovered
+        node.pressed = down && i.to_i32() == tree.pressed_idx && (node.hovered || node.kind == .Slider)
         tree.nodes[i] = node
     }
     if down {
@@ -193,13 +253,44 @@ pub fn UiTree.pointer_event(mut tree: UiTree, px: f32, py: f32, down: bool) -> O
             tree.pressed_idx = hit_i
             let node = tree.nodes[hit_i.to_u64()]
             node.pressed = true
+            if node.kind == .Slider {
+                node.value = slider_ratio_from_x(node.rect, px, node.value)
+                node.current_u32 = 1
+                tree.nodes[hit_i.to_u64()] = node
+                for fi in 0..tree.nodes.len() {
+                    let fn_node = tree.nodes[fi]
+                    fn_node.focused = fi.to_i32() == hit_i
+                    tree.nodes[fi] = fn_node
+                }
+                tree.focused_idx = hit_i
+                return if node.action_id != 0 { .Some(node.action_id) } else { .None }
+            }
             tree.nodes[hit_i.to_u64()] = node
+        } else if tree.pressed_idx >= 0 && tree.pressed_idx.to_u64() < tree.nodes.len() {
+            let pidx = tree.pressed_idx.to_u64()
+            let node = tree.nodes[pidx]
+            if node.kind == .Slider && node.enabled && node.visible {
+                node.value = slider_ratio_from_x(node.rect, px, node.value)
+                node.pressed = true
+                tree.nodes[pidx] = node
+                return if node.action_id != 0 { .Some(node.action_id) } else { .None }
+            }
         }
         return .None
     }
-    let fired: Option<u32> = if tree.pressed_idx >= 0 && tree.pressed_idx == hit_i {
-        let node = tree.nodes[hit_i.to_u64()]
-        if node.enabled && node.visible && node.action_id != 0 {
+    let fired: Option<u32> = if tree.pressed_idx >= 0 && tree.pressed_idx.to_u64() < tree.nodes.len() {
+        let pidx = tree.pressed_idx.to_u64()
+        let node = tree.nodes[pidx]
+        if node.kind == .Slider {
+            node.value = slider_ratio_from_x(node.rect, px, node.value)
+            node.current_u32 = 0
+            tree.nodes[pidx] = node
+            if node.enabled && node.visible && node.action_id != 0 {
+                .Some(node.action_id)
+            } else {
+                .None
+            }
+        } else if tree.pressed_idx == hit_i && node.enabled && node.visible && node.action_id != 0 {
             .Some(node.action_id)
         } else {
             .None
@@ -355,6 +446,16 @@ pub fn build_draw_list(tree: UiTree, theme: engine_ui.theme.UiTheme, mut out: Ve
                     accent_rgba: accent, value: theme.slice_px, aux_a: 2, aux_b: node.label_id
                 })
             }
+            .Slider => {
+                let flags: u32 = (if node.focused { 1 } else { 0 })
+                    | (if node.hovered || node.pressed { 2 } else { 0 })
+                    | (if node.enabled { 4 } else { 0 })
+                out.push(UiDrawCmd {
+                    op: .SliderTrack, rect: node.rect, color_rgba: theme.bg_void.rgba
+                    accent_rgba: accent, value: engine.fx.clamp_finite(node.value, 0.0, 1.0, 0.0)
+                    aux_a: node.label_id, aux_b: flags
+                })
+            }
         }
     }
 }
@@ -371,6 +472,11 @@ priv fn draw_op_code(op: DrawOp) -> u32 {
         .TextLabel => 8
         .IconGlyph => 9
         .ModalBackdrop => 10
+        .SliderTrack => 11
+        .PushClip => 12
+        .PopClip => 13
+        .TabPill => 14
+        .TextCaret => 15
     }
 }
 

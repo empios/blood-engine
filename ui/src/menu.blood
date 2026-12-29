@@ -7,11 +7,14 @@ pub const KEY_TAB: u32 = 3
 pub const KEY_SHIFT_TAB: u32 = 4
 pub const KEY_CONFIRM: u32 = 5
 pub const KEY_CANCEL: u32 = 6
+pub const KEY_LEFT: u32 = 7
+pub const KEY_RIGHT: u32 = 8
 
 @derive(Copy, std.Eq, std.Show)
 pub enum MenuAction {
     None
     Pressed { action_id: u32 }
+    ValueChanged { action_id: u32, value: f32 }
     Dismissed
 }
 
@@ -25,6 +28,7 @@ pub enum MenuItemKind {
     Toggle
     BarRow
     SlotRow
+    SliderRow
 }
 
 @derive(Copy, std.Eq, std.Show)
@@ -81,6 +85,7 @@ priv fn item_height(it: MenuItem) -> f32 {
         .Toggle => 38.0
         .BarRow => 28.0
         .SlotRow => 52.0
+        .SliderRow => 46.0
     }
 }
 
@@ -157,6 +162,22 @@ pub fn MenuBuilder.slot_row(mut mb: MenuBuilder, base_action_id: u32, count: u32
     })
 }
 
+pub fn MenuBuilder.slider_row(
+    mut mb: MenuBuilder
+    action_id: u32
+    label_id: u32
+    ratio: f32
+    steps: u32
+    accent_role: u8
+) {
+    let safe_steps = if steps == 0 { 20 } else if steps > 100 { 100 } else { steps }
+    mb.items.push(MenuItem {
+        kind: .SliderRow, action_a: action_id, action_b: 0, label_a: label_id, label_b: 0, icon_id: 0
+        role_a: accent_role, role_b: 0, enabled: true, flag: false
+        ratio: engine.fx.clamp_finite(ratio, 0.0, 1.0, 0.0), count: safe_steps
+    })
+}
+
 /// Auto-sizes, centers, and populates a `UiTree` with guaranteed contained, non-overlapping rects.
 pub fn MenuBuilder.build_into(mb: MenuBuilder, mut tree: engine_ui.widgets.UiTree) -> engine.physics.Rect2 {
     let header_h: f32 = if mb.title_label_id != 0 { 30.0 + mb.gap } else { 0.0 }
@@ -229,6 +250,9 @@ pub fn MenuBuilder.build_into(mb: MenuBuilder, mut tree: engine_ui.widgets.UiTre
                 for k in 0..cells.len() {
                     let _ = tree.add_slot(cells[k], it.action_a + k.to_u32(), it.icon_id + k.to_u32(), 1, it.enabled)
                 }
+            }
+            .SliderRow => {
+                let _ = tree.add_slider(row, it.action_a, it.label_a, it.ratio, it.count, it.role_a, it.enabled)
             }
         }
         cy += ih + mb.gap
@@ -305,7 +329,7 @@ pub struct AudioSettings {
     sfx_on: bool
 }
 
-/// 1-call preset: Audio & Settings Menu with live toggles and volume bar.
+/// 1-call preset: Audio & Settings Menu with live toggles and interactive volume slider.
 pub fn settings_menu(
     viewport: engine.physics.Rect2
     mut tree: engine_ui.widgets.UiTree
@@ -317,11 +341,12 @@ pub fn settings_menu(
     back_lbl: u32
     act_music: u32
     act_sfx: u32
+    act_volume: u32
     act_back: u32
 ) -> engine.physics.Rect2 {
     let mb = MenuBuilder.centered(viewport, 400.0, title_id, 20.0, 10.0)
     mb.divider()
-    mb.bar_row(vol_lbl, audio.volume, 0)
+    mb.slider_row(act_volume, vol_lbl, audio.volume, 20, 0)
     mb.toggle(act_music, music_lbl, audio.music_on)
     mb.toggle(act_sfx, sfx_lbl, audio.sfx_on)
     mb.divider()
@@ -350,20 +375,36 @@ pub fn game_over_menu(
 
 /// Routes pointer state into a `UiTree` menu and returns a typed `MenuAction`.
 pub fn menu_pointer(mut tree: engine_ui.widgets.UiTree, px: f32, py: f32, down: bool) -> MenuAction {
-    if tree.pointer_event(px, py, down) is .Some(aid) {
-        .Pressed { action_id: aid }
-    } else {
-        .None
+    match tree.pointer_event(px, py, down) {
+        .Some(aid) => {
+            match tree.slider_value_by_action(aid) {
+                .Some(val) => .ValueChanged { action_id: aid, value: val }
+                .None => .Pressed { action_id: aid }
+            }
+        }
+        .None => .None
     }
 }
 
-/// Routes keyboard navigation keys (`KEY_UP/DOWN/TAB/SHIFT_TAB/CONFIRM/CANCEL`) into any menu.
+/// Routes keyboard navigation keys (`KEY_UP/DOWN/LEFT/RIGHT/TAB/SHIFT_TAB/CONFIRM/CANCEL`) into any menu.
 pub fn menu_key(mut tree: engine_ui.widgets.UiTree, key_code: u32) -> MenuAction {
     match key_code {
         KEY_UP => { let _ = tree.move_focus(-1); .None }
         KEY_SHIFT_TAB => { let _ = tree.move_focus(-1); .None }
         KEY_DOWN => { let _ = tree.move_focus(1); .None }
         KEY_TAB => { let _ = tree.move_focus(1); .None }
+        KEY_LEFT => {
+            match tree.adjust_focused_slider(-1) {
+                .Some((aid, val)) => .ValueChanged { action_id: aid, value: val }
+                .None => .None
+            }
+        }
+        KEY_RIGHT => {
+            match tree.adjust_focused_slider(1) {
+                .Some((aid, val)) => .ValueChanged { action_id: aid, value: val }
+                .None => .None
+            }
+        }
         KEY_CANCEL => .Dismissed
         KEY_CONFIRM => {
             if tree.focused_idx >= 0 && tree.focused_idx.to_u64() < tree.nodes.len() {

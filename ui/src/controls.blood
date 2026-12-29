@@ -1,0 +1,570 @@
+namespace engine_ui.controls
+
+/// Clipped scrollable vertical list emitting balanced `PushClip` / `PopClip` draw commands.
+/// Only rows intersecting `viewport` are emitted (zero wasted commands for long lists).
+@derive(Copy, std.Eq, std.Show)
+pub struct ScrollList {
+    viewport: engine.physics.Rect2
+    row_h: f32
+    gap: f32
+    scroll_y: f32
+    item_count: u32
+    selected_idx: i32
+    hovered_idx: i32
+    pressed_idx: i32
+}
+
+pub fn ScrollList.new(viewport: engine.physics.Rect2, row_h: f32, gap: f32, item_count: u32) -> ScrollList {
+    ScrollList {
+        viewport
+        row_h: engine.fx.clamp_finite(row_h, 12.0, 240.0, 32.0)
+        gap: engine.fx.clamp_finite(gap, 0.0, 32.0, 4.0)
+        scroll_y: 0.0
+        item_count
+        selected_idx: -1
+        hovered_idx: -1
+        pressed_idx: -1
+    }
+}
+
+pub fn ScrollList.stride(sl: ScrollList) -> f32 {
+    sl.row_h + sl.gap
+}
+
+pub fn ScrollList.content_height(sl: ScrollList) -> f32 {
+    if sl.item_count == 0 { return 0.0 }
+    let n = sl.item_count.to_f32()
+    n * sl.row_h + (if sl.item_count > 1 { (sl.item_count - 1).to_f32() * sl.gap } else { 0.0 })
+}
+
+pub fn ScrollList.max_scroll(sl: ScrollList) -> f32 {
+    let ch = sl.content_height()
+    let vh = if std.f32.is_finite(sl.viewport.h) && sl.viewport.h > 0.0 { sl.viewport.h } else { 0.0 }
+    if ch > vh { ch - vh } else { 0.0 }
+}
+
+pub fn ScrollList.set_item_count(mut sl: ScrollList, count: u32) {
+    sl.item_count = count
+    sl.scroll_y = engine.fx.clamp_finite(sl.scroll_y, 0.0, sl.max_scroll(), 0.0)
+    if sl.selected_idx >= count.to_i32() { sl.selected_idx = -1 }
+    if sl.hovered_idx >= count.to_i32() { sl.hovered_idx = -1 }
+    if sl.pressed_idx >= count.to_i32() { sl.pressed_idx = -1 }
+}
+
+pub fn ScrollList.scroll_by(mut sl: ScrollList, delta_y: f32) -> f32 {
+    let dy = if std.f32.is_finite(delta_y) { delta_y } else { 0.0 }
+    sl.scroll_y = engine.fx.clamp_finite(sl.scroll_y + dy, 0.0, sl.max_scroll(), sl.scroll_y)
+    sl.scroll_y
+}
+
+pub fn ScrollList.scroll_to_index(mut sl: ScrollList, idx: u32) {
+    if idx >= sl.item_count { return }
+    let stride = sl.stride()
+    let top = idx.to_f32() * stride
+    let bot = top + sl.row_h
+    if top < sl.scroll_y {
+        sl.scroll_y = top
+    } else if bot > sl.scroll_y + sl.viewport.h {
+        sl.scroll_y = bot - sl.viewport.h
+    }
+    sl.scroll_y = engine.fx.clamp_finite(sl.scroll_y, 0.0, sl.max_scroll(), 0.0)
+}
+
+/// Returns half-open `[start, end)` range of rows intersecting `viewport`.
+pub fn ScrollList.visible_range(sl: ScrollList) -> (u32, u32) {
+    if sl.item_count == 0 || sl.viewport.h <= 0.0 { return (0, 0) }
+    let stride = sl.stride()
+    let raw_start = (sl.scroll_y / stride).to_i32()
+    let start_i = if raw_start < 0 { 0 } else { raw_start }
+    let start = if start_i.to_u32() >= sl.item_count { sl.item_count } else { start_i.to_u32() }
+    let end_y = sl.scroll_y + sl.viewport.h
+    let raw_end = (end_y / stride).to_i32() + 1
+    let end_i = if raw_end < start_i { start_i } else { raw_end }
+    let end = if end_i.to_u32() > sl.item_count { sl.item_count } else { end_i.to_u32() }
+    (start, end)
+}
+
+pub fn ScrollList.hit_test(sl: ScrollList, px: f32, py: f32) -> Option<u32> {
+    if !engine_ui.layout.rect_contains_point(sl.viewport, px, py) || sl.item_count == 0 {
+        return .None
+    }
+    let rel_y = (py - sl.viewport.y) + sl.scroll_y
+    if rel_y < 0.0 { return .None }
+    let stride = sl.stride()
+    let idx = (rel_y / stride).to_u32()
+    if idx >= sl.item_count { return .None }
+    let row_local = rel_y - idx.to_f32() * stride
+    if row_local <= sl.row_h { .Some(idx) } else { .None }
+}
+
+pub fn ScrollList.wheel_event(mut sl: ScrollList, px: f32, py: f32, delta_y: f32) -> bool {
+    if !engine_ui.layout.rect_contains_point(sl.viewport, px, py) {
+        return false
+    }
+    let before = sl.scroll_y
+    let _ = sl.scroll_by(delta_y)
+    sl.scroll_y != before
+}
+
+pub fn ScrollList.pointer_event(mut sl: ScrollList, px: f32, py: f32, down: bool) -> Option<u32> {
+    let hit = sl.hit_test(px, py)
+    let hit_i: i32 = match hit {
+        .Some(i) => i.to_i32()
+        .None => -1
+    }
+    sl.hovered_idx = hit_i
+    if down {
+        if sl.pressed_idx < 0 && hit_i >= 0 {
+            sl.pressed_idx = hit_i
+        }
+        return .None
+    }
+    let fired: Option<u32> = if sl.pressed_idx >= 0 && sl.pressed_idx == hit_i {
+        sl.selected_idx = hit_i
+        .Some(hit_i.to_u32())
+    } else {
+        .None
+    }
+    sl.pressed_idx = -1
+    fired
+}
+
+pub fn ScrollList.emit_draw_cmds(
+    sl: ScrollList
+    theme: engine_ui.theme.UiTheme
+    label_base: u32
+    mut out: Vec<engine_ui.widgets.UiDrawCmd>
+) {
+    let zero_r = engine.physics.Rect2.new(0.0, 0.0, 0.0, 0.0)
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .PushClip, rect: sl.viewport
+        color_rgba: 0, accent_rgba: 0, value: 0.0, aux_a: 0, aux_b: 0
+    })
+
+    let max_s = sl.max_scroll()
+    let has_bar = max_s > 0.5
+    let bar_w: f32 = if has_bar { 8.0 } else { 0.0 }
+    let row_w = if sl.viewport.w > bar_w + 6.0 { sl.viewport.w - bar_w - (if has_bar { 4.0 } else { 0.0 }) } else { sl.viewport.w }
+
+    let (start, end) = sl.visible_range()
+    let stride = sl.stride()
+    for i in start..end {
+        let ry = sl.viewport.y + i.to_f32() * stride - sl.scroll_y
+        let rr = engine.physics.Rect2.new(sl.viewport.x, ry, row_w, sl.row_h)
+        let is_sel = i.to_i32() == sl.selected_idx
+        let is_hov = i.to_i32() == sl.hovered_idx
+        let bg = if is_sel { theme.bg_elevated.rgba }
+            else if is_hov { theme.surface_3.rgba }
+            else { theme.bg_panel.rgba }
+        let bd = if is_sel { theme.accent_primary.rgba } else { theme.border_edge.rgba }
+        out.push(engine_ui.widgets.UiDrawCmd {
+            op: .FillRect, rect: rr, color_rgba: bg, accent_rgba: bd
+            value: if is_sel { 1.0 } else { 0.0 }, aux_a: i, aux_b: 0
+        })
+        out.push(engine_ui.widgets.UiDrawCmd {
+            op: .BorderRect, rect: rr, color_rgba: bd, accent_rgba: theme.accent_primary.rgba
+            value: if is_sel { 2.0 } else { 1.0 }, aux_a: i, aux_b: 0
+        })
+        out.push(engine_ui.widgets.UiDrawCmd {
+            op: .TextLabel, rect: rr
+            color_rgba: if is_sel { theme.text_primary.rgba } else { theme.text_secondary.rgba }
+            accent_rgba: theme.accent_primary.rgba, value: 0.0, aux_a: label_base + i, aux_b: 0
+        })
+    }
+
+    if has_bar {
+        let ch = sl.content_height()
+        let tx = sl.viewport.x + sl.viewport.w - bar_w
+        let track = engine.physics.Rect2.new(tx, sl.viewport.y, bar_w, sl.viewport.h)
+        let thumb_h_raw = sl.viewport.h * (sl.viewport.h / ch)
+        let thumb_h = engine.fx.clamp_finite(thumb_h_raw, 18.0, sl.viewport.h, 24.0)
+        let travel = if sl.viewport.h > thumb_h { sl.viewport.h - thumb_h } else { 0.0 }
+        let ratio = engine.fx.clamp_finite(sl.scroll_y / max_s, 0.0, 1.0, 0.0)
+        let thumb = engine.physics.Rect2.new(tx, sl.viewport.y + travel * ratio, bar_w, thumb_h)
+        out.push(engine_ui.widgets.UiDrawCmd {
+            op: .FillRect, rect: track, color_rgba: theme.bg_void.rgba
+            accent_rgba: theme.border_edge.rgba, value: 0.0, aux_a: 0, aux_b: 0
+        })
+        out.push(engine_ui.widgets.UiDrawCmd {
+            op: .FillRect, rect: thumb, color_rgba: theme.accent_primary.rgba
+            accent_rgba: theme.border_accent.rgba, value: ratio, aux_a: 0, aux_b: 1
+        })
+    }
+
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .PopClip, rect: zero_r
+        color_rgba: 0, accent_rgba: 0, value: 0.0, aux_a: 0, aux_b: 0
+    })
+}
+
+/// Horizontal tab strip backed by `engine_ui.layout.hbox_layout` (zero overlap, guaranteed containment).
+pub struct TabBar {
+    rect: engine.physics.Rect2
+    labels: Vec<u32>
+    active_idx: u32
+    hovered_idx: i32
+    pressed_idx: i32
+    gap: f32
+}
+
+pub fn TabBar.new(rect: engine.physics.Rect2, gap: f32, cap: u64) -> TabBar {
+    TabBar {
+        rect
+        labels: Vec.with_capacity<u32>(cap)
+        active_idx: 0
+        hovered_idx: -1
+        pressed_idx: -1
+        gap: engine.fx.clamp_finite(gap, 0.0, 24.0, 4.0)
+    }
+}
+
+pub fn TabBar.add_tab(mut tb: TabBar, label_id: u32) -> u32 {
+    let idx = tb.labels.len().to_u32()
+    tb.labels.push(label_id)
+    idx
+}
+
+pub fn TabBar.len(tb: TabBar) -> u32 {
+    tb.labels.len().to_u32()
+}
+
+pub fn TabBar.select(mut tb: TabBar, idx: u32) -> bool {
+    if idx.to_u64() >= tb.labels.len() { return false }
+    tb.active_idx = idx
+    true
+}
+
+pub fn TabBar.cycle(mut tb: TabBar, step: i32) -> u32 {
+    let n = tb.labels.len().to_i32()
+    if n <= 0 { return 0 }
+    let dir: i32 = if step < 0 { -1 } else { 1 }
+    let next = (((tb.active_idx.to_i32() + dir) % n) + n) % n
+    tb.active_idx = next.to_u32()
+    tb.active_idx
+}
+
+pub fn TabBar.compute_rects(tb: TabBar, mut out: Vec<engine.physics.Rect2>) {
+    out.clear()
+    let n = tb.labels.len()
+    if n == 0 { return }
+    let weights = Vec.with_capacity<f32>(n)
+    weights.reserve(n)
+    for _ in 0..n {
+        weights.push(1.0)
+    }
+    engine_ui.layout.hbox_layout(tb.rect, weights.view_of(), tb.gap, mut out)
+}
+
+pub fn TabBar.hit_test(tb: TabBar, px: f32, py: f32) -> Option<u32> {
+    let rects = Vec.with_capacity<engine.physics.Rect2>(tb.labels.len())
+    tb.compute_rects(mut rects)
+    for i in 0..rects.len() {
+        if engine_ui.layout.rect_contains_point(rects[i], px, py) {
+            return .Some(i.to_u32())
+        }
+    }
+    .None
+}
+
+pub fn TabBar.pointer_event(mut tb: TabBar, px: f32, py: f32, down: bool) -> Option<u32> {
+    let hit = tb.hit_test(px, py)
+    let hit_i: i32 = match hit {
+        .Some(i) => i.to_i32()
+        .None => -1
+    }
+    tb.hovered_idx = hit_i
+    if down {
+        if tb.pressed_idx < 0 && hit_i >= 0 {
+            tb.pressed_idx = hit_i
+        }
+        return .None
+    }
+    let fired: Option<u32> = if tb.pressed_idx >= 0 && tb.pressed_idx == hit_i {
+        tb.active_idx = hit_i.to_u32()
+        .Some(tb.active_idx)
+    } else {
+        .None
+    }
+    tb.pressed_idx = -1
+    fired
+}
+
+pub fn TabBar.emit_draw_cmds(tb: TabBar, theme: engine_ui.theme.UiTheme, mut out: Vec<engine_ui.widgets.UiDrawCmd>) {
+    let rects = Vec.with_capacity<engine.physics.Rect2>(tb.labels.len())
+    tb.compute_rects(mut rects)
+    for i in 0..rects.len() {
+        let is_act = i.to_u32() == tb.active_idx
+        let is_hov = i.to_i32() == tb.hovered_idx
+        let flags: u32 = (if is_act { 1 } else { 0 }) | (if is_hov { 2 } else { 0 })
+        out.push(engine_ui.widgets.UiDrawCmd {
+            op: .TabPill, rect: rects[i]
+            color_rgba: if is_act { theme.bg_elevated.rgba } else { theme.bg_panel.rgba }
+            accent_rgba: if is_act { theme.accent_primary.rgba } else { theme.border_edge.rgba }
+            value: if is_act { 1.0 } else { 0.0 }
+            aux_a: tb.labels[i], aux_b: flags
+        })
+        out.push(engine_ui.widgets.UiDrawCmd {
+            op: .TextLabel, rect: rects[i]
+            color_rgba: if is_act { theme.text_primary.rgba } else { theme.text_secondary.rgba }
+            accent_rgba: theme.accent_primary.rgba, value: 0.0, aux_a: tb.labels[i], aux_b: 1
+        })
+    }
+}
+
+/// Computes a tooltip rectangle anchored near `anchor` with automatic flip and viewport clamping.
+pub fn place_tooltip(
+    anchor: engine.physics.Rect2
+    tip_w: f32
+    tip_h: f32
+    viewport: engine.physics.Rect2
+    margin: f32
+) -> engine.physics.Rect2 {
+    let safe_margin = engine.fx.clamp_finite(margin, 0.0, 64.0, 8.0)
+    let safe_area = engine_ui.layout.inset(viewport, engine_ui.layout.Margins.all(safe_margin))
+    let w = std.f32.clamp(engine.fx.clamp_finite(tip_w, 0.0, safe_area.w, 120.0), 0.0, safe_area.w)
+    let h = std.f32.clamp(engine.fx.clamp_finite(tip_h, 0.0, safe_area.h, 36.0), 0.0, safe_area.h)
+    let gap: f32 = 6.0
+
+    // Prefer below the anchor; flip above if overflowing bottom of safe area.
+    let raw_y = anchor.y + anchor.h + gap
+    let y = if raw_y + h > safe_area.y + safe_area.h {
+        let above_y = anchor.y - h - gap
+        if above_y >= safe_area.y { above_y } else { safe_area.y + safe_area.h - h }
+    } else {
+        raw_y
+    }
+
+    // Prefer left-aligned with anchor; align right edge with anchor if overflowing right.
+    let x = if anchor.x + w > safe_area.x + safe_area.w {
+        anchor.x + anchor.w - w
+    } else {
+        anchor.x
+    }
+
+    engine_ui.layout.clamp_rect_inside(engine.physics.Rect2.new(x, y, w, h), safe_area)
+}
+
+pub fn emit_tooltip(
+    theme: engine_ui.theme.UiTheme
+    tip_rect: engine.physics.Rect2
+    label_id: u32
+    mut out: Vec<engine_ui.widgets.UiDrawCmd>
+) {
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .PanelNineSlice, rect: tip_rect
+        color_rgba: theme.bg_elevated.rgba, accent_rgba: theme.border_accent.rgba
+        value: theme.slice_px, aux_a: 3, aux_b: label_id
+    })
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .TextLabel, rect: tip_rect
+        color_rgba: theme.text_primary.rgba, accent_rgba: theme.accent_primary.rgba
+        value: 0.0, aux_a: label_id, aux_b: 0
+    })
+}
+
+priv fn is_utf8_cont(b: u8) -> bool {
+    (b & 0xC0) == 0x80
+}
+
+priv fn utf8_seq_len(lead: u8) -> u64 {
+    if lead < 0x80 { 1 }
+    else if lead >= 0xC2 && lead <= 0xDF { 2 }
+    else if lead >= 0xE0 && lead <= 0xEF { 3 }
+    else if lead >= 0xF0 && lead <= 0xF4 { 4 }
+    else { 0 }
+}
+
+/// Validates a single UTF-8 encoded scalar value slice (1..4 bytes).
+pub fn is_valid_utf8_char(raw: [u8]) -> bool {
+    let n = raw.len
+    if n == 0 || n > 4 { return false }
+    let expect = utf8_seq_len(raw[0])
+    if expect != n { return false }
+    for i in 1..n {
+        if !is_utf8_cont(raw[i]) { return false }
+    }
+    if n == 3 {
+        let b0 = raw[0]
+        let b1 = raw[1]
+        if b0 == 0xE0 && b1 < 0xA0 { return false } // overlong
+        if b0 == 0xED && b1 >= 0xA0 { return false } // UTF-16 surrogate
+    } else if n == 4 {
+        let b0 = raw[0]
+        let b1 = raw[1]
+        if b0 == 0xF0 && b1 < 0x90 { return false } // overlong
+        if b0 == 0xF4 && b1 >= 0x90 { return false } // > U+10FFFF
+    }
+    true
+}
+
+/// UTF-8 byte-buffered single-line text input for seeds, player names, and console commands.
+pub struct TextInput {
+    rect: engine.physics.Rect2
+    bytes: Vec<u8>
+    cursor: u64
+    max_bytes: u64
+    focused: bool
+    action_submit: u32
+}
+
+pub fn TextInput.new(rect: engine.physics.Rect2, max_bytes: u64, action_submit: u32) -> TextInput {
+    let cap = if max_bytes == 0 { 64 } else if max_bytes > 512 { 512 } else { max_bytes }
+    TextInput {
+        rect
+        bytes: Vec.with_capacity<u8>(cap)
+        cursor: 0
+        max_bytes: cap
+        focused: false
+        action_submit
+    }
+}
+
+pub fn TextInput.len_bytes(ti: TextInput) -> u64 { ti.bytes.len() }
+pub fn TextInput.cursor_pos(ti: TextInput) -> u64 { ti.cursor }
+pub fn TextInput.byte_at(ti: TextInput, i: u64) -> u8 { ti.bytes[i] }
+
+pub fn TextInput.clear(mut ti: TextInput) {
+    ti.bytes.clear()
+    ti.cursor = 0
+}
+
+pub fn TextInput.move_home(mut ti: TextInput) { ti.cursor = 0 }
+pub fn TextInput.move_end(mut ti: TextInput) { ti.cursor = ti.bytes.len() }
+
+pub fn TextInput.move_left(mut ti: TextInput) -> bool {
+    if ti.cursor == 0 { return false }
+    let p = ti.cursor - 1
+    while p > 0 && is_utf8_cont(ti.bytes[p]) {
+        p -= 1
+    }
+    ti.cursor = p
+    true
+}
+
+pub fn TextInput.move_right(mut ti: TextInput) -> bool {
+    let n = ti.bytes.len()
+    if ti.cursor >= n { return false }
+    let step = utf8_seq_len(ti.bytes[ti.cursor])
+    let adv = if step == 0 { 1 } else { step }
+    ti.cursor = if ti.cursor + adv <= n { ti.cursor + adv } else { n }
+    true
+}
+
+/// Inserts a validated 1..4 byte UTF-8 scalar value at `cursor` if `max_bytes` permits.
+pub fn TextInput.insert_utf8_char(mut ti: TextInput, raw: [u8]) -> bool {
+    if !is_valid_utf8_char(raw) { return false }
+    if raw.len == 1 && (raw[0] < 0x20 || raw[0] == 0x7F) { return false }
+    let n = ti.bytes.len()
+    let add = raw.len
+    if n + add > ti.max_bytes { return false }
+
+    ti.bytes.reserve(add)
+    for _ in 0..add {
+        ti.bytes.push(0)
+    }
+    let i = n
+    while i > ti.cursor {
+        i -= 1
+        ti.bytes[i + add] = ti.bytes[i]
+    }
+    for k in 0..add {
+        ti.bytes[ti.cursor + k] = raw[k]
+    }
+    ti.cursor += add
+    true
+}
+
+pub fn TextInput.insert_ascii(mut ti: TextInput, ch: u8) -> bool {
+    if ch < 0x20 || ch >= 0x7F { return false }
+    let n = ti.bytes.len()
+    if n + 1 > ti.max_bytes { return false }
+    ti.bytes.push(0)
+    let i = n
+    while i > ti.cursor {
+        i -= 1
+        ti.bytes[i + 1] = ti.bytes[i]
+    }
+    ti.bytes[ti.cursor] = ch
+    ti.cursor += 1
+    true
+}
+
+/// Deletes the full UTF-8 codepoint immediately before `cursor`.
+pub fn TextInput.backspace(mut ti: TextInput) -> bool {
+    if ti.cursor == 0 { return false }
+    let end = ti.cursor
+    let start = end - 1
+    while start > 0 && is_utf8_cont(ti.bytes[start]) {
+        start -= 1
+    }
+    let drop = end - start
+    let n = ti.bytes.len()
+    for i in end..n {
+        ti.bytes[i - drop] = ti.bytes[i]
+    }
+    for _ in 0..drop {
+        let _ = ti.bytes.pop() ?? 0
+    }
+    ti.cursor = start
+    true
+}
+
+/// Deletes the full UTF-8 codepoint starting at `cursor`.
+pub fn TextInput.delete_forward(mut ti: TextInput) -> bool {
+    let n = ti.bytes.len()
+    if ti.cursor >= n { return false }
+    let step = utf8_seq_len(ti.bytes[ti.cursor])
+    let drop = if step == 0 { 1 } else if ti.cursor + step <= n { step } else { n - ti.cursor }
+    let end = ti.cursor + drop
+    for i in end..n {
+        ti.bytes[i - drop] = ti.bytes[i]
+    }
+    for _ in 0..drop {
+        let _ = ti.bytes.pop() ?? 0
+    }
+    true
+}
+
+pub fn TextInput.is_valid_utf8(ti: TextInput) -> bool {
+    let n = ti.bytes.len()
+    let i: u64 = 0
+    while i < n {
+        let step = utf8_seq_len(ti.bytes[i])
+        if step == 0 || i + step > n { return false }
+        let k: u64 = 1
+        while k < step {
+            if !is_utf8_cont(ti.bytes[i + k]) { return false }
+            k += 1
+        }
+        if step == 3 {
+            let b0 = ti.bytes[i]
+            let b1 = ti.bytes[i + 1]
+            if (b0 == 0xE0 && b1 < 0xA0) || (b0 == 0xED && b1 >= 0xA0) { return false }
+        } else if step == 4 {
+            let b0 = ti.bytes[i]
+            let b1 = ti.bytes[i + 1]
+            if (b0 == 0xF0 && b1 < 0x90) || (b0 == 0xF4 && b1 >= 0x90) { return false }
+        }
+        i += step
+    }
+    true
+}
+
+pub fn TextInput.emit_draw_cmds(
+    ti: TextInput
+    theme: engine_ui.theme.UiTheme
+    buffer_id: u32
+    mut out: Vec<engine_ui.widgets.UiDrawCmd>
+) {
+    let flags: u32 = (if ti.focused { 1 } else { 0 }) | (ti.bytes.len().to_u32() << 1)
+    let bd = if ti.focused { theme.accent_primary.rgba } else { theme.border_edge.rgba }
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .TextCaret, rect: ti.rect
+        color_rgba: theme.bg_void.rgba, accent_rgba: bd
+        value: ti.cursor.to_f32(), aux_a: buffer_id, aux_b: flags
+    })
+    out.push(engine_ui.widgets.UiDrawCmd {
+        op: .BorderRect, rect: ti.rect, color_rgba: bd, accent_rgba: theme.accent_primary.rgba
+        value: if ti.focused { 2.0 } else { 1.0 }, aux_a: ti.action_submit, aux_b: 0
+    })
+}

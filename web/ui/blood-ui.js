@@ -506,6 +506,72 @@ export class BloodCanvasUI {
     ctx.fillText(label, x + 8, y + 15);
   }
 
+  /** Interactive diegetic slider with label, tabular %, segmented track, and tactile thumb. */
+  slider(ctx, x, y, w, h, ratio, color, { label = "POZIOM", valueText = null, focused = false, active = false, enabled = true } = {}) {
+    const r = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
+    const accent = enabled ? (color || this.theme.accent) : this.theme.muted;
+    const textCol = enabled ? this.theme.text : this.theme.muted;
+
+    ctx.save();
+    // Subtle outer focus/hover plate
+    traceChamferRect(ctx, x, y, w, h, 4);
+    ctx.fillStyle = (focused || active) ? this.theme.bgElevated : this.theme.bgPanel;
+    ctx.fill();
+    ctx.strokeStyle = focused ? accent : (active ? this.theme.borderAccent || accent : this.theme.edge);
+    ctx.lineWidth = focused ? 2 : 1;
+    ctx.stroke();
+
+    // Top row: uppercase label left + crisp percentage right
+    ctx.font = `700 11px ${FONT_DISPLAY}`;
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+    ctx.fillStyle = textCol;
+    ctx.fillText(label.toUpperCase(), x + 10, y + 6);
+
+    ctx.font = `600 11.5px ${FONT_MONO}`;
+    ctx.textAlign = "right";
+    ctx.fillStyle = accent;
+    ctx.fillText(valueText ?? `${Math.round(r * 100)}%`, x + w - 10, y + 5.5);
+
+    // Bottom track & segmented fill
+    const tx = x + 10;
+    const tw = Math.max(16, w - 20);
+    const th = 8;
+    const ty = y + h - 14;
+    ctx.fillStyle = this.theme.bgVoid;
+    ctx.fillRect(tx, ty, tw, th);
+    ctx.strokeStyle = this.theme.edge;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+
+    const fillW = Math.round(tw * r);
+    if (fillW > 0) {
+      ctx.fillStyle = accent;
+      ctx.fillRect(tx + 1, ty + 1, Math.max(0, fillW - 2), th - 2);
+      // Subtle tick notches across track
+      ctx.fillStyle = this.theme.bgVoid;
+      for (let i = 1; i < 10; i++) {
+        const nx = Math.round(tx + (tw * i) / 10);
+        if (nx < tx + fillW - 1) ctx.fillRect(nx, ty + 1, 1, th - 2);
+      }
+    }
+
+    // Precision chamfered thumb handle
+    const kx = tx + tw * r;
+    const kw = 10;
+    const kh = 16;
+    const ky = ty + th * 0.5 - kh * 0.5;
+    traceChamferRect(ctx, kx - kw * 0.5, ky, kw, kh, 2);
+    ctx.fillStyle = (focused || active) ? this.theme.text : this.theme.bgElevated;
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.textBaseline = "alphabetic";
+    ctx.restore();
+  }
+
   /** Integrated radar minimap with docked bezel header and live sweep cone. */
   minimap(ctx, x, y, w, h, tiles, mapW, mapH, px, py, exitX, exitY, exitOpen, { title = null, sweepTime = 0 } = {}) {
     const headH = title ? 24 : 0;
