@@ -87,3 +87,57 @@ test "procedural seeds generate distinct reachable bunkers and drive AnimPlayer"
     assert g1.player_anim.clip_id == 2
 }
 
+test "v0.6 integrates FlowField, zombie FSM stagger, TimerPool reload, and TriggerPool airlock" {
+    let g = sector_runner.game.new_game(31415)
+    let eb = engine.events.EventBuffer.new(24, 24)
+    g.phase = 1
+
+    // 1. FlowField reaches spawn & extraction cleanly
+    let (scx, scy) = g.map.world_to_cell(g.px, g.py)
+    assert g.flow.distance(scx, scy) == 0
+    assert g.flow.distance(g.exit_cx, g.exit_cy) != engine.path.FLOW_UNREACHABLE
+    assert g.zombies.len() == g.zombie_fsms.len()
+
+    // 2. Place zombie 0 right in front of player (east), spot -> Chase, shoot -> Stun -> recover -> Chase
+    let z0 = g.zombies[0]
+    z0.active = true
+    z0.hp = 5
+    z0.max_hp = 5
+    z0.x = g.px + 72.0
+    z0.y = g.py
+    g.zombies[0] = z0
+    assert g.zombie_fsms[0].current_state() == sector_runner.game.AI_IDLE
+
+    sector_runner.game.step_tick(mut g, 0, 0, 16, mut eb)
+    assert g.zombie_fsms[0].current_state() == sector_runner.game.AI_CHASE
+
+    sector_runner.game.step_tick(mut g, 16, 0, 16, mut eb)
+    assert g.ammo == 7
+    assert g.zombie_fsms[0].current_state() == sector_runner.game.AI_STUN
+
+    // After 0.30s (~19 ticks of 16ms), zombie recovers cleanly back to Chase
+    for _ in 0..20 {
+        sector_runner.game.step_tick(mut g, 0, 0, 16, mut eb)
+    }
+    assert g.zombie_fsms[0].current_state() == sector_runner.game.AI_CHASE
+
+    // 3. Manual reload via TimerPool restores ammo back to MAX_AMMO after ~0.85s
+    sector_runner.game.step_tick(mut g, 32, 0, 16, mut eb)
+    assert g.timers.is_active(g.h_reload)
+    for _ in 0..60 {
+        sector_runner.game.step_tick(mut g, 0, 0, 16, mut eb)
+    }
+    assert g.ammo == sector_runner.game.MAX_AMMO
+    assert g.timers.all_finite()
+
+    // 4. Area2D TriggerPool detects player entering unlocked extraction airlock -> Victory!
+    g.exit_open = true
+    let (ex, ey) = g.map.cell_center(g.exit_cx, g.exit_cy)
+    g.px = ex
+    g.py = ey
+    sector_runner.game.step_tick(mut g, 0, 0, 16, mut eb)
+    assert g.triggers.is_actor_inside(g.h_exit_zone, 0)
+    assert g.phase == 2
+}
+
+

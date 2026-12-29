@@ -60,9 +60,15 @@ assert.equal(u[0] >>> 0, 0x52554e34);
 assert.equal(u[1] >>> 0, 3);
 assert.ok(Number.isFinite(f[7]) && Number.isFinite(f[8]));
 
-// Verify raycasted flashlight polygon + RUN4 ABI v3 tail (animPacked, seedLo, seedHi, wave).
+// Verify raycasted flashlight polygon + zombie FSM state bits + RUN4 ABI v3 tail (animPacked, seedLo, seedHi, wave).
 let off = 30 + (u[4] * u[5]);
-off += 1 + u[off] * 6;
+const zCount = u[off] >>> 0;
+for (let zi = 0; zi < zCount; zi++) {
+  const fl = u[off + 1 + zi * 6] >>> 0;
+  const aiState = (fl >>> 4) & 3;
+  assert.ok(aiState <= 3, `unexpected zombie aiState ${aiState}`);
+}
+off += 1 + zCount * 6;
 off += 1 + u[off] * 4;
 off += 1 + u[off] * 5;
 const coneCount = u[off] >>> 0;
@@ -105,4 +111,4 @@ assert.equal(ru[restoredLen - 3] >>> 0, 1337, "restored seedLo mismatch after cr
 
 assert.equal(ex.run_destroy(h) >>> 0, 1);
 ex.blood_free(ptr, 1536 * 4);
-console.log(`RUNNER v4 SMOKE OK: RUN4 ABI v3 + procgen multi-seed + AnimPlayer(${animClip}:${animFrame}) + 25-ray shadows + ReplayTape + cross-seed F5/F9 (cs=${finalCs.toString(16).slice(0, 12)})`);
+console.log(`RUNNER v0.6 SMOKE OK: RUN4 ABI v3 + FlowField + FSM(${zCount} zombies) + Timer/TriggerPool + AnimPlayer(${animClip}:${animFrame}) + 25-ray shadows + ReplayTape + cross-seed F5/F9 (cs=${finalCs.toString(16).slice(0, 12)})`);

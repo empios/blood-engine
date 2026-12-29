@@ -2,7 +2,7 @@ namespace sector_runner.game
 
 pub const SNAP_MAGIC: u32 = 0x52554E34 // "RUN4"
 pub const ABI_VERSION: u32 = 3
-pub const SAVE_VERSION: u32 = 2
+pub const SAVE_VERSION: u32 = 3
 
 pub const MAP_W: u32 = 24
 pub const MAP_H: u32 = 15
@@ -15,6 +15,29 @@ pub const TILE_AIRLOCK: u32 = 3
 
 pub const LAYER_WALL: u32 = 1
 pub const LAYER_ENEMY: u32 = 2
+pub const LAYER_PLAYER: u32 = 1
+
+// TriggerZone tags (Godot Area2D signals via engine.triggers)
+pub const TAG_EXIT: u32 = 1
+pub const TAG_ACID: u32 = 2
+
+// TimerPool tags (Godot Timer nodes via engine.timer)
+pub const TMR_FIRE_CD: u32 = 1
+pub const TMR_RELOAD: u32 = 2
+pub const TMR_ACID_CD: u32 = 3
+pub const TMR_HURT_FLASH: u32 = 4
+
+// Zombie AI FSM states & events (engine.fsm.StateMachine)
+pub const AI_IDLE: u32 = 0
+pub const AI_CHASE: u32 = 1
+pub const AI_ATTACK: u32 = 2
+pub const AI_STUN: u32 = 3
+
+pub const EVT_SPOT: u32 = 1
+pub const EVT_WINDUP: u32 = 2
+pub const EVT_HIT_STUN: u32 = 3
+pub const EVT_RECOVER: u32 = 4
+pub const EVT_STRIKE_DONE: u32 = 5
 
 pub const PLAYER_SIZE: f32 = 24.0
 pub const ZOMBIE_SIZE: f32 = 24.0
@@ -77,6 +100,16 @@ pub struct RunnerState {
     scene: engine.scene.SceneTree
     cam: engine.scene.Camera2D
     tweens: engine.tween.TweenPool
+    timers: engine.timer.TimerPool
+    triggers: engine.triggers.TriggerPool
+    h_fire_cd: engine.handles.Handle
+    h_reload: engine.handles.Handle
+    h_acid_cd: engine.handles.Handle
+    h_hurt: engine.handles.Handle
+    h_exit_zone: engine.handles.Handle
+    flow: engine.path.FlowField
+    flow_px: i32
+    flow_py: i32
     fx: engine.fx.FxState
     // Player
     px: f32
@@ -97,6 +130,7 @@ pub struct RunnerState {
     exit_cy: i32
     // Entities
     zombies: Vec<Zombie>
+    zombie_fsms: Vec<engine.fsm.StateMachine>
     pickups: Vec<Pickup>
     tracer: Tracer
     cone_x: Vec<f32>
@@ -116,6 +150,41 @@ priv fn make_zombie(tm: engine.tilemap.TileMap2D, cx: i32, cy: i32, kind: u8) ->
     Zombie {
         active: true, kind, alerted: false, x: wx, y: wy, hp, max_hp: hp, speed: spd, hit_flash: 0.0, dmg_cd: 0.0
     }
+}
+
+priv fn make_zombie_fsm(initial_state: u32) -> engine.fsm.StateMachine {
+    let safe_state = if initial_state <= AI_STUN { initial_state } else { AI_IDLE }
+    let sm = engine.fsm.StateMachine.new(safe_state, 8)
+    sm.add_transition(AI_IDLE, EVT_SPOT, AI_CHASE, 0.0)
+    sm.add_transition(AI_IDLE, EVT_HIT_STUN, AI_STUN, 0.0)
+    sm.add_transition(AI_CHASE, EVT_WINDUP, AI_ATTACK, 0.12)
+    sm.add_transition(AI_CHASE, EVT_HIT_STUN, AI_STUN, 0.0)
+    sm.add_transition(AI_ATTACK, EVT_STRIKE_DONE, AI_CHASE, 0.28)
+    sm.add_transition(AI_ATTACK, EVT_HIT_STUN, AI_STUN, 0.0)
+    sm.add_transition(AI_STUN, EVT_RECOVER, AI_CHASE, 0.24)
+    sm
+}
+
+priv fn arm_timer(mut tp: engine.timer.TimerPool, h: engine.handles.Handle, tag: u32, dur: f32) -> engine.handles.Handle {
+    if h.is_valid() {
+        let _ = tp.cancel(h)
+    }
+    tp.start(tag, dur, .OneShot)
+}
+
+priv fn build_level_triggers(tm: engine.tilemap.TileMap2D, exit_cx: i32, exit_cy: i32) -> (engine.triggers.TriggerPool, engine.handles.Handle) {
+    let tp = engine.triggers.TriggerPool.new(32, 32)
+    let ex_r = engine.physics.Rect2.new(exit_cx.to_f32() * TILE_SIZE + 4.0, exit_cy.to_f32() * TILE_SIZE + 4.0, TILE_SIZE - 8.0, TILE_SIZE - 8.0)
+    let h_exit = tp.add_zone(ex_r, LAYER_PLAYER, LAYER_PLAYER, TAG_EXIT)
+    for ty in 0..MAP_H.to_i32() {
+        for tx in 0..MAP_W.to_i32() {
+            if tm.get_tile(tx, ty) == TILE_ACID {
+                let ar = engine.physics.Rect2.new(tx.to_f32() * TILE_SIZE + 6.0, ty.to_f32() * TILE_SIZE + 6.0, TILE_SIZE - 12.0, TILE_SIZE - 12.0)
+                let _ = tp.add_zone(ar, LAYER_PLAYER, LAYER_PLAYER, TAG_ACID)
+            }
+        }
+    }
+    (tp, h_exit)
 }
 
 priv fn player_clip_def(clip_id: u8) -> engine.anim.AnimClip {
@@ -144,17 +213,21 @@ pub fn new_game(seed: u64) -> RunnerState {
 
     let scene = engine.scene.SceneTree.new(48)
     let tweens = engine.tween.TweenPool.new(24)
+    let timers = engine.timer.TimerPool.new(8)
+    let (triggers, h_exit_zone) = build_level_triggers(tm, exit_cx, exit_cy)
     let fx = engine.fx.FxState.new(seed, 96)
     fx.set_ambient_anchor(576.0, 360.0, 300.0)
     let cam = engine.scene.Camera2D.new(1280.0, 720.0)
     let (scx, scy) = rooms[0].center()
     let (px, py) = tm.cell_center(scx, scy)
+    let flow = engine.path.FlowField.build(tm, scx, scy, 60, true)
     cam.set_target(px, py, 1.0)
     cam.set_zoom(1.24)
     cam.clamp_to_world(0.0, 0.0, MAP_W.to_f32() * TILE_SIZE, MAP_H.to_f32() * TILE_SIZE)
 
     let rn = rooms.len()
     let zombies = Vec.with_capacity<Zombie>(16)
+    let zombie_fsms = Vec.with_capacity<engine.fsm.StateMachine>(16)
     // Spread 8 zombies cleanly across rooms 1..last (never on player spawn room 0!)
     for k in 0..8 {
         let ridx: u64 = if rn <= 2 { rn - 1 } else { 1 + (k % (rn - 1)) }
@@ -166,6 +239,7 @@ pub fn new_game(seed: u64) -> RunnerState {
         let zy = if !tm.is_solid(rx + ox, ry + oy) { ry + oy } else { ry }
         let zkind: u8 = if k == 5 { 2 } else if (k % 3) == 1 { 1 } else { 0 }
         zombies.push(make_zombie(tm, zx, zy, zkind))
+        zombie_fsms.push(make_zombie_fsm(AI_IDLE))
     }
 
     let pickups = Vec.with_capacity<Pickup>(8)
@@ -188,10 +262,18 @@ pub fn new_game(seed: u64) -> RunnerState {
 
     let _ = scene.spawn(scene.root, .Sprite2D, engine.scene.Transform2D.at(px, py), 1, 20, 1)
     RunnerState {
-        seed, rng, phase: 0, tick_count: 0, map: tm, colliders: cp, scene, cam, tweens, fx
+        seed, rng, phase: 0, tick_count: 0, map: tm, colliders: cp, scene, cam, tweens
+        timers, triggers
+        h_fire_cd: engine.handles.Handle.invalid()
+        h_reload: engine.handles.Handle.invalid()
+        h_acid_cd: engine.handles.Handle.invalid()
+        h_hurt: engine.handles.Handle.invalid()
+        h_exit_zone
+        flow, flow_px: scx, flow_py: scy
+        fx
         px, py, aim_rad: 0.0, hp: MAX_HP, ammo: MAX_AMMO, reload_timer: 0.0, fire_cd: 0.0, acid_cd: 0.0
         hurt_flash: 0.0, score: 0, kills: 0, cores_collected: 0, wave: 1, exit_open: false, exit_cx, exit_cy
-        zombies, pickups
+        zombies, zombie_fsms, pickups
         tracer: Tracer { active: false, x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0, ttl: 0.0 }
         cone_x: Vec.with_capacity<f32>(32)
         cone_y: Vec.with_capacity<f32>(32)
@@ -204,14 +286,16 @@ pub fn new_game(seed: u64) -> RunnerState {
 }
 
 pub fn fire_shot(mut g: RunnerState, mut eb: engine.events.EventBuffer) {
-    if g.phase != 1 || g.fire_cd > 0.0 || g.reload_timer > 0.0 { return }
+    if g.phase != 1 || g.timers.is_active(g.h_fire_cd) || g.timers.is_active(g.h_reload) { return }
     if g.ammo == 0 {
-        g.reload_timer = 1.0
+        g.h_reload = arm_timer(mut g.timers, g.h_reload, TMR_RELOAD, 1.0)
+        g.reload_timer = g.timers.remaining(g.h_reload)
         eb.push_audio(CUE_EMPTY, 0.7, 0.0)
         return
     }
     g.ammo = g.ammo - 1
-    g.fire_cd = 0.18
+    g.h_fire_cd = arm_timer(mut g.timers, g.h_fire_cd, TMR_FIRE_CD, 0.18)
+    g.fire_cd = g.timers.remaining(g.h_fire_cd)
     let dx = engine.fx.fast_cos(g.aim_rad)
     let dy = engine.fx.fast_sin(g.aim_rad)
     let max_d: f32 = 420.0
@@ -257,6 +341,9 @@ pub fn fire_shot(mut g: RunnerState, mut eb: engine.events.EventBuffer) {
             g.kills = g.kills + 1
             g.score = g.score + (if z.kind == 2 { 300 } else if z.kind == 1 { 150 } else { 100 })
             g.fx.spawn_burst(z.x, z.y, 18, 6, 160.0, 4.8)
+        } else if zi < g.zombie_fsms.len() {
+            // Interrupt lunge/chase with tactical stagger via StateMachine!
+            let _ = g.zombie_fsms[zi].send(EVT_HIT_STUN)
         }
         g.zombies[zi] = z
     } else {
@@ -264,7 +351,8 @@ pub fn fire_shot(mut g: RunnerState, mut eb: engine.events.EventBuffer) {
     }
 
     if g.ammo == 0 {
-        g.reload_timer = 1.0
+        g.h_reload = arm_timer(mut g.timers, g.h_reload, TMR_RELOAD, 1.0)
+        g.reload_timer = g.timers.remaining(g.h_reload)
     }
 }
 
@@ -283,19 +371,24 @@ pub fn step_tick(mut g: RunnerState, input_mask: u32, aim_mrad: i32, dt_ms: u32,
     }
 
     let _ = g.tweens.step(dt)
+    let _ = g.timers.step(dt)
     g.fx.advance(dt, g.hp <= 30)
 
-    if g.fire_cd > dt { g.fire_cd = g.fire_cd - dt } else { g.fire_cd = 0.0 }
-    if g.acid_cd > dt { g.acid_cd = g.acid_cd - dt } else { g.acid_cd = 0.0 }
-    if g.hurt_flash > dt { g.hurt_flash = g.hurt_flash - dt } else { g.hurt_flash = 0.0 }
     if g.tracer.active {
         if g.tracer.ttl > dt { g.tracer.ttl = g.tracer.ttl - dt } else { g.tracer.active = false }
     }
-    if g.reload_timer > 0.0 {
-        if g.reload_timer > dt { g.reload_timer = g.reload_timer - dt } else { g.reload_timer = 0.0; g.ammo = MAX_AMMO }
-    } else if (input_mask & 32) != 0 && g.ammo < MAX_AMMO {
-        g.reload_timer = 0.85
+    if g.timers.just_finished(g.h_reload) {
+        g.ammo = MAX_AMMO
+        let _ = g.timers.cancel(g.h_reload)
+        g.h_reload = engine.handles.Handle.invalid()
+    } else if !g.timers.is_active(g.h_reload) && (input_mask & 32) != 0 && g.ammo < MAX_AMMO {
+        g.h_reload = arm_timer(mut g.timers, g.h_reload, TMR_RELOAD, 0.85)
     }
+
+    g.fire_cd = g.timers.remaining(g.h_fire_cd)
+    g.acid_cd = g.timers.remaining(g.h_acid_cd)
+    g.hurt_flash = g.timers.remaining(g.h_hurt)
+    g.reload_timer = g.timers.remaining(g.h_reload)
 
     // Player movement with TileMap2D sliding collision!
     let mx: f32 = 0.0
@@ -318,15 +411,42 @@ pub fn step_tick(mut g: RunnerState, input_mask: u32, aim_mrad: i32, dt_ms: u32,
         fire_shot(mut g, mut eb)
     }
 
-    // Check acid hazard & pickups
+    // Update Area2D TriggerPool edge signals for airlock & acid vats!
+    let p_rect = engine.physics.Rect2.new(g.px - PLAYER_SIZE * 0.5, g.py - PLAYER_SIZE * 0.5, PLAYER_SIZE, PLAYER_SIZE)
+    g.triggers.begin_frame()
+    g.triggers.probe_actor(0, p_rect, LAYER_PLAYER)
+    let trig_n = g.triggers.end_frame()
+    let entered_acid = false
+    for ti in 0..trig_n.to_u64() {
+        if g.triggers.event_at(ti) is .Some(ev) {
+            if ev.kind == .Entered {
+                if ev.zone_tag == TAG_EXIT && !g.exit_open {
+                    eb.push_audio(CUE_EMPTY, 0.65, 0.0)
+                } else if ev.zone_tag == TAG_ACID {
+                    entered_acid = true
+                }
+            }
+        }
+    }
+
+    // Check acid hazard via TriggerZone + tile fallback
     let (pcx, pcy) = g.map.world_to_cell(g.px, g.py)
-    if g.map.is_hazard(pcx, pcy) && g.acid_cd <= 0.0 {
+    if (g.map.is_hazard(pcx, pcy) || entered_acid) && !g.timers.is_active(g.h_acid_cd) {
         g.hp = if g.hp > 8 { g.hp - 8 } else { 0 }
-        g.acid_cd = 0.55
-        g.hurt_flash = 0.25
+        g.h_acid_cd = arm_timer(mut g.timers, g.h_acid_cd, TMR_ACID_CD, 0.55)
+        g.h_hurt = arm_timer(mut g.timers, g.h_hurt, TMR_HURT_FLASH, 0.25)
+        g.acid_cd = g.timers.remaining(g.h_acid_cd)
+        g.hurt_flash = g.timers.remaining(g.h_hurt)
         g.fx.trigger_shake(6.0)
         g.fx.spawn_burst(g.px, g.py, 10, 6, 120.0, 3.8)
         eb.push_audio(CUE_ACID, 0.85, 0.0)
+    }
+
+    // Rebuild shared weighted Dijkstra FlowField only when player crosses into a new tile!
+    if pcx != g.flow_px || pcy != g.flow_py {
+        g.flow = engine.path.FlowField.build(g.map, pcx, pcy, 60, true)
+        g.flow_px = pcx
+        g.flow_py = pcy
     }
 
     for i in 0..g.pickups.len() {
@@ -348,6 +468,7 @@ pub fn step_tick(mut g: RunnerState, input_mask: u32, aim_mrad: i32, dt_ms: u32,
                 spawned.alerted = true
                 if g.zombies.len() < 16 {
                     g.zombies.push(spawned)
+                    g.zombie_fsms.push(make_zombie_fsm(AI_CHASE))
                 }
                 let (sgain, span) = engine.spatial.audio_2d(g.px, g.py, spawned.x, spawned.y, 900.0)
                 eb.push_audio(CUE_ACID, if sgain < 0.2 { 0.2 } else { sgain }, span)
@@ -363,40 +484,55 @@ pub fn step_tick(mut g: RunnerState, input_mask: u32, aim_mrad: i32, dt_ms: u32,
         }
     }
 
-    // Extraction victory!
-    if g.exit_open && pcx == g.exit_cx && pcy == g.exit_cy {
+    // Extraction victory via Area2D TriggerZone!
+    if g.exit_open && g.triggers.is_actor_inside(g.h_exit_zone, 0) {
         g.phase = 2
         g.score = g.score + 500
         eb.push_audio(CUE_VICTORY, 1.0, 0.0)
         return
     }
 
-    // Zombies: Bresenham LOS alerts them; BFS routes around walls; separation keeps swarms spread out!
+    // Zombies: StateMachine (Idle/Chase/Attack/Stun) + weighted FlowField (acid-avoiding) + separation!
     for i in 0..g.zombies.len() {
         let z = g.zombies[i]
         if !z.active { continue }
         if z.hit_flash > dt { z.hit_flash = z.hit_flash - dt } else { z.hit_flash = 0.0 }
         if z.dmg_cd > dt { z.dmg_cd = z.dmg_cd - dt } else { z.dmg_cd = 0.0 }
 
+        g.zombie_fsms[i].tick(dt)
         let (zcx, zcy) = g.map.world_to_cell(z.x, z.y)
         let ddx = g.px - z.x
         let ddy = g.py - z.y
         let dist_sq = ddx * ddx + ddy * ddy
-        if dist_sq < 320.0 * 320.0 && g.map.has_line_of_sight(zcx, zcy, pcx, pcy) {
-            z.alerted = true
-        }
+        let st = g.zombie_fsms[i].current_state()
 
-        if z.alerted {
+        if st == AI_IDLE {
+            if dist_sq < 320.0 * 320.0 && g.map.has_line_of_sight(zcx, zcy, pcx, pcy) {
+                let _ = g.zombie_fsms[i].send(EVT_SPOT)
+            }
+        } else if st == AI_STUN {
+            // Brief knockback recoil while staggered
+            let d = std.f32.sqrt(if dist_sq < 1.0 { 1.0 } else { dist_sq })
+            let zbox = engine.physics.Rect2.new(z.x - ZOMBIE_SIZE * 0.5, z.y - ZOMBIE_SIZE * 0.5, ZOMBIE_SIZE, ZOMBIE_SIZE)
+            let moved = g.map.move_and_slide(zbox, -(ddx / d) * z.speed * 0.25 * dt, -(ddy / d) * z.speed * 0.25 * dt)
+            z.x = moved.x + ZOMBIE_SIZE * 0.5
+            z.y = moved.y + ZOMBIE_SIZE * 0.5
+            let _ = g.zombie_fsms[i].send(EVT_RECOVER)
+        } else if st == AI_CHASE {
             let move_x: f32 = 0.0
             let move_y: f32 = 0.0
-            if g.map.has_line_of_sight(zcx, zcy, pcx, pcy) {
+            if dist_sq <= 52.0 * 52.0 && g.map.has_line_of_sight(zcx, zcy, pcx, pcy) {
                 let d = std.f32.sqrt(if dist_sq < 1.0 { 1.0 } else { dist_sq })
                 move_x = ddx / d
                 move_y = ddy / d
-            } else if g.map.next_step_toward(zcx, zcy, pcx, pcy) is .Some((nx, ny)) {
-                let (wx, wy) = g.map.cell_center(nx, ny)
-                let bx = wx - z.x
-                let by = wy - z.y
+            } else if g.flow.next_step(zcx, zcy) is .Some((nx, ny)) {
+                let (tx, ty) = if nx == pcx && ny == pcy {
+                    (g.px, g.py)
+                } else {
+                    g.map.cell_center(nx, ny)
+                }
+                let bx = tx - z.x
+                let by = ty - z.y
                 let bd = std.f32.sqrt(if bx * bx + by * by < 1.0 { 1.0 } else { bx * bx + by * by })
                 move_x = bx / bd
                 move_y = by / bd
@@ -412,21 +548,39 @@ pub fn step_tick(mut g: RunnerState, input_mask: u32, aim_mrad: i32, dt_ms: u32,
             let moved = g.map.move_and_slide(zbox, move_x * z.speed * dt, move_y * z.speed * dt)
             z.x = moved.x + ZOMBIE_SIZE * 0.5
             z.y = moved.y + ZOMBIE_SIZE * 0.5
-        }
 
-        let cdx = g.px - z.x
-        let cdy = g.py - z.y
-        if cdx * cdx + cdy * cdy <= 24.0 * 24.0 && z.dmg_cd <= 0.0 {
-            let dmg: u32 = if z.kind == 2 { 18 } else { 11 }
-            g.hp = if g.hp > dmg { g.hp - dmg } else { 0 }
-            z.dmg_cd = 0.75
-            g.hurt_flash = 0.3
-            g.fx.trigger_shake(9.0)
-            g.fx.spawn_burst(g.px, g.py, 14, 3, 180.0, 4.4)
-            let (hgain, hpan) = engine.spatial.audio_2d(g.px, g.py, z.x, z.y, 400.0)
-            eb.push_audio(CUE_HIT, if hgain < 0.7 { 0.7 } else { hgain }, hpan)
-            if g.hp <= 30 && g.hp > 0 { eb.push_audio(CUE_HEARTBEAT, 0.9, g.hp.to_f32()) }
+            let cdx = g.px - z.x
+            let cdy = g.py - z.y
+            if cdx * cdx + cdy * cdy <= 34.0 * 34.0 && z.dmg_cd <= 0.0 {
+                let _ = g.zombie_fsms[i].send(EVT_WINDUP)
+            }
+        } else if st == AI_ATTACK {
+            // Telegraphed windup lunge before strike resolves
+            let d = std.f32.sqrt(if dist_sq < 1.0 { 1.0 } else { dist_sq })
+            let zbox = engine.physics.Rect2.new(z.x - ZOMBIE_SIZE * 0.5, z.y - ZOMBIE_SIZE * 0.5, ZOMBIE_SIZE, ZOMBIE_SIZE)
+            let moved = g.map.move_and_slide(zbox, (ddx / d) * z.speed * 0.35 * dt, (ddy / d) * z.speed * 0.35 * dt)
+            z.x = moved.x + ZOMBIE_SIZE * 0.5
+            z.y = moved.y + ZOMBIE_SIZE * 0.5
+
+            if g.zombie_fsms[i].can_send(EVT_STRIKE_DONE) {
+                let cdx = g.px - z.x
+                let cdy = g.py - z.y
+                if cdx * cdx + cdy * cdy <= 38.0 * 38.0 {
+                    let dmg: u32 = if z.kind == 2 { 18 } else { 11 }
+                    g.hp = if g.hp > dmg { g.hp - dmg } else { 0 }
+                    z.dmg_cd = 0.65
+                    g.h_hurt = arm_timer(mut g.timers, g.h_hurt, TMR_HURT_FLASH, 0.30)
+                    g.hurt_flash = g.timers.remaining(g.h_hurt)
+                    g.fx.trigger_shake(9.0)
+                    g.fx.spawn_burst(g.px, g.py, 14, 3, 180.0, 4.4)
+                    let (hgain, hpan) = engine.spatial.audio_2d(g.px, g.py, z.x, z.y, 400.0)
+                    eb.push_audio(CUE_HIT, if hgain < 0.7 { 0.7 } else { hgain }, hpan)
+                    if g.hp <= 30 && g.hp > 0 { eb.push_audio(CUE_HEARTBEAT, 0.9, g.hp.to_f32()) }
+                }
+                let _ = g.zombie_fsms[i].send(EVT_STRIKE_DONE)
+            }
         }
+        z.alerted = g.zombie_fsms[i].current_state() != AI_IDLE
         g.zombies[i] = z
     }
 
@@ -468,10 +622,13 @@ pub fn save_checkpoint(g: RunnerState, mut sb: engine.save.SaveBuf) {
     sb.write_bool(g.exit_open)
 
     sb.write_u32(g.zombies.len().to_u32())
-    for z in g.zombies {
+    for i in 0..g.zombies.len() {
+        let z = g.zombies[i]
+        let z_state: u32 = if i < g.zombie_fsms.len() { g.zombie_fsms[i].current_state() } else { AI_IDLE }
         sb.write_bool(z.active)
         sb.write_u32(z.kind.to_u32())
         sb.write_bool(z.alerted)
+        sb.write_u32(z_state)
         sb.write_f32(z.x)
         sb.write_f32(z.y)
         sb.write_u32(z.hp)
@@ -507,16 +664,19 @@ pub fn load_checkpoint(mut g: RunnerState, sb: engine.save.SaveBuf) -> bool {
     if zc > 16 { return false }
 
     let restored_z: Vec<Zombie> = Vec.with_capacity<Zombie>(16)
+    let restored_fsms: Vec<engine.fsm.StateMachine> = Vec.with_capacity<engine.fsm.StateMachine>(16)
     for _ in 0..zc {
         let .Some(active) = r.read_bool(sb) else { return false }
         let .Some(kind_u) = r.read_u32(sb) else { return false }
         let .Some(alerted) = r.read_bool(sb) else { return false }
+        let .Some(z_state) = r.read_u32(sb) else { return false }
         let .Some(zx) = r.read_f32(sb) else { return false }
         let .Some(zy) = r.read_f32(sb) else { return false }
         let .Some(zhp) = r.read_u32(sb) else { return false }
         let .Some(zmax) = r.read_u32(sb) else { return false }
         let .Some(zspd) = r.read_f32(sb) else { return false }
         restored_z.push(Zombie { active, kind: kind_u.to_u8(), alerted, x: zx, y: zy, hp: zhp, max_hp: zmax, speed: zspd, hit_flash: 0.0, dmg_cd: 0.0 })
+        restored_fsms.push(make_zombie_fsm(z_state))
     }
 
     let .Some(pc) = r.read_u32(sb) else { return false }
@@ -531,6 +691,7 @@ pub fn load_checkpoint(mut g: RunnerState, sb: engine.save.SaveBuf) -> bool {
     let new_seed = seed_lo.to_u64() | (seed_hi.to_u64() << 32)
     if new_seed != g.seed {
         let (tm, cp, rooms, exit_cx, exit_cy) = build_procedural_level(new_seed)
+        let (triggers, h_exit_zone) = build_level_triggers(tm, exit_cx, exit_cy)
         let rn = rooms.len()
         let interior_n: u64 = if rn > 2 { rn - 2 } else { 1 }
         for c in 0..3 {
@@ -561,6 +722,8 @@ pub fn load_checkpoint(mut g: RunnerState, sb: engine.save.SaveBuf) -> bool {
         }
         g.map = tm
         g.colliders = cp
+        g.triggers = triggers
+        g.h_exit_zone = h_exit_zone
         g.exit_cx = exit_cx
         g.exit_cy = exit_cy
         g.reinforce_cx = exit_cx
@@ -581,6 +744,20 @@ pub fn load_checkpoint(mut g: RunnerState, sb: engine.save.SaveBuf) -> bool {
     g.wave = wave
     g.exit_open = exit_open
     g.zombies = restored_z
+    g.zombie_fsms = restored_fsms
+    let (pcx, pcy) = g.map.world_to_cell(px, py)
+    g.flow = engine.path.FlowField.build(g.map, pcx, pcy, 60, true)
+    g.flow_px = pcx
+    g.flow_py = pcy
+    g.timers = engine.timer.TimerPool.new(8)
+    g.h_fire_cd = engine.handles.Handle.invalid()
+    g.h_reload = engine.handles.Handle.invalid()
+    g.h_acid_cd = engine.handles.Handle.invalid()
+    g.h_hurt = engine.handles.Handle.invalid()
+    g.fire_cd = 0.0
+    g.acid_cd = 0.0
+    g.hurt_flash = 0.0
+    g.reload_timer = 0.0
     g.cam.set_target(px, py, 1.0)
     g.cam.clamp_to_world(0.0, 0.0, MAP_W.to_f32() * TILE_SIZE, MAP_H.to_f32() * TILE_SIZE)
     true
@@ -595,8 +772,10 @@ pub fn checksum(g: RunnerState) -> u64 {
     h.u32(std.f32.to_bits(g.py))
     h.u32(g.hp); h.u32(g.ammo); h.u32(g.score); h.u32(g.kills); h.u32(g.cores_collected); h.u32(g.wave)
     h.bool(g.exit_open)
-    for z in g.zombies {
-        h.bool(z.active); h.u32(z.hp); h.u32(std.f32.to_bits(z.x)); h.u32(std.f32.to_bits(z.y))
+    for i in 0..g.zombies.len() {
+        let z = g.zombies[i]
+        let ai_state: u32 = if i < g.zombie_fsms.len() { g.zombie_fsms[i].current_state() } else { AI_IDLE }
+        h.bool(z.active); h.u32(z.hp); h.u32(ai_state); h.u32(std.f32.to_bits(z.x)); h.u32(std.f32.to_bits(z.y))
     }
     h.finish()
 }
@@ -648,10 +827,12 @@ pub fn encode_snapshot(mut g: RunnerState, mut out: engine.snapshot.SnapshotBuf)
         }
     }
 
-    // Zombies
+    // Zombies (bits 0=active, 1=alerted, 2..3=kind, 4..5=FSM state: 0=Idle,1=Chase,2=Attack,3=Stun)
     out.push_u32(g.zombies.len().to_u32())
-    for z in g.zombies {
-        let flags: u32 = (if z.active { 1 } else { 0 }) | (if z.alerted { 2 } else { 0 }) | (z.kind.to_u32() << 2)
+    for i in 0..g.zombies.len() {
+        let z = g.zombies[i]
+        let ai_state: u32 = if i < g.zombie_fsms.len() { g.zombie_fsms[i].current_state() & 3 } else { AI_IDLE }
+        let flags: u32 = (if z.active { 1 } else { 0 }) | (if z.alerted { 2 } else { 0 }) | (z.kind.to_u32() << 2) | (ai_state << 4)
         out.push_u32(flags)
         out.push_f32(z.x)
         out.push_f32(z.y)

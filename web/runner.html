@@ -54,17 +54,17 @@
 
         <div id="overlay-controls" class="bsl-overlay" aria-live="polite">
           <div id="title-panel" class="bsl-panel" hidden>
-            <p class="bsl-eyebrow">REAL-TIME 60 HZ · PROCEDURALNE BUNKRY · ANIMPLAYER · RAYCAST SHADOWS</p>
+            <p class="bsl-eyebrow">REAL-TIME 60 HZ · FLOWFIELD AI · FSM · TIMER &amp; TRIGGER POOL</p>
             <h2>BUNKIER 2D</h2>
             <p class="bsl-copy">
               Każde ziarno generuje <strong>nowy połączony bunkier</strong> w czystym Blood (<code>engine.procgen</code>).
               Skompletuj <strong>3 bio-rdzenie</strong> (każdy uruchamia falę posiłków!) i ucieknij przez <strong>śluzę ewakuacyjną</strong> po prawej.
             </p>
             <div class="bsl-rules-grid">
-              <div class="bsl-rule-cell ap"><strong>WASD / Strzałki</strong>: płynny ruch z <code>move_and_slide</code> i <code>AnimPlayer</code>.</div>
-              <div class="bsl-rule-cell fire"><strong>Mysz + LPM / Spacja</strong>: raycast <code>ColliderPool</code> i cienie 25 promieni.</div>
-              <div class="bsl-rule-cell bio"><strong>Proceduralne pokoje + Stereo Audio</strong>: BFS, separacja i korytarze 2-polowe.</div>
-              <div class="bsl-rule-cell alert"><strong>[F5]/[F9] SaveBuf</strong>: zapis binarny FNV-1a z odbudową mapy po seedzie.</div>
+              <div class="bsl-rule-cell ap"><strong>WASD / Strzałki</strong>: płynny ruch z <code>move_and_slide</code>, <code>AnimPlayer</code> i <code>TimerPool</code>.</div>
+              <div class="bsl-rule-cell fire"><strong>Mysz + LPM / Spacja</strong>: raycast <code>ColliderPool</code>, cienie 25 promieni i <strong>stagger FSM</strong>.</div>
+              <div class="bsl-rule-cell bio"><strong>FlowField AI + TriggerPool</strong>: zombie omijają kwas i sygnalizują atak; strefy <code>Area2D</code>.</div>
+              <div class="bsl-rule-cell alert"><strong>[F5]/[F9] SaveBuf</strong>: zapis binarny FNV-1a z odbudową mapy, AI i stref po seedzie.</div>
             </div>
             <div class="bsl-actions">
               <button id="btn-start" type="button" class="bsl-btn bsl-btn-primary">Wejdź do bunkra</button>

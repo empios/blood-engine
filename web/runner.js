@@ -292,6 +292,7 @@ class SectorRunnerHost {
         active: (fl & 1) !== 0,
         alerted: (fl & 2) !== 0,
         kind: (fl >>> 2) & 3,
+        aiState: (fl >>> 4) & 3,
         x: f[off + 1],
         y: f[off + 2],
         hp: u[off + 3] >>> 0,
@@ -601,55 +602,57 @@ class SectorRunnerHost {
     // 7.5 Drifting quarantine spores & cinematic vignette (keeps HUD razor crisp on top)
     drawWorldAtmosphere(ctx, W, H, nowMs);
 
-    // 8. Screen-space diegetic HUD powered by BloodCanvasUI v3.0 (BSL-4 RIG + ECG + radar minimap)
-    const cui = this.cui;
-    const th = cui.theme;
-    const hpCol = s.hp <= 30 ? th.danger : s.hp <= 60 ? th.warn : th.ok;
-    cui.panel(ctx, 16, 16, 356, 146, { header: "OPERATOR // RIG-04" });
-    cui.bar(ctx, 30, 48, 326, 28, s.hp / 100, hpCol, {
-      label: "Zdrowie operatywy",
-      valueText: `${s.hp} / 100`,
-      icon: "hp",
-      segments: 20,
-    });
-    cui.ecg(ctx, 30, 82, 198, 28, nowMs, s.hp / 100, hpCol);
-    cui.badge(ctx, 238, 86, s.hp <= 30 ? "KRYTYCZNY" : s.hp <= 60 ? "UWAGA" : "STABILNY", hpCol);
-    cui.ledStrip(ctx, 30, 120, 152, 11, s.reload > 0 ? 0 : s.ammo, 8, s.reload > 0 ? th.warn : th.accent);
-    ctx.font = `600 11px ${FONT_MONO}`;
-    ctx.textAlign = "right";
-    ctx.fillStyle = s.reload > 0 ? th.warn : th.muted;
-    ctx.fillText(s.reload > 0 ? "PRZEŁADOWANIE…" : `AMMO ${s.ammo}/8`, 356, 129.5);
-    ctx.textAlign = "left";
-    ctx.fillStyle = th.text;
-    ctx.fillText(`RDZENIE ${s.cores}/3 · FALA ${s.wave}`, 30, 150);
-    ctx.textAlign = "right";
-    ctx.fillStyle = th.muted;
-    ctx.fillText(`WYNIK ${s.score}`, 356, 150);
-
-    // Integrated radar minimap (bottom-right) with docked bezel header & live sweep cone
-    let ex = s.mapW - 2;
-    let ey = Math.floor(s.mapH * 0.5);
-    for (let i = 0; i < s.tiles.length; i++) {
-      if ((s.tiles[i] & 0xf) === 3) {
-        ex = i % s.mapW;
-        ey = Math.floor(i / s.mapW);
-        break;
-      }
-    }
-    cui.minimap(ctx, W - 208, H - 150, 192, 134, s.tiles, s.mapW, s.mapH, s.px / ts, s.py / ts, ex, ey, s.exitOpen, {
-      title: s.exitOpen ? "ŚLUZA OTWARTA" : "MINIMAPA // S01",
-      sweepTime: nowMs,
-    });
-
-    if (this.toastTimer > 0 && this.toastText) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, this.toastTimer);
-      cui.panel(ctx, W - 276, 16, 260, 40, { chamfer: 6, accentBorder: th.accent });
-      ctx.font = `600 11.5px ${FONT_MONO}`;
-      ctx.textAlign = "center";
+    // 8. Screen-space diegetic HUD powered by BloodCanvasUI v3.0 (hidden on title screen to keep #title-panel unobstructed)
+    if (s.phase !== 0) {
+      const cui = this.cui;
+      const th = cui.theme;
+      const hpCol = s.hp <= 30 ? th.danger : s.hp <= 60 ? th.warn : th.ok;
+      cui.panel(ctx, 16, 16, 356, 146, { header: "OPERATOR // RIG-04" });
+      cui.bar(ctx, 30, 48, 326, 28, s.hp / 100, hpCol, {
+        label: "Zdrowie operatywy",
+        valueText: `${s.hp} / 100`,
+        icon: "hp",
+        segments: 20,
+      });
+      cui.ecg(ctx, 30, 82, 198, 28, nowMs, s.hp / 100, hpCol);
+      cui.badge(ctx, 238, 86, s.hp <= 30 ? "KRYTYCZNY" : s.hp <= 60 ? "UWAGA" : "STABILNY", hpCol);
+      cui.ledStrip(ctx, 30, 120, 152, 11, s.reload > 0 ? 0 : s.ammo, 8, s.reload > 0 ? th.warn : th.accent);
+      ctx.font = `600 11px ${FONT_MONO}`;
+      ctx.textAlign = "right";
+      ctx.fillStyle = s.reload > 0 ? th.warn : th.muted;
+      ctx.fillText(s.reload > 0 ? "PRZEŁADOWANIE…" : `AMMO ${s.ammo}/8`, 356, 129.5);
+      ctx.textAlign = "left";
       ctx.fillStyle = th.text;
-      ctx.fillText(this.toastText.toUpperCase(), W - 146, 40);
-      ctx.restore();
+      ctx.fillText(`RDZENIE ${s.cores}/3 · FALA ${s.wave}`, 30, 150);
+      ctx.textAlign = "right";
+      ctx.fillStyle = th.muted;
+      ctx.fillText(`WYNIK ${s.score}`, 356, 150);
+
+      // Integrated radar minimap (bottom-right) with docked bezel header & live sweep cone
+      let ex = s.mapW - 2;
+      let ey = Math.floor(s.mapH * 0.5);
+      for (let i = 0; i < s.tiles.length; i++) {
+        if ((s.tiles[i] & 0xf) === 3) {
+          ex = i % s.mapW;
+          ey = Math.floor(i / s.mapW);
+          break;
+        }
+      }
+      cui.minimap(ctx, W - 208, H - 150, 192, 134, s.tiles, s.mapW, s.mapH, s.px / ts, s.py / ts, ex, ey, s.exitOpen, {
+        title: s.exitOpen ? "ŚLUZA OTWARTA" : "MINIMAPA // S01",
+        sweepTime: nowMs,
+      });
+
+      if (this.toastTimer > 0 && this.toastText) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.toastTimer);
+        cui.panel(ctx, W - 276, 16, 260, 40, { chamfer: 6, accentBorder: th.accent });
+        ctx.font = `600 11.5px ${FONT_MONO}`;
+        ctx.textAlign = "center";
+        ctx.fillStyle = th.text;
+        ctx.fillText(this.toastText.toUpperCase(), W - 146, 40);
+        ctx.restore();
+      }
     }
 
     if (s.hurtFlash > 0.01) {

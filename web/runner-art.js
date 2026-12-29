@@ -442,13 +442,39 @@ export function drawPickupSprite(ctx, pk, timeMs) {
 }
 
 export function drawZombieSprite(ctx, z, timeMs, idx) {
-  const shamble = Math.sin(timeMs * 0.008 + idx * 1.9);
+  const ai = z.aiState || 0;
+  const shamble = Math.sin(timeMs * (ai === 1 ? 0.011 : 0.008) + idx * 1.9);
   const scale = z.kind === 2 ? 1.28 : z.kind === 1 ? 1.0 : 0.96;
   const flash = z.hitFlash > 0;
+  const stunned = ai === 3;
+  const attacking = ai === 2;
   const dir = z.angle ?? shamble * 0.2;
+  const jitterX = stunned ? Math.sin(timeMs * 0.06 + idx) * 1.8 : 0;
 
   ctx.save();
-  ctx.translate(z.x, z.y);
+  ctx.translate(z.x + jitterX, z.y);
+
+  // FSM telegraph rings: ATTACK windup (amber/crimson) & STUN stagger (cyan/white)
+  if (attacking) {
+    const pulse = 0.5 + 0.5 * Math.sin(timeMs * 0.025);
+    ctx.strokeStyle = `rgba(255, 92, 72, ${0.55 + pulse * 0.4})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, (17 + pulse * 6) * scale, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 92, 72, 0.14)";
+    ctx.beginPath();
+    ctx.arc(0, 0, (17 + pulse * 6) * scale, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (stunned) {
+    ctx.strokeStyle = "rgba(148, 224, 240, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 17 * scale, timeMs * 0.01, timeMs * 0.01 + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   // Contact drop shadow
   ctx.fillStyle = "rgba(0,0,0,0.52)";
