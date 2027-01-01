@@ -3,6 +3,7 @@ namespace lab_3d.wasm
 pub struct Lab3dSession {
     state: lab_3d.game.Lab3dState
     snap_buf: engine.snapshot.SnapshotBuf
+    gpu_buf: engine.snapshot.SnapshotBuf
     mesh_buf: engine.snapshot.SnapshotBuf
 }
 
@@ -15,6 +16,7 @@ pub fn l3d_init(seed_lo: u32, seed_hi: u32) -> u64 {
     let sess = Lab3dSession {
         state: lab_3d.game.new_state(seed)
         snap_buf: engine.snapshot.SnapshotBuf.new(12650)
+        gpu_buf: engine.snapshot.SnapshotBuf.new(0)
         mesh_buf: engine.snapshot.SnapshotBuf.new(20000)
     }
     lab_3d.game.encode_snapshot(sess.state, mut sess.snap_buf)
@@ -155,3 +157,40 @@ pub fn l3d_sculpt_at(handle: u64, sx_px: u32, sy_px: u32, radius_cm: u32, place_
     } ?? 0
 }
 
+
+@export("l3d_gpu_mesh")
+pub fn l3d_gpu_mesh(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box_mut<Lab3dSession, u32>(handle) { mut s =>
+        let need = 3 + s.state.mesh.tri_colors.len() * 12
+        if dst.len < need { return need.to_u32() }
+        if !engine.gpu.encode_mesh(s.state.mesh, mut s.gpu_buf) { return 0 }
+        for i in 0..need { dst[i] = s.gpu_buf.get(i) }
+        need.to_u32()
+    } ?? 0
+}
+
+@export("l3d_gpu_camera")
+pub fn l3d_gpu_camera(handle: u64, mut dst: [u32]) -> u32 {
+    std.hot.try_with_box<Lab3dSession, u32>(handle) { s =>
+        if dst.len < 16 { return 0 }
+        let m = lab_3d.game.current_camera(s.state).view_proj()
+        if !engine.gpu.visible(s.state.mesh.bounds, m) { return 0 }
+        dst[0] = std.f32.to_bits(m.m00)
+        dst[1] = std.f32.to_bits(m.m10)
+        dst[2] = std.f32.to_bits(m.m20)
+        dst[3] = std.f32.to_bits(m.m30)
+        dst[4] = std.f32.to_bits(m.m01)
+        dst[5] = std.f32.to_bits(m.m11)
+        dst[6] = std.f32.to_bits(m.m21)
+        dst[7] = std.f32.to_bits(m.m31)
+        dst[8] = std.f32.to_bits(m.m02)
+        dst[9] = std.f32.to_bits(m.m12)
+        dst[10] = std.f32.to_bits(m.m22)
+        dst[11] = std.f32.to_bits(m.m32)
+        dst[12] = std.f32.to_bits(m.m03)
+        dst[13] = std.f32.to_bits(m.m13)
+        dst[14] = std.f32.to_bits(m.m23)
+        dst[15] = std.f32.to_bits(m.m33)
+        1
+    } ?? 0
+}

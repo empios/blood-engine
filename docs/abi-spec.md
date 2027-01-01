@@ -256,3 +256,9 @@ Magic: `0x424C4F44`, ABI: `1`. Zachowany dla wstecznej kompatybilności z [`web/
 - `0..43` (`44` słów): nagłówek stanu (`magic`, `abi`, `phase`, `encounter`, `turn`, `step_lo`, statystyki gracza/wroga, statusy, intencja, liczniki kart, `checksum_lo/hi`, `seed_lo/hi`).
 - `44..55` (`12` słów): FX (`time`, `shake_x`, `shake_y`, `candle_flicker`, `fog_offset`, `flash_kind`, `flash_alpha`, `banner_kind`, `banner_timer`, `enemy_bob`, `card_play_anim`, `card_play_kind`).
 - Następnie: `hand_len × 2` słów `(uid, kind)`, `reward_options_len` słów `kind`, `particle_count` (`<= 96`) + `particle_count × 5` słów (`Particle.SoA`).
+
+## G3D1 v1 — geometria GPU
+
+Lab 3D eksportuje l3d_gpu_mesh(handle, ptr, capacity) w słowach u32 LE. Bufor za krótki pozostaje nietknięty, funkcja zwraca wymagany rozmiar. Zero oznacza błąd. Nagłówek zawiera 0x47334431, 1, liczbę trójkątów N. Dokładna długość wynosi 3 + 12N. Każdy trójkąt CCW zawiera trzy rekordy xyz f32 oraz kolor 0xRRGGBBAA u32 po oświetleniu. Nie ma indeksów ani UV w tym formacie. engine.gpu.encode_mesh sprawdza indeksy i skończoność przed emisją.
+
+l3d_gpu_camera(handle, ptr, 16) zapisuje macierz view-projection w kolejności kolumnowej i zwraca 1. Zero oznacza pominięcie rysowania (błędne dane wejściowe lub poza frustum). engine.gpu.visible odrzuca AABB, gdy wszystkie osiem rogów leży poza wspólną płaszczyzną. Nie dzieli przez w. Strumienie M3D1 i BUI1 nadal mają wersję 1.

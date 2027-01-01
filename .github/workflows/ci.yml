@@ -74,6 +74,11 @@ jobs:
           node web/smoke-3d.mjs
           node web/smoke-editor.mjs
 
+      - name: Verify WebGL2 pixels and context restoration on SwiftShader
+        run: |
+          python3 -m pip install playwright==1.55.0
+          python3 scripts/test-gpu.py
+
       - name: Build native desktop/headless host binary (pkg/ui)
         run: blood build native_host.main --opt 2 -o games/native-host/native_host
 

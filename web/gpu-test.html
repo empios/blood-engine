@@ -1,0 +1,94 @@
+<!doctype html><meta charset="utf-8"><title>Blood GPU regression</title><pre id="result">RUNNING</pre>
+<script type="module">
+import {RenderDevice} from "./webgl2.js";
+const output=document.querySelector("pre");
+function check(value,label){if(!value) throw Error(label)}
+try {
+  const d=new RenderDevice(), g=d.gl;
+  const pixel=()=>{
+    const p=new Uint8Array(4);
+    g.readPixels(4,4,1,1,g.RGBA,g.UNSIGNED_BYTE,p);
+    return p;
+  };
+  const t=d.target(16,16);
+  const atlas=d.texture(2,1,new Uint8Array([255,0,0,255,0,255,0,128]));
+  d.begin(16,16,1,t);
+  const batch=new Float32Array([0,0,16,16,0,0,.5,1,0,0,16,16,.5,0,.5,1]);
+  d.sprites(atlas,batch);
+  const p=pixel();
+  check(p[0]===127 && p[1]===128 && p[3]===255,"alpha/UV "+p);
+  check(d.stats.triangles===4 && d.stats.drawCalls===1 && d.stats.textureBindings===1,"stats");
+  d.begin(8,8,2);
+  d.sprites(t.texture,new Float32Array([0,0,8,8,0,0,1,1]));
+  check(g.drawingBufferWidth===16 && pixel()[1]===128,"target/DPI");
+  t.dispose();
+  const layers=d.textureArray(1,1,2,new Uint8Array([255,0,0,255,0,0,255,255]));
+  d.sprites(layers,batch.subarray(0,8),1);
+  check(pixel()[2]===255,"array layer");
+  d.release(layers);
+  const identity=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+  const tri=new Uint32Array(39), floats=new Float32Array(tri.buffer);
+  tri.set([0x47334431,1,3]);
+  for(let i=0;i<3;i++){
+    const points=i===2 ? [[-1,-1],[0,1],[1,-1]] : [[-1,-1],[1,-1],[0,1]];
+    points.forEach(([x,y],j)=>{
+      const off=3+12*i+4*j;
+      floats.set([x,y,[0,.5,-.5][i]],off);
+      tri[off+3]=[0xff0000ff,0x00ff00ff,0x0000ffff][i];
+    });
+  }
+  d.begin(8,8);
+  d.upload(tri,1);
+  d.draw(identity);
+  check(pixel()[0]===255,"depth and winding");
+  const {instance:{exports:e}}=await WebAssembly.instantiate(await (await fetch("lab3d.wasm")).arrayBuffer());
+  e.__wasm_call_ctors?.();
+  const h=e.l3d_init(42,0), ptr=e.blood_alloc(64,16);
+  const n=e.l3d_gpu_mesh(h,ptr,1), addr=e.blood_alloc(4*n,16);
+  check(n>3 && e.l3d_gpu_mesh(h,addr,n)===n && e.l3d_gpu_camera(h,ptr,16),"WASM exports");
+  const mesh=new Uint32Array(e.memory.buffer,addr,n);
+  const vp=new Float32Array(e.memory.buffer,ptr,16);
+  d.begin(128,72);
+  d.upload(mesh,0);
+  d.draw(vp,true,true);
+  const pixels=new Uint8Array(128*72*4);
+  g.readPixels(0,0,128,72,g.RGBA,g.UNSIGNED_BYTE,pixels);
+  check(pixels.some(x=>x) && g.getError()===0,"mesh raster");
+  const report=[];
+  if(location.search.includes("bench")){
+    const ctx=document.createElement("canvas").getContext("2d",{willReadFrequently:true});
+    ctx.canvas.width=512;ctx.canvas.height=512;
+    const sample=fn=>{
+      const times=[];
+      for(let i=0;i<13;i++){
+        const start=performance.now();fn();
+        if(i>=2)times.push(performance.now()-start);
+      }
+      return times.sort((a,b)=>a-b)[5].toFixed(2);
+    };
+    for(const count of [1000,10000,50000]){
+      const b=new Float32Array(count*8);
+      for(let i=0;i<count;i++) b.set([i%256*2,(i>>8)*2,2,2,0,0,.5,1],i*8);
+      const gl=sample(()=>{d.begin(512,512);d.sprites(atlas,b);pixel()});
+      const canvas=sample(()=>{
+        ctx.clearRect(0,0,512,512);ctx.fillStyle="red";
+        for(let i=0;i<b.length;i+=8)ctx.fillRect(b[i],b[i+1],2,2);
+        ctx.getImageData(4,4,1,1);
+      });
+      report.push([count,gl,canvas]);
+    }
+    for(const copies of [1,10,50]){
+      const data=new Uint32Array(3+(n-3)*copies);
+      data.set(mesh);data[2]*=copies;
+      for(let i=1;i<copies;i++)data.set(mesh.subarray(3),3+i*(n-3));
+      d.upload(data,copies);
+      report.push([data[2],sample(()=>{d.begin(512,512);d.draw(vp);pixel()})]);
+    }
+  }
+  e.l3d_destroy(h);
+  check(g.getError()===0,"GL error");
+  d.dispose();
+  check(!d.resources.size,"release");
+  output.textContent="PASS "+JSON.stringify(report);
+} catch(error){output.textContent="FAIL "+error.stack}
+</script>
