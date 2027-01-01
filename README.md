@@ -1,28 +1,38 @@
-<p align="center"><img src="docs/vampire.svg" width="100%" alt="Vampire Blood Engine"></p>
-
-<h3 align="center">Edit a scene. Run it at 60 Hz. Stop and verify the original state.</h3>
+<p align="center"><img src="web/mark.svg" width="70" alt=""></p>
+<h1 align="center">Vampire Blood Engine</h1>
+<p align="center">A 2D and 3D engine with a visual scene editor that runs in your browser.</p>
 
 <p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="docs/architecture.md">Architecture</a> ·
-  <a href="docs/plan.md">Development plan</a> ·
-  <a href="README.pl.md">Polski</a>
+  <a href="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml"><img alt="CI main" src="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="docs/engine-progress.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-e75a70"></a>
+  <a href="docs/plan.md"><img alt="v0.20 in development" src="https://img.shields.io/badge/roadmap-v0.20-626bb5"></a>
+  <a href="workspace.blood"><img alt="Blood 0.0.26" src="https://img.shields.io/badge/Blood-0.0.26-343743"></a>
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-328574"></a>
 </p>
 
-**vampire-blood-engine** is a lightweight 2D and 3D engine written in [Blood](https://github.com/anomalyco/blood). Its visual editor, Engine Studio, runs in a browser. The simulation and UI libraries have no direct access to the browser, filesystem or system clock.
+<p align="center"><a href="https://empios.github.io/vampire-blood-engine/">Website</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/studio.html">Open Studio</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/lab3d.html?renderer=webgl2">WebGL2 lab</a> &nbsp; · &nbsp; <a href="README.pl.md">Polski</a></p>
 
-**Pre-alpha** · v0.19 baseline · v0.20 in development · Blood 0.0.26 · [MIT](LICENSE)
+[![Vampire Engine Studio](web/studio-preview.png)](https://empios.github.io/vampire-blood-engine/studio.html)
 
-[![Engine Studio with scene hierarchy, live 3D viewport, inspector and timeline](docs/screenshots/engine-studio.png)](docs/screenshots/engine-studio.png)
+## Try a scene
 
-**Try this in Studio.** Add a node, undo the change, then redo it. Press **Play**, let the simulation run and press **Stop**. Studio compares the restored scene checksum with the one it recorded before playback. You can save the scene as a BSCN file and open it again.
+[Open Studio](https://empios.github.io/vampire-blood-engine/studio.html) on a desktop browser. Add a **Box**, drag **Pozycja X** to move it, then undo the change. Press **Start**, wait a few seconds and press **Stop**. Studio compares the scene checksum with its value before playback. **Zapisz** downloads a BSCN scene you can reopen with **Otwórz**.
+
+| Tool | What to explore |
+|---|---|
+| [Studio](web/studio.js) | Scene hierarchy, inspector, command history and a 60 Hz simulation with state restoration |
+| [Lab 3D](web/lab3d.js) | Sculpt voxel geometry and compare Canvas with experimental WebGL2 |
+| [Level editor](web/editor.js) | Save a BLVL tile map and open it in Lab 3D to inspect the extruded mesh |
+| [Blood core](engine/src) | Fixed steps, seeded randomness, sparse-set ECS, 2D physics and 3D spatial queries |
+
+Studio has its own workspace theme. Blood UI skins are reserved for games. Indexed meshes with UVs, GLB import and project export are [on the roadmap](docs/plan.md).
 
 ## Quick start
 
 Use a Linux development environment with Git, curl, Clang 16+, LLD with wasm-ld, Node.js 22+ and Python 3. Install the pinned [Blood toolchain](https://blood-lang.org/) and build only the editor and 3D lab to start.
 
 ```sh
-git clone https://github.com/empios/blood-engine.git vampire-blood-engine
+git clone https://github.com/empios/vampire-blood-engine.git
 cd vampire-blood-engine
 curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.26
 export PATH="$HOME/.blood/bin:$PATH"
@@ -33,23 +43,6 @@ python3 -m http.server 8787 --bind 127.0.0.1 --directory web
 ```
 
 Open [Engine Studio](http://127.0.0.1:8787/studio.html) or compare [Lab 3D on Canvas](http://127.0.0.1:8787/lab3d.html) with [Lab 3D on WebGL2](http://127.0.0.1:8787/lab3d.html?renderer=webgl2). The interface and technical notes are in Polish.
-
-## Explore the engine
-
-| [![Procedural ruins and trees](docs/screenshots/lab-3d-ruins.png)](docs/screenshots/lab-3d-ruins.png) | [![Voxel geometry and sculpting controls](docs/screenshots/lab-3d-voxel-csg.png)](docs/screenshots/lab-3d-voxel-csg.png) |
-|:---|:---|
-| **Procedural geometry** · Orbit the camera and inspect terrain, ruins and foliage. | **Voxel editing** · In voxel mode, click to carve and Shift-click to add material. |
-| [![Tile map editor](docs/screenshots/level-editor.png)](docs/screenshots/level-editor.png) | [![BloodUI component gallery](docs/screenshots/bloodui-kit.png)](docs/screenshots/bloodui-kit.png) |
-| **[Level editor](http://127.0.0.1:8787/editor.html)** · Export a BLVL map and load it in Lab 3D to see its 3D extrusion. | **[UI kit](http://127.0.0.1:8787/ui-kit.html)** · Inspect the widgets and themes used by the browser hosts. |
-
-## What runs today
-
-- **[Engine](engine/src)** combines a scene tree, sparse-set ECS, fixed-step simulation, seeded randomness, 2D physics and 3D spatial queries.
-- **[Studio](games/engine-editor/src)** uses the [UI library](ui/src), a command history and a Canvas viewport. BUI1 describes drawing commands and M3D1 carries projected triangles.
-- **[Experimental WebGL2](web/webgl2.js)** receives mesh data and camera matrices from Blood in Lab 3D. Moving the camera skips CPU triangle sorting. Canvas takes over if the context is lost.
-- **[Native host](docs/native-host.md)** builds on Linux. Opening a desktop window requires the platform development libraries. Browser GPU tests use SwiftShader and do not establish hardware frame rates.
-
-The next milestone adds indexed 3D meshes with UVs. GLB import, shared editor and CLI commands, and standalone project export are [planned](docs/plan.md).
 
 ## Verify a change
 

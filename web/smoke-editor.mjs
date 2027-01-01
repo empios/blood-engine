@@ -40,8 +40,10 @@ assert.ok(drawn0 > 120, `expected >120 drawn tris, got ${drawn0}`);
 
 // Add node -> Undo -> Redo
 const cs0 = BigInt.asUintN(64, ex.ed_checksum(h));
+const sceneBefore = ex.ed_scene_checksum(h);
 assert.equal(ex.ed_action(h, 10, 0) >>> 0, 8, "ADD_BOX should increase node count to 8");
 assert.equal(ex.ed_action(h, 15, 0) >>> 0, 7, "UNDO should revert to 7");
+assert.equal(ex.ed_scene_checksum(h), sceneBefore, "Undo restores document despite redo history");
 assert.equal(ex.ed_action(h, 16, 0) >>> 0, 8, "REDO should restore 8");
 
 // Play -> Step -> Stop restores bit-exact checksum

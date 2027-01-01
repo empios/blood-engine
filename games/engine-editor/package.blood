@@ -24,6 +24,7 @@ Package {
             "ed_bscn_ptr"
             "ed_load_bscn"
             "ed_checksum"
+            "ed_scene_checksum"
         ]
     }
 }

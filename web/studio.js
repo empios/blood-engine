@@ -1,8 +1,5 @@
-// Thin Canvas 2D host for blood-engine Studio (games/engine-editor/).
-// Every dock, split handle, TreeView row, Inspector control, toolbar button, and 3D viewport
-// is driven straight from pure Blood BUI1 (op codes 1..20) + M3D1 (ABI v1) buffers,
-// styled with the sculpted DDxHS v2 skin and paired with a Determinism Chronometer tape!
-import { decodeBuiSnapshot, renderBuiStream, FONT_DISPLAY, FONT_MONO } from "./ui/blood-ui.js";
+import { decodeBuiSnapshot } from "./bui.js";
+import { drawPanels } from "./studio-panels.js";
 
 const BUI_CAP = 2048;
 const M3D_CAP = 12650;
@@ -13,26 +10,13 @@ const ACT_UNDO = 15;
 const ACT_REDO = 16;
 
 const LABELS = {
-  1: "▶ PLAY",
-  2: "■ STOP",
-  3: "❚❚ PAUZA",
-  4: "STEP",
-  5: "+ BOX",
-  6: "+ SOSNA",
-  7: "+ ŁUK",
-  8: "+ KULA",
-  9: "USUŃ",
-  10: "UNDO",
-  11: "REDO",
-  12: "MGŁA",
-  13: "SIATKA",
-  14: "SCENETREE // BUI1",
-  15: "INSPEKTOR // BUI1",
-  16: "KRONIKA / PROFILER",
-  20: "POS X",
-  21: "POS Y",
-  22: "POS Z",
-  23: "SCALE",
+  14: "Hierarchia",
+  15: "Inspektor",
+  16: "Konsola",
+  20: "Pozycja X",
+  21: "Pozycja Y",
+  22: "Pozycja Z",
+  23: "Skala",
   24: "Widoczny",
   25: "Animuj (PLAY)",
   30: "Amber #E2A03F",
@@ -40,22 +24,22 @@ const LABELS = {
   32: "Steel #55645E",
   33: "Danger #E8645A",
   34: "Bone #DFD9C5",
-  40: "Root (Scena)",
+  40: "Scena",
   41: "Box3D",
-  42: "PineTree3D",
-  43: "Archway3D",
-  44: "Sphere3D",
-  45: "Cylinder3D",
+  42: "Sosna",
+  43: "Łuk",
+  44: "Kula",
+  45: "Cylinder",
 };
 
 const MSGS = {
-  100: "Gotowe. Kliknij węzeł w TreeView lub na scenie 3D. Przeciągaj krawędzie SplitPane i wartości.",
+  100: "Scena gotowa. Wybierz obiekt w hierarchii lub w widoku 3D.",
   101: "Dodano nowy węzeł 3D (zapisano na taśmie UndoStack).",
   102: "Usunięto zaznaczony węzeł (UNDO przywróci go bitowo).",
   103: "Cofnięto ostatnią komendę (UNDO).",
   104: "Ponowiono komendę (REDO).",
   105: "PLAY aktywny: symulacja 60 Hz. STOP przywróci bitową pieczęć sprzed uruchomienia.",
-  106: "STOP: przywrócono stan sceny sprzed PLAY (1:1 FNV-1a CRC).",
+  106: "STOP: przywrócono stan sceny sprzed PLAY (FNV-1a).",
   107: "Wyeksportowano plik sceny .bscn (FNV-1a).",
   108: "Wczytano scenę .bscn (FNV-1a OK).",
   109: "BŁĄD: odrzucono plik .bscn (zły magic/długość lub suma FNV-1a).",
@@ -99,7 +83,7 @@ class StudioHost {
 
   async init() {
     this._syncTorch();
-    this._setupToolbarFallback();
+
     const [wasmRes, infoRes] = await Promise.all([
       fetch("./engine_editor.wasm"),
       fetch("./studio-build-info.json").catch(() => null),
@@ -120,38 +104,21 @@ class StudioHost {
     this.handle = this.ex.ed_init(1337, 0);
     this._pull();
     this._bind();
+    const resize = () => {
+      const scale = Math.min(3, this.canvas.clientWidth * devicePixelRatio / 1280);
+      this.canvas.width = Math.round(1280*scale);
+      this.canvas.height = Math.round(720*scale);
+      this.ctx.setTransform(this.canvas.width/1280,0,0,this.canvas.height/720,0,0);
+      this.dirty = true;
+    };
+    new ResizeObserver(resize).observe(this.canvas);
+    resize();
     this.lastTs = performance.now();
     requestAnimationFrame((t) => this._loop(t));
   }
 
   _announce(msg) {
     if (this.liveEl) this.liveEl.textContent = msg;
-  }
-
-  _setupToolbarFallback() {
-    const bar = document.getElementById("st-toolbar");
-    if (!bar || ("focusGroup" in HTMLElement.prototype)) return;
-    const items = Array.from(bar.querySelectorAll("a, button"));
-    items.forEach((b, i) => { b.tabIndex = i === 0 ? 0 : -1; });
-    bar.addEventListener("focusin", ({ target }) => {
-      if (items.includes(target)) items.forEach((b) => { b.tabIndex = b === target ? 0 : -1; });
-    });
-    bar.addEventListener("keydown", (e) => {
-      const idx = items.indexOf(document.activeElement);
-      if (idx === -1) return;
-      const rtl = getComputedStyle(bar).direction === "rtl";
-      const step = e.key === "ArrowRight" ? (rtl ? -1 : 1) : e.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
-      if (step !== 0) {
-        e.preventDefault();
-        items[(idx + step + items.length) % items.length].focus();
-      } else if (e.key === "Home") {
-        e.preventDefault();
-        items[0].focus();
-      } else if (e.key === "End") {
-        e.preventDefault();
-        items[items.length - 1].focus();
-      }
-    });
   }
 
   _syncTorch() {
@@ -161,9 +128,8 @@ class StudioHost {
     this.torchEl.style.setProperty("--attr-min", this.torchEl.min || "0");
     this.torchEl.style.setProperty("--attr-max", this.torchEl.max || "100");
     this.torchEl.style.setProperty("--control-value", String(v));
-    this.torchEl.setAttribute("aria-valuetext", `${v} procent jasności pochodni`);
-    document.documentElement.style.setProperty("--dd-torch", (0.28 + this.torch * 0.72).toFixed(3));
-    document.documentElement.style.setProperty("--dd-torch-warm", this.torch.toFixed(3));
+    this.torchEl.setAttribute("aria-valuetext", `${v} procent jasności tła`);
+    this.dirty = true;
   }
 
   _pull() {
@@ -186,14 +152,14 @@ class StudioHost {
     const mu = new Uint32Array(this.ex.memory.buffer, this.metaPtr, 16);
     const mf = new Float32Array(this.ex.memory.buffer, this.metaPtr, 16);
     const playing = (mu[0] >>> 0) !== 0;
-    const crc = (BigInt(mu[13] >>> 0) << 32n) | BigInt(mu[12] >>> 0);
+    const crc = BigInt.asUintN(64, this.ex.ed_scene_checksum(this.handle));
 
     if (!this.wasPlaying && playing) {
       this.prePlayCrc = this.meta ? this.meta.crc : crc;
     } else if (this.wasPlaying && !playing) {
       if (crc === this.prePlayCrc) {
         this.restoreFlashUntil = performance.now() + 2600;
-        this._announce("STOP przywrócił bitowo identyczny stan sceny 1:1 CRC.");
+        this._announce("Przywrócono scenę. Suma FNV-1a zgodna.");
       }
     }
     this.wasPlaying = playing;
@@ -212,12 +178,21 @@ class StudioHost {
       msgId: mu[14] >>> 0,
       meshTris: mu[15] >>> 0,
     };
+    this.dirty = true;
     this._updateChronometer();
   }
 
   _updateChronometer() {
     const m = this.meta;
     if (!m) return;
+    for (const button of document.querySelectorAll("[data-act]")) {
+      const id = Number(button.dataset.act);
+      if (id === 1) { button.textContent = m.playing ? "Stop" : "Start"; button.dataset.running=String(m.playing); }
+      if (id === 2) button.textContent = m.paused ? "▷ Wznów" : "Ⅱ Pauza";
+      if (id === 20 || id === 21) button.setAttribute("aria-pressed",id===20?m.fog:m.wire);
+      button.disabled = (id===2 || id===3) ? !m.playing :
+        (id>=10 && id<=16) && (m.playing || (id===15 && !m.undoLen) || (id===16 && !m.redoLen));
+    }
     const fullHex = m.crc.toString(16).padStart(16, "0");
     this.crcValEl.textContent = fullHex.slice(0, 12);
     this.nodesEl.textContent = String(m.nodeCount);
@@ -240,13 +215,13 @@ class StudioHost {
       this.sealTextEl.textContent = "1:1 Przywrócono";
       this.crcLabelEl.textContent = "Pieczęć FNV-1a zgodna";
       this.phaseBadgeEl.dataset.phase = "end";
-      this.phaseBadgeEl.textContent = "CRC 1:1 OK";
+      this.phaseBadgeEl.textContent = "Stan zgodny";
     } else {
       this.sealEl.dataset.mode = "edit";
-      this.sealTextEl.textContent = "Edit · Pieczęć";
-      this.crcLabelEl.textContent = "BSCN FNV-1a CRC";
+      this.sealTextEl.textContent = "Edycja";
+      this.crcLabelEl.textContent = "Scena FNV-1a";
       this.phaseBadgeEl.dataset.phase = "player";
-      this.phaseBadgeEl.textContent = "BUI1 · M3D1 · BSCN";
+      this.phaseBadgeEl.textContent = "BSCN v1";
     }
 
     const sig = `${m.undoLen}:${m.redoLen}:${m.playing ? 1 : 0}`;
@@ -329,6 +304,7 @@ class StudioHost {
       new Uint8Array(this.ex.memory.buffer, ptr, bytes.length).set(bytes);
       const count = this.ex.ed_load_bscn(this.handle, ptr, bytes.length) >>> 0;
       this._pull();
+      if (count) document.getElementById("filename").textContent=file.name;
       this._announce(count > 0 ? `Wczytano scenę .bscn (${count} węzłów).` : "Odrzucono uszkodzony plik .bscn.");
     } finally {
       this.ex.blood_free(ptr, bytes.length);
@@ -336,6 +312,13 @@ class StudioHost {
   }
 
   _bind() {
+    document.getElementById("help").onclick = () => document.querySelector("dialog").showModal();
+    for (const button of document.querySelectorAll("[data-act]")) {
+      button.onclick = () => {
+        this.ex.ed_action(this.handle, Number(button.dataset.act), 0);
+        this._pull();
+      };
+    }
     this.canvas.addEventListener("pointerdown", (e) => {
       this.pointerDown = true;
       const p = this._canvasPos(e);
@@ -344,6 +327,7 @@ class StudioHost {
       this._pull();
     });
     this.canvas.addEventListener("pointermove", (e) => {
+      this.pointer = this._canvasPos(e);
       const p = this._canvasPos(e);
       this.ex.ed_pointer(this.handle, p.x, p.y, this.pointerDown ? 1 : 0);
       this._pull();
@@ -362,6 +346,7 @@ class StudioHost {
       this._pull();
     }, { passive: false });
     window.addEventListener("keydown", (e) => {
+      if (document.querySelector("dialog").open) return;
       const tag = (document.activeElement?.tagName || "").toLowerCase();
       if (tag === "input" || tag === "textarea") return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -397,24 +382,12 @@ class StudioHost {
         const hex = this.meta.crc.toString(16).padStart(16, "0");
         try {
           await navigator.clipboard.writeText(hex);
-          this._announce(`Skopiowano CRC ${hex}`);
+          this._announce(`Skopiowano sumę ${hex}`);
         } catch {
-          this._announce("Nie udało się skopiować CRC.");
+          this._announce("Nie udało się skopiować sumy.");
         }
       });
     }
-  }
-
-  _drawCornerBrackets(ctx, x, y, w, h) {
-    const l = 14;
-    ctx.strokeStyle = "rgba(236, 197, 117, 0.58)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(x + 8, y + 8 + l); ctx.lineTo(x + 8, y + 8); ctx.lineTo(x + 8 + l, y + 8);
-    ctx.moveTo(x + w - 8 - l, y + 8); ctx.lineTo(x + w - 8, y + 8); ctx.lineTo(x + w - 8, y + 8 + l);
-    ctx.moveTo(x + 8, y + h - 8 - l); ctx.lineTo(x + 8, y + h - 8); ctx.lineTo(x + 8 + l, y + h - 8);
-    ctx.moveTo(x + w - 8 - l, y + h - 8); ctx.lineTo(x + w - 8, y + h - 8); ctx.lineTo(x + w - 8, y + h - 8 - l);
-    ctx.stroke();
   }
 
   _render() {
@@ -422,10 +395,10 @@ class StudioHost {
     const m = this.meta;
     if (!m || !this.bui) return;
 
-    ctx.fillStyle = "#0a0705";
+    ctx.fillStyle = "#101115";
     ctx.fillRect(0, 0, 1280, 720);
 
-    // 1. Center live 3D viewport (M3D1 + Fog3D + candlelit torch vignette clipped cleanly to SplitPane rect)
+    // 1. Center live 3D viewport (M3D1 + Fog3D + background clipped cleanly to SplitPane rect)
     ctx.save();
     ctx.beginPath();
     ctx.rect(m.vpX, m.vpY, m.vpW, m.vpH);
@@ -435,11 +408,8 @@ class StudioHost {
       m.vpX + m.vpW * 0.5, m.vpY + m.vpH * 0.34, 18,
       m.vpX + m.vpW * 0.5, m.vpY + m.vpH * 0.52, m.vpW * 0.78
     );
-    const r0 = Math.round(28 + t * 24);
-    const g0 = Math.round(20 + t * (m.playing ? 18 : 13));
-    const b0 = Math.round(14 + t * 6);
-    bg.addColorStop(0, `rgb(${r0},${g0},${b0})`);
-    bg.addColorStop(1, "#070503");
+    bg.addColorStop(0, "hsl(220 16% "+(20+25*t)+"%)");
+    bg.addColorStop(1, "hsl(225 18% "+(8+12*t)+"%)");
     ctx.fillStyle = bg;
     ctx.fillRect(m.vpX, m.vpY, m.vpW, m.vpH);
 
@@ -463,41 +433,8 @@ class StudioHost {
       }
     }
 
-    // Subtle candlelit warmth wash synced to Torch slider
-    const vig = ctx.createRadialGradient(
-      m.vpX + m.vpW * 0.5, m.vpY + m.vpH * 0.45, m.vpW * 0.25,
-      m.vpX + m.vpW * 0.5, m.vpY + m.vpH * 0.5, m.vpW * 0.72
-    );
-    vig.addColorStop(0, `rgba(236, 174, 82, ${(t * 0.05).toFixed(3)})`);
-    vig.addColorStop(1, `rgba(0, 0, 0, ${(0.55 - t * 0.28).toFixed(3)})`);
-    ctx.fillStyle = vig;
-    ctx.fillRect(m.vpX, m.vpY, m.vpW, m.vpH);
-
-    this._drawCornerBrackets(ctx, m.vpX, m.vpY, m.vpW, m.vpH);
-
-    ctx.font = `700 11px "Cinzel", ${FONT_DISPLAY}`;
-    ctx.fillStyle = m.playing ? "#55d48e" : "#ecc575";
-    ctx.fillText(
-      m.playing ? (m.paused ? "PLAY // PAUZA" : "PLAY // SYMULACJA 60 HZ") : "EDIT // VIEWPORT 3D (ORBIT · PICK · SCROLL)",
-      m.vpX + 26, m.vpY + 24
-    );
     ctx.restore();
-
-    // 2. Entire studio UI (toolbar, SplitPanes, TreeView, Inspector, bottom dock) from pure Blood BUI1 (DDxHS skin)!
-    renderBuiStream(ctx, this.bui.cmds, LABELS, null, "dd");
-
-    // 3. Dynamic chronicle / profiler readout inside bottom dock
-    const consY = Math.round(m.vpY + m.vpH + 6);
-    ctx.font = `600 11.5px "Kode Mono", ${FONT_MONO}`;
-    ctx.fillStyle = "#e7d5b0";
-    ctx.textBaseline = "middle";
-    ctx.fillText(MSGS[m.msgId] || "", 16, consY + 46);
-    ctx.fillStyle = "#ac9874";
-    ctx.fillText(
-      `Węzły: ${m.nodeCount} · Zaznaczony: #${m.selectedId} · Trójkąty: ${m.meshTris} · Undo/Redo: ${m.undoLen}/${m.redoLen} · Fog3D: ${m.fog ? "ON" : "OFF"} · BSCN CRC: ${m.crc.toString(16).padStart(16, "0").slice(0, 12)}`,
-      16, consY + 68
-    );
-    ctx.textBaseline = "alphabetic";
+    drawPanels(ctx,this.bui.cmds,m,LABELS,MSGS[m.msgId] || "",this.pointer);
   }
 
   _loop(ts) {
@@ -510,7 +447,7 @@ class StudioHost {
       this.restoreFlashUntil = 0;
       this._updateChronometer();
     }
-    this._render();
+    if (this.dirty) { this._render(); this.dirty=false; }
     requestAnimationFrame((t) => this._loop(t));
   }
 }
