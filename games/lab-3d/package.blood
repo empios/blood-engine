@@ -8,6 +8,8 @@ Package {
     ffi: Ffi {
         symbols: [
             "l3d_abi_version"
+            "l3d_gpu_mesh"
+            "l3d_gpu_camera"
             "l3d_init"
             "l3d_destroy"
             "l3d_set_mode"

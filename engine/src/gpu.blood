@@ -1,0 +1,81 @@
+namespace engine.gpu
+
+/// Conservative six-plane test in homogeneous clip space.
+pub fn visible(bounds: engine.math3d.Aabb3, vp: engine.math3d.Mat4) -> bool {
+    let common: u32 = 63
+    for i in 0..8 {
+        let p = engine.math3d.Vec3 {
+            x: if (i & 1) == 0 { bounds.min_x } else { bounds.max_x }
+            y: if (i & 2) == 0 { bounds.min_y } else { bounds.max_y }
+            z: if (i & 4) == 0 { bounds.min_z } else { bounds.max_z }
+        }
+        let c = vp.transform_vec4(p)
+        let mask: u32 = 0
+        if c.x < -c.w { mask = mask | 1 }
+        if c.x > c.w { mask = mask | 2 }
+        if c.y < -c.w { mask = mask | 4 }
+        if c.y > c.w { mask = mask | 8 }
+        if c.z < -c.w { mask = mask | 16 }
+        if c.z > c.w { mask = mask | 32 }
+        common = common & mask
+        if common == 0 { return true }
+    }
+    false
+}
+
+/// G3D1 v1. Expand seams once because adjacent faces may have different colors.
+pub fn encode_mesh(mesh: engine.mesh3d.Mesh3D, mut out: engine.snapshot.SnapshotBuf) -> bool {
+    out.clear()
+    if !mesh.indices_valid() || !mesh.all_finite() { return false }
+    out.push_u32(0x47334431)
+    out.push_u32(1)
+    out.push_u32(mesh.tri_count())
+    let light = engine.render3d.default_light()
+    for t in 0..mesh.tri_colors.len() {
+        let a = mesh.positions[mesh.indices[t * 3].to_u64()]
+        let b = mesh.positions[mesh.indices[t * 3 + 1].to_u64()]
+        let c = mesh.positions[mesh.indices[t * 3 + 2].to_u64()]
+        let n = engine.math3d.Vec3.cross(engine.math3d.Vec3.sub(b, a), engine.math3d.Vec3.sub(c, a)).normalize()
+        let color = engine.render3d.shade_rgba(mesh.tri_colors[t], n, light)
+        for k in 0..3 {
+            let p = mesh.positions[mesh.indices[t * 3 + k].to_u64()]
+            out.push_f32(p.x)
+            out.push_f32(p.y)
+            out.push_f32(p.z)
+            out.push_u32(color)
+        }
+    }
+    true
+}
+
+/// Append a visible atlas frame to one ordered texture batch. Invalid frames leave it intact.
+pub fn append_sprite(
+    cam: engine.scene.Camera2D
+    atlas: engine.anim.SpriteAtlas
+    frame: u32
+    rect: engine.physics.Rect2
+    mut batch: engine.snapshot.SnapshotBuf
+) -> bool {
+    if frame.to_u64() >= atlas.regions.len() { return false }
+    let r = atlas.regions[frame.to_u64()]
+    if r.w == 0 || r.h == 0 || r.u.to_u32() + r.w.to_u32() > atlas.sheet_w.to_u32() ||
+       r.v.to_u32() + r.h.to_u32() > atlas.sheet_h.to_u32() { return false }
+    let (x, y) = cam.world_to_screen(rect.x, rect.y)
+    let z = engine.fx.clamp_finite(cam.zoom, 0.1, 8.0, 1.0)
+    let w = rect.w * z
+    let h = rect.h * z
+    if !std.f32.is_finite(rect.x) || !std.f32.is_finite(rect.y) ||
+       !std.f32.is_finite(w) || !std.f32.is_finite(h) || w <= 0.0 || h <= 0.0 ||
+       x >= cam.viewport_w || y >= cam.viewport_h || x + w <= 0.0 || y + h <= 0.0 { return false }
+    let sw = atlas.sheet_w.to_u32().to_f32()
+    let sh = atlas.sheet_h.to_u32().to_f32()
+    batch.push_f32(x)
+    batch.push_f32(y)
+    batch.push_f32(w)
+    batch.push_f32(h)
+    batch.push_f32(r.u.to_u32().to_f32() / sw)
+    batch.push_f32(r.v.to_u32().to_f32() / sh)
+    batch.push_f32(r.w.to_u32().to_f32() / sw)
+    batch.push_f32(r.h.to_u32().to_f32() / sh)
+    true
+}

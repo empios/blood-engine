@@ -55,6 +55,22 @@ Ten dokument uczciwie oddziela to, co **już działa w czystym Blood (`caps: []`
 - [x] **Format scen `"BSCN"` v1** ([`engine/src/scene_fmt.blood`](../engine/src/scene_fmt.blood)) — przenośny zapis grafu sceny (`SceneNodeRec`, LE bajty, FNV-1a, odrzuca uszkodzone bity).
 - [x] **Pełny edytor na własnym `engine_ui` (`BUI1` `1..20`) + `M3D1`:** 3 przeciągane `SplitPane`, `TreeView`, `Inspector` (`DragNumber`, `Checkbox`, `Dropdown`), viewport 3D z orbitem/ray-pickiem, **`PLAY/PAUSE/STEP/STOP`** z bitowym przywracaniem sceny (1:1 CRC) oraz eksport/import `.bscn` (`75 451 B / 29 475 B gz`).
 
-## Przed `1.0`
-- [ ] **`v0.20` — Backend GPU + tekstury/UV + audio pipeline** (`WebGL2` / `pkg/gpu` + `AssetRegistry` + `AudioMixer`).
-- [ ] **`v1.0` — Natywne okno desktopowe (Wayland/XCB/Vulkan + `pkg/audio`) + gra pokazowa zapisana w Studio (`.bscn`).**
+## Przed 1.0
+
+Kolejne etapy wymagają testów jednostkowych, integracyjnych, buildów, smoke, weryfikacji runtime i aktualizacji [dziennika](engine-progress.md). Pomiary muszą wskazywać urządzenie i scenę.
+
+- [ ] v0.20 WebGL2 i fallback, geometria, tekstury, batching, zasoby, testy utraty kontekstu i porównania na GPU.
+- [ ] v0.21 Rozszerzenie AssetRegistry, zależności, importery z próbkami, cache, paczki i Asset Browser.
+- [ ] v0.22 Światła, cienie, PBR, postprocessing, profile jakości i inspektor materiałów.
+- [ ] v0.23 PhysicsWorld2D i Physics3D, CCD, constraints, deterministyczne zdarzenia i testy stosów.
+- [ ] v0.24 Sceny i prefaby, transformacje, migracje BSCN v1 i UndoStack.
+- [ ] v0.25 AnimPlayer, timeline, blend, szkielety, glTF i edytor.
+- [ ] v0.26 AudioMixer, routing, przestrzeń, streaming, DSP i inspektor.
+- [ ] v0.27 Emitery 2D/3D, pule, seed, limity i podgląd.
+- [ ] v0.28 Studio 2.0 na engine_ui, projekty, dokowanie, gizma i odzyskiwanie.
+- [ ] v0.29 ProfilerRing, ślady klatki, eksport, ReplayTape i lokalizacja rozbieżności.
+- [ ] v0.30 Adaptery systemowe i potwierdzone buildy macOS arm64, Linux, Windows.
+- [ ] v0.31 Statyczne rozszerzenia, zgodność manifestów i przykład.
+- [ ] v0.32 CLI, szablon, profile i eksport katalogu dystrybucyjnego.
+- [ ] v0.33 Stabilizacja ABI i optymalizacja z pomiarami przed i po.
+- [ ] v1.0 RC Odtwarzalność, regresje, licencje, dokumentacja, migracje i znane ograniczenia. Publikacja i tag wymagają decyzji właściciela.

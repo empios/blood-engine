@@ -1,6 +1,4 @@
-// Host viewport for blood-engine pure software 3D pipeline (M3D1 ABI v1 in web/lab3d.wasm).
-// Zero WebGL, zero bundlers, zero external dependencies — pure Canvas 2D painter rasterizer.
-
+import { RenderDevice } from "./webgl2.js";
 const M3D_MAGIC = 0x4d334431; // "M3D1"
 const SNAP_CAP = 12650;
 const MESH_CAP = 20000;
@@ -73,6 +71,15 @@ class Lab3dHost {
     this.meshPtr = this.ex.blood_alloc(MESH_CAP * 4, 16) >>> 0;
     this.hitPtr = this.ex.blood_alloc(10 * 4, 16) >>> 0;
     this.handle = this.ex.l3d_init(this.seed >>> 0, 0);
+    if (new URLSearchParams(location.search).get("renderer") === "webgl2" && this.ex.l3d_gpu_mesh) {
+      try {
+        this.gpu = new RenderDevice();
+        this.gpuPtr = this.ex.blood_alloc(16 * 4, 16) >>> 0;
+        window.addEventListener("pagehide", e => {
+          if (!e.persisted) this.gpu?.dispose();
+        });
+      } catch (error) { console.warn(error); }
+    }
     this._refresh();
     this.lastTs = performance.now();
     requestAnimationFrame((t) => this._loop(t));
@@ -314,12 +321,13 @@ class Lab3dHost {
   }
 
   _refresh() {
+    this.snap = null;
     const len = this.ex.l3d_snapshot_len(this.handle) >>> 0;
     if (len < 12 || len > SNAP_CAP) return;
     this.ex.l3d_snapshot_ptr(this.handle, this.snapPtr, SNAP_CAP);
     const u = new Uint32Array(this.ex.memory.buffer, this.snapPtr, len);
     const f = new Float32Array(this.ex.memory.buffer, this.snapPtr, len);
-    if ((u[0] >>> 0) !== M3D_MAGIC) return;
+    if (u[0] !== M3D_MAGIC || u[1] !== 1 || len !== 12 + 7 * u[5]) return;
 
     const verts = u[3] >>> 0;
     const tris = u[4] >>> 0;
@@ -335,6 +343,34 @@ class Lab3dHost {
     this.statDrawn.textContent = `${drawn} / ${tris}`;
     this.statSeed.textContent = String(this.seed);
     this.statCrc.textContent = crc.toString(16).padStart(16, "0").slice(0, 10);
+  }
+
+  _gpuFrame(s, width, height) {
+    const device = this.gpu;
+    if (!device) return false;
+    try {
+      if (!device.begin(width, height, Math.min(2, window.devicePixelRatio || 1))) return false;
+      const ex = this.ex;
+      if (device.key !== s.crc) {
+        const words = 3 + s.tris * 12;
+        const ptr = ex.blood_alloc(words * 4, 16) >>> 0;
+        try {
+          if (ex.l3d_gpu_mesh(this.handle, ptr, words) !== words) throw Error("G3D1 length");
+          device.upload(new Uint32Array(ex.memory.buffer, ptr, words), s.crc);
+        } finally { ex.blood_free(ptr, words * 4); }
+      }
+      if (ex.l3d_gpu_camera(this.handle, this.gpuPtr, 16)) {
+        device.draw(new Float32Array(ex.memory.buffer, this.gpuPtr, 16), this.fogEnabled, this.wireframe);
+      }
+      if (device.gl.isContextLost()) return false;
+      this.ctx.drawImage(device.canvas, 0, 0, width, height);
+      return true;
+    } catch (error) {
+      console.warn("WebGL2 → Canvas", error);
+      device.dispose();
+      this.gpu = null;
+      return false;
+    }
   }
 
   _render() {
@@ -357,9 +393,15 @@ class Lab3dHost {
 
     const s = this.snap;
     if (!s) return;
-    const { f, u, drawn } = s;
+    const gpuActive = this._gpuFrame(s, W, H);
+    const { drawn } = s;
+    if (!gpuActive && s.u.buffer !== this.ex.memory.buffer) {
+      s.u = new Uint32Array(this.ex.memory.buffer, this.snapPtr, 12 + drawn * 7);
+      s.f = new Float32Array(this.ex.memory.buffer, this.snapPtr, s.u.length);
+    }
+    const { u, f } = s;
     ctx.lineJoin = "round";
-    for (let i = 0; i < drawn; i++) {
+    for (let i = 0; !gpuActive && i < drawn; i++) {
       const o = 12 + i * 7;
       ctx.beginPath();
       ctx.moveTo(f[o], f[o + 1]);
@@ -401,7 +443,7 @@ class Lab3dHost {
     ctx.fillText(`TRYB: ${MODE_NAMES[this.mode].toUpperCase()}${this.fogEnabled ? " · FOG3D" : ""}`, 18, 28);
     ctx.font = '600 11px "Kode Mono", monospace';
     ctx.fillStyle = "#9aa898";
-    const sub = this.mode === 1
+    const sub = gpuActive ? `WEBGL2 · ${this.gpu.stats.drawCalls} DRAW · ${this.gpu.stats.triangles} TRI` : this.mode === 1
       ? "PURE BLOOD M3D1 + PHYSICS3D RAYCAST · KLIK = KRATER CSG · SHIFT+KLIK = BLOK"
       : "PURE BLOOD M3D1 SOFTWARE PIPELINE · ZERO WEBGL · PAINTER SORT + LAMBERT + FOG3D";
     ctx.fillText(sub, 18, 46);
