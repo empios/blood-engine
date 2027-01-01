@@ -19,3 +19,9 @@ engine.gpu.append_sprite przekształca Rect2 przez Camera2D i pobiera region Spr
 Blood nadal wyznacza prostokąty doków, obsługuje wskaźnik i stan. Studio używa niezależnego dekodera web/bui.js i warstwy web/studio-panels.js. Pomija kolory i tekstury gier. Skórki Blood UI oraz pliki web/assets/dd pozostają w hostach demonstracyjnych. Współrzędne logiczne 1280×720 są skalowane do rozmiaru bufora wyświetlacza. Po zmianie sceny lub rozmiaru host odświeża widok.
 
 Polecenie python3 scripts/test-studio.py uruchamia test interakcji. Opcja --capture aktualizuje obraz strony projektu i obu wersji README po zbudowaniu engine_editor.wasm.
+
+## Language and site presentation
+
+Studio starts in English. The language selector switches the existing WASM session between English and Polish. The explicit URL parameter `?lang=en` or `?lang=pl` takes precedence over the stored `vampire.studio.lang` preference. Shared BUI1 IDs remain unchanged. The labs still use Polish.
+
+The castle in web/nightfall.webp is original AI-generated site artwork, independent of the renderer. The tool previews are captures of the actual tools. The badges in web/badges describe project metadata. The separate GitHub Actions badge reports live CI status.

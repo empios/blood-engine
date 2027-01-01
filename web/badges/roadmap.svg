@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="34" viewBox="0 0 136 34">
+<title>v0.20 dev</title>
+<defs>
+<linearGradient id="frame" x2="0" y2="1"><stop stop-color="#ecb992"/><stop offset=".48" stop-color="#805246"/><stop offset="1" stop-color="#ba8669"/></linearGradient>
+<linearGradient id="enamel" x2="0" y2="1"><stop stop-color="#512027"/><stop offset="1" stop-color="#160e15"/></linearGradient>
+</defs>
+<path fill="url(#enamel)" stroke="url(#frame)" d="M1 17 10 3H126l9 14-9 14H10Z"/>
+<path fill="#130f15" stroke="#7d4545" d="M31 17 37 6H124l7 11-7 11H37Z"/>
+<path transform="translate(5 2)" fill-rule="evenodd" fill="#ff6372" d="M3 9l8 3 3 12 3-12 8-3-4 5-2 6-2-2-3 9-3-9-2 2-2-6Z M14 4l2 5-2 5-2-5Z"/>
+<path fill="#e1ae83" d="M121 17l3-4 3 4-3 4Z"/>
+<text x="77.0" y="21.5" text-anchor="middle" fill="#ffe4c2" font-family="Georgia,serif" font-size="13" font-weight="bold">v0.20 dev</text>
+</svg>

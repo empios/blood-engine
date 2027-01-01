@@ -1,3 +1,4 @@
+import { t } from "./studio-locale.js";
 // Editor presentation only. Blood supplies bounds, flags, values and hit testing.
 const shapes = {
   40:"M1 3h5l2 2h7v9H1Z",41:"M8 1l7 4v7l-7 4-7-4V5ZM1 5l7 4 7-4M8 9v7",
@@ -20,8 +21,8 @@ export function drawPanels(ctx,cmds,m,labels,message,pointer) {
   ctx.textBaseline="middle";
   const {vpX:X,vpY:Y,vpW:W,vpH:H}=m;
   box(X+15,Y+14,138,26,"#14171ece",5);
-  text("3D   /   Perspektywa",X+26,Y+27,"#eef1f7","600 12px system-ui");
-  text("Obrót  ·  przeciągnij       Zoom  ·  kółko",X+18,Y+H-18,"#c1c6d3","12px system-ui",W-32);
+  text(t("3D   /   Perspective","3D   /   Perspektywa"),X+26,Y+27,"#eef1f7","600 12px system-ui");
+  text(t("Orbit  ·  drag       Zoom  ·  wheel","Obrót  ·  przeciągnij       Zoom  ·  kółko"),X+18,Y+H-18,"#c1c6d3","12px system-ui",W-32);
   let cursor="default";
   for(const {op,x,y,w,h,val,auxA:a,auxB:b} of cmds){
     const mid=y+h/2;

@@ -8,35 +8,36 @@
 <header>
   <a href="./" title="Vampire Blood Engine"><img src="mark.svg" width="28" alt="">Engine Studio</a>
   <span class="filename" id="filename">scene.bscn</span>
-  <nav id="st-toolbar" aria-label="Plik">
+  <nav id="st-toolbar" aria-label="Plik" data-en-aria-label="File">
+    <select id="lang" aria-label="Language / Język"><option value="en">EN</option><option value="pl">PL</option></select>
     <input type="file" id="file-bscn" accept=".bscn" hidden>
-    <button id="btn-load-bscn">Otwórz</button>
-    <button id="btn-save-bscn">Zapisz</button>
-    <button id="help" aria-label="Skróty klawiaturowe">?</button>
+    <button id="btn-load-bscn" data-en="Open">Otwórz</button>
+    <button id="btn-save-bscn" data-en="Save">Zapisz</button>
+    <button id="help" aria-label="Skróty klawiaturowe" data-en-aria-label="Keyboard shortcuts">?</button>
   </nav>
 </header>
 <main>
 <section class="stage">
-  <canvas width="1280" height="720" id="studio-canvas" aria-label="Hierarchia sceny, widok 3D i inspektor"></canvas>
-  <div class="tools" aria-label="Narzędzia sceny">
-    <div><button data-act="15" title="Cofnij (Ctrl+Z)">↶</button><button data-act="16" title="Ponów (Ctrl+Y)">↷</button>
-    <i></i><button data-act="10">＋ Box</button><button data-act="11">＋ Sosna</button><button data-act="12">＋ Łuk</button><button data-act="13">＋ Kula</button><button data-act="14">Usuń</button></div>
-    <div class="transport"><button data-act="1">Start</button><button data-act="2">Ⅱ Pauza</button><button data-act="3">▷ Krok</button></div>
-    <div><label>Tło <input type="range" id="st-torch" min="0" max="100" value="65"></label>
-    <button data-act="20">Mgła</button><button data-act="21">Krawędzie</button></div>
+  <canvas width="1280" height="720" id="studio-canvas" aria-label="Hierarchia sceny, widok 3D i inspektor" data-en-aria-label="Scene hierarchy, 3D viewport and inspector"></canvas>
+  <div class="tools" aria-label="Narzędzia sceny" data-en-aria-label="Scene tools">
+    <div><button data-act="15" title="Cofnij (Ctrl+Z)" data-en-title="Undo (Ctrl+Z)">↶</button><button data-act="16" title="Ponów (Ctrl+Y)" data-en-title="Redo (Ctrl+Y)">↷</button>
+    <i></i><button data-act="10">＋ Box</button><button data-act="11" data-en="＋ Pine">＋ Sosna</button><button data-act="12" data-en="＋ Arch">＋ Łuk</button><button data-act="13" data-en="＋ Sphere">＋ Kula</button><button data-act="14" data-en="Delete">Usuń</button></div>
+    <div class="transport"><button data-act="1">Start</button><button data-act="2" data-en="Pause">Pauza</button><button data-act="3" data-en="Step">Krok</button></div>
+    <div><label><span data-en="Sky">Tło</span> <input type="range" id="st-torch" min="0" max="100" value="65"></label>
+    <button data-act="20" data-en="Fog">Mgła</button><button data-act="21" data-en="Wireframe">Krawędzie</button></div>
   </div>
 </section>
 <section class="history">
-  <strong>Historia</strong><span id="st-tape-summary"></span><div id="st-tape"></div>
-  <span id="st-live" role="status">Przeciągnij wartość w inspektorze, aby ją zmienić.</span>
+  <strong data-en="History">Historia</strong><span id="st-tape-summary"></span><div id="st-tape"></div>
+  <span id="st-live" role="status" data-en="Drag a value in the inspector to change it.">Przeciągnij wartość w inspektorze, aby ją zmienić.</span>
 </section>
 </main>
 <footer><span id="st-seal"><b id="st-seal-text"></b></span><span id="st-phase-badge"></span>
-<span>Węzły <b id="st-nodes"></b></span><span>Trójkąty <b id="st-tris"></b></span><span>Mgła <b id="st-fog"></b></span>
-<span id="st-wasm">Ładowanie WASM…</span>
-<button id="btn-copy-crc" title="Kopiuj sumę kontrolną"><span id="st-crc-label"></span> <code id="st-crc-val"></code></button></footer>
-<dialog><form method="dialog"><button>Zamknij</button></form><h2>Skróty</h2>
-<p>Spacja — uruchom lub zatrzymaj</p><p>Ctrl / ⌘ + Z — cofnij</p><p>Ctrl / ⌘ + Shift + Z — ponów</p><p>Delete — usuń zaznaczenie</p>
-<p>Przeciągnij widok, aby obrócić kamerę. Użyj kółka do zbliżenia.</p></dialog>
+<span><span data-en="Nodes">Węzły</span> <b id="st-nodes"></b></span><span><span data-en="Triangles">Trójkąty</span> <b id="st-tris"></b></span><span><span data-en="Fog">Mgła</span> <b id="st-fog"></b></span>
+<span id="st-wasm" data-en="Loading WASM…">Ładowanie WASM…</span>
+<button id="btn-copy-crc" title="Kopiuj sumę kontrolną" data-en-title="Copy checksum"><span id="st-crc-label"></span> <code id="st-crc-val"></code></button></footer>
+<dialog><form method="dialog"><button data-en="Close">Zamknij</button></form><h2 data-en="Shortcuts">Skróty</h2>
+<p data-en="Space — start or stop">Spacja — uruchom lub zatrzymaj</p><p data-en="Ctrl / ⌘ + Z — undo">Ctrl / ⌘ + Z — cofnij</p><p data-en="Ctrl / ⌘ + Shift + Z — redo">Ctrl / ⌘ + Shift + Z — ponów</p><p data-en="Delete — remove the selected node">Delete — usuń zaznaczenie</p>
+<p data-en="Drag the viewport to orbit. Use the wheel to zoom.">Przeciągnij widok, aby obrócić kamerę. Użyj kółka do zbliżenia.</p></dialog>
 <script type="module" src="studio.js"></script>
 </html>
