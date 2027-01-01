@@ -71,7 +71,7 @@ class Lab3dHost {
     this.meshPtr = this.ex.blood_alloc(MESH_CAP * 4, 16) >>> 0;
     this.hitPtr = this.ex.blood_alloc(10 * 4, 16) >>> 0;
     this.handle = this.ex.l3d_init(this.seed >>> 0, 0);
-    if (new URLSearchParams(location.search).get("renderer") === "webgl2" && this.ex.l3d_gpu_mesh) {
+    if (new URLSearchParams(location.search).get("renderer") === "webgl2" && this.ex.l3d_gpu_step && this.ex.l3d_gpu_set_camera && this.ex.l3d_gpu_mesh) {
       try {
         this.gpu = new RenderDevice();
         this.gpuPtr = this.ex.blood_alloc(16 * 4, 16) >>> 0;
@@ -130,13 +130,16 @@ class Lab3dHost {
 
   _pushCamera() {
     if (!this.ex || !this.handle) return;
-    this.ex.l3d_set_camera(
+    const fast = this.gpu?.ready && this.snap;
+    const update = fast ? this.ex.l3d_gpu_set_camera : this.ex.l3d_set_camera;
+    update(
       this.handle,
       Math.round(this.yaw * 1000) | 0,
       Math.round(this.pitch * 1000) | 0,
       Math.round(this.dist * 100)
     );
-    this._refresh();
+    if (fast) this.pendingProjection = true;
+    else this._refresh();
   }
 
   async _importBlvl(file) {
@@ -336,6 +339,7 @@ class Lab3dHost {
     const crc = (BigInt(u[10] >>> 0) << 32n) | BigInt(u[9] >>> 0);
     const flags = u[11] >>> 0;
 
+    this.pendingProjection = false;
     this.snap = { verts, tris, drawn, naive, crc, flags, u, f };
     const saved = naive > tris ? ` (−${Math.round((1 - tris / naive) * 100)}% HF)` : "";
     this.statVerts.textContent = String(verts);
@@ -391,9 +395,13 @@ class Lab3dHost {
     ctx.moveTo(W * 0.5 + 0.5, 0); ctx.lineTo(W * 0.5 + 0.5, H);
     ctx.stroke();
 
+    if (!this.snap) return;
+    const gpuActive = this._gpuFrame(this.snap, W, H);
+    if (!gpuActive && this.pendingProjection) this._refresh();
     const s = this.snap;
     if (!s) return;
-    const gpuActive = this._gpuFrame(s, W, H);
+    if (gpuActive) this.statDrawn.textContent = this.gpu.stats.triangles + " GPU";
+    else this.statDrawn.textContent = s.drawn + " / " + s.tris;
     const { drawn } = s;
     if (!gpuActive && s.u.buffer !== this.ex.memory.buffer) {
       s.u = new Uint32Array(this.ex.memory.buffer, this.snapPtr, 12 + drawn * 7);
@@ -462,8 +470,13 @@ class Lab3dHost {
     this.lastTs = ts;
     if (this.ex && this.handle && this.autoRotate && !this.dragging) {
       this.yaw = (this.yaw + dtMs * 0.00042) % (Math.PI * 2);
-      this.ex.l3d_step(this.handle, dtMs, 1);
-      this._refresh();
+      if (this.gpu?.ready && this.snap) {
+        this.ex.l3d_gpu_step(this.handle, dtMs);
+        this.pendingProjection = true;
+      } else {
+        this.ex.l3d_step(this.handle, dtMs, 1);
+        this._refresh();
+      }
     }
     this._render();
     requestAnimationFrame((t) => this._loop(t));

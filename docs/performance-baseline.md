@@ -38,3 +38,7 @@ Końcowy przebieg z blokiem uniformów i obsługą tablic tekstur (ms)
 | 50000 | 758,5 | 29,3 |
 
 392 / 3920 / 19600 trójkątów zajęło 1,2 / 6,2 / 52,8 ms. Duży rozrzut między seriami i współdzielony CPU wykluczają przypisanie różnic zmianie kodu.
+
+## Odroczenie projekcji kamery
+
+Node 24.22.3, Linux x86_64, Blood 0.0.26 opt z, node web/smoke-3d.mjs --bench. Mediana 9 serii po dwóch rozgrzewkach, teren seed 37, 100 aktualizacji po 16 ms. l3d_step z sortowaniem i kodowaniem M3D1 zajął 12,1772 ms, l3d_gpu_step 0,1099 ms. To czas aktualizacji WASM bez odczytu macierzy, uploadu, rasteryzacji i kompozycji. Końcowe M3D1 identyczne słowo w słowo. Lab 63 539 B, gzip 26 762 B.

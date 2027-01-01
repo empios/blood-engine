@@ -195,19 +195,29 @@ pub fn set_params(mut s: Lab3dState, height_pct: u32, octaves: u32) {
 }
 
 pub fn set_camera(mut s: Lab3dState, yaw_mrad: i32, pitch_mrad: i32, dist_cm: u32) {
-    s.yaw = yaw_mrad.to_f32() * 0.001
-    s.pitch = engine.fx.clamp_finite(pitch_mrad.to_f32() * 0.001, 0.12, 1.32, s.pitch)
-    s.dist = engine.fx.clamp_finite(dist_cm.to_f32() * 0.01, 6.0, 55.0, s.dist)
+    update_camera(mut s, yaw_mrad, pitch_mrad, dist_cm)
     render_frame(mut s)
 }
 
+/// Update camera only. Call render_frame before consuming software triangles.
+pub fn update_camera(mut s: Lab3dState, yaw_mrad: i32, pitch_mrad: i32, dist_cm: u32) {
+    s.yaw = yaw_mrad.to_f32() * 0.001
+    s.pitch = engine.fx.clamp_finite(pitch_mrad.to_f32() * 0.001, 0.12, 1.32, s.pitch)
+    s.dist = engine.fx.clamp_finite(dist_cm.to_f32() * 0.01, 6.0, 55.0, s.dist)
+}
+
 pub fn step(mut s: Lab3dState, dt_ms: u32, auto_rotate: bool) {
+    advance_camera(mut s, dt_ms, auto_rotate)
+    render_frame(mut s)
+}
+
+/// Update camera only. Call render_frame before consuming software triangles.
+pub fn advance_camera(mut s: Lab3dState, dt_ms: u32, auto_rotate: bool) {
     if auto_rotate {
         let dt = engine.fx.clamp_finite(dt_ms.to_f32() * 0.001, 0.001, 0.05, 0.016)
         s.yaw += dt * 0.42
         if s.yaw > std.f32.TAU { s.yaw -= std.f32.TAU }
     }
-    render_frame(mut s)
 }
 
 priv fn sync_flags(mut s: Lab3dState) {
