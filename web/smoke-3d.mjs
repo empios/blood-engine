@@ -87,7 +87,60 @@ ex.l3d_sculpt_at(h, 520, 300, 100, 1);
 const cs = BigInt.asUintN(64, ex.l3d_checksum(h));
 assert.equal(ex.l3d_destroy(h) >>> 0, 1);
 ex.blood_free(hitPtr, 10 * 4);
-ex.blood_free(snapPtr, snapCap * 4);
 ex.blood_free(meshPtr, meshCap * 4);
-console.log(`LAB 3D SMOKE OK: M3D1 ABI v1 + ${summary.join(" · ")} + BLVL→3D(${blvlTris}t, FNV-1a OK) + Fog3D/Raycast/CSG(-${carved}v) (cs=${cs.toString(16).slice(0, 12)})`);
 
+// Both camera paths must reconstruct byte-identical M3D1, even on direct pointer reads.
+const cpu = ex.l3d_init(37, 0), gpu = ex.l3d_init(37, 0);
+function snapshot(session) {
+  const size = ex.l3d_snapshot_ptr(session, snapPtr, snapCap);
+  assert.ok(size >= 12 && size <= snapCap);
+  return new Uint32Array(ex.memory.buffer, snapPtr, size).slice();
+}
+for (const mode of [0,1,2,3,4]) {
+  for (const session of [cpu,gpu]) ex.l3d_set_mode(session,mode,37,0);
+  ex.l3d_set_camera(cpu,-500,550,1800);
+  assert.equal(ex.l3d_gpu_set_camera(gpu,-500,550,1800),1);
+  assert.equal(ex.l3d_checksum(gpu),ex.l3d_checksum(cpu));
+  for (const dt of [0,8,16,33,500]) {
+    ex.l3d_step(cpu,dt,1);
+    assert.equal(ex.l3d_gpu_step(gpu,dt),1);
+  }
+  assert.deepEqual(snapshot(gpu),snapshot(cpu));
+  ex.l3d_step(cpu,16,1);
+  ex.l3d_gpu_step(gpu,16);
+  assert.equal(ex.l3d_snapshot_len(gpu),ex.l3d_snapshot_len(cpu));
+  assert.deepEqual(snapshot(gpu),snapshot(cpu));
+}
+// Exercise changes that can read or replace a deferred software frame.
+const level = ex.blood_alloc(bytes.length,4);
+new Uint8Array(ex.memory.buffer,level,bytes.length).set(bytes);
+for (const session of [cpu,gpu]) {
+  ex.l3d_set_mode(session,1,42,0);
+  if (session === cpu) ex.l3d_step(session,16,1);
+  else ex.l3d_gpu_step(session,16);
+  assert.equal(ex.l3d_raycast(session,640,360),1);
+  assert.ok(ex.l3d_sculpt_at(session,640,360,185,0)>0);
+}
+assert.deepEqual(snapshot(gpu),snapshot(cpu));
+ex.l3d_step(cpu,16,1);
+ex.l3d_gpu_step(gpu,16);
+for (const session of [cpu,gpu]) assert.equal(ex.l3d_load_blvl(session,level,bytes.length),blvlTris);
+assert.deepEqual(snapshot(gpu),snapshot(cpu));
+ex.blood_free(level,bytes.length);
+if (process.argv.includes("--bench")) {
+  for (const session of [cpu,gpu]) ex.l3d_set_mode(session,0,37,0);
+  for (const [label,step] of [["M3D1",()=>ex.l3d_step(cpu,16,1)],["GPU",()=>ex.l3d_gpu_step(gpu,16)]]) {
+    const times=[];
+    for (let i=0;i<11;i++) {
+      const start=performance.now();
+      for (let j=0;j<100;j++) step();
+      if (i>=2) times.push(performance.now()-start);
+    }
+    console.log(label, times.sort((a,b)=>a-b)[4].toFixed(4),"ms / 100 camera updates");
+  }
+  assert.deepEqual(snapshot(gpu),snapshot(cpu));
+}
+ex.l3d_destroy(cpu);
+ex.l3d_destroy(gpu);
+ex.blood_free(snapPtr, snapCap * 4);
+console.log(`LAB 3D SMOKE OK: M3D1 ABI v1 + ${summary.join(" · ")} + BLVL→3D(${blvlTris}t, FNV-1a OK) + Fog3D/Raycast/CSG(-${carved}v) (cs=${cs.toString(16).slice(0, 12)})`);

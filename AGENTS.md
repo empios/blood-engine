@@ -49,3 +49,7 @@ blood test --seeds 24
 ./scripts/build-wasm.sh
 node web/smoke.mjs
 ```
+
+## Zamykanie milestone’u
+
+Dla każdego etapu utwórz osobny PR do main. Sprawdź diff, testy, CI dla ostatniego commita, wymagane recenzje i konflikty. Scal po pozytywnej weryfikacji, bez omijania zabezpieczeń. W razie błędów popraw gałąź i powtórz weryfikację. Publikacja i tag v1.0 nadal wymagają osobnej decyzji właściciela.

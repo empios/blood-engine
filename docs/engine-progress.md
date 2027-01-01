@@ -9,6 +9,10 @@ Baza 05e0cd0. [Audyt](engine-audit.md), [architektura i uruchomienie](architectu
 - Lokalnie check i lint czyste, 134/134 testy, 46/46 wybranych w --seeds 24. Sześć buildów opt z i sześć smoke Node przeszło. Host Linux zbudowany, przy starcie brak obsługi okna Wayland/XCB/xkbcommon. Brak potwierdzenia renderowania natywnego.
 - Chromium SwiftShader przeszedł test pikseli i wymuszone WebGL2 → Canvas → WebGL2. Dodano krok CI, zdalny workflow nieuruchomiony. Ostatnia mediana dla 50 tys. instancji 758,5 ms na CPU. Canvas pozostaje domyślny.
 
+## Odroczona projekcja GPU
+
+PR #1 scalony na 93fcedf. Ruch kamery i automatyczny obrót pomijają software sort. Test zgodności M3D1 obejmuje pięć trybów, raycast, CSG i BLVL. 134/134 testy Blood, Chromium SwiftShader i smoke 3D przeszły lokalnie. 100 aktualizacji WASM spadło z 12,1772 do 0,1099 ms. Edycja siatki i picking mogą nadal generować M3D1.
+
 ## Kolejny krok
 
-Oddzielić aktualizację kamery Lab od generowania M3D1. Obecnie równoległa ścieżka software nadal sortuje trójkąty. Odtworzyć M3D1 przed pierwszą klatką fallbacku i porównać checksumy po zmianie kamery, CSG i BLVL. Potem wdrożyć indeksowane siatki 3D z UV, materiały i instancje 3D, wspólny bufor poleceń Blood oraz test sprzętowy. Interfejs prezentacji Lab pozostaje w stałej rozdzielczości 1280×720 mimo skalowania bufora GPU. Studio nadal używa Canvas. Nie przechodzić do v0.21 przed pełną weryfikacją v0.20.
+Indeksowane siatki 3D z UV, materiały i instancje 3D, wspólny bufor poleceń Blood oraz test sprzętowy. Lab prezentuje obraz w 1280×720. Studio nadal używa Canvas. v0.20 w toku.

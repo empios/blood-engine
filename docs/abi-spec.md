@@ -262,3 +262,7 @@ Magic: `0x424C4F44`, ABI: `1`. Zachowany dla wstecznej kompatybilności z [`web/
 Lab 3D eksportuje l3d_gpu_mesh(handle, ptr, capacity) w słowach u32 LE. Bufor za krótki pozostaje nietknięty, funkcja zwraca wymagany rozmiar. Zero oznacza błąd. Nagłówek zawiera 0x47334431, 1, liczbę trójkątów N. Dokładna długość wynosi 3 + 12N. Każdy trójkąt CCW zawiera trzy rekordy xyz f32 oraz kolor 0xRRGGBBAA u32 po oświetleniu. Nie ma indeksów ani UV w tym formacie. engine.gpu.encode_mesh sprawdza indeksy i skończoność przed emisją.
 
 l3d_gpu_camera(handle, ptr, 16) zapisuje macierz view-projection w kolejności kolumnowej i zwraca 1. Zero oznacza pominięcie rysowania (błędne dane wejściowe lub poza frustum). engine.gpu.visible odrzuca AABB, gdy wszystkie osiem rogów leży poza wspólną płaszczyzną. Nie dzieli przez w. Strumienie M3D1 i BUI1 nadal mają wersję 1.
+
+### Odroczona projekcja Lab 3D
+
+l3d_gpu_step(handle, dt_ms) obraca kamerę, l3d_gpu_set_camera(handle, yaw_mrad, pitch_mrad, dist_cm) ustawia parametry jak l3d_set_camera. Zwracają 1 po aktualizacji lub 0 dla nieprawidłowego uchwytu. Obie operacje unieważniają M3D1, pozostawiając siatkę G3D1. Pierwszy odczyt długości, treści lub sumy kontrolnej odtwarza projekcję. Dotychczasowe eksporty CPU zachowują semantykę. W Blood update_camera i advance_camera wymagają render_frame przed bezpośrednim odczytem proj_tris.
