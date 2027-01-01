@@ -56,9 +56,9 @@ test "engine studio supports add/delete, Undo/Redo, Play/Stop exact restore, BUI
 test "inspector drag and undo restore document even with redo history" {
     let s = engine_editor.studio.new_state(1337)
     let before = s.doc.checksum()
-    let _ = engine_editor.studio.handle_pointer(mut s, 1180.0, 94.0, true)
-    let _ = engine_editor.studio.handle_pointer(mut s, 1210.0, 94.0, true)
-    let _ = engine_editor.studio.handle_pointer(mut s, 1210.0, 94.0, false)
+    let _ = engine_editor.studio.handle_pointer(mut s, 1180.0, 164.0, true)
+    let _ = engine_editor.studio.handle_pointer(mut s, 1210.0, 164.0, true)
+    let _ = engine_editor.studio.handle_pointer(mut s, 1210.0, 164.0, false)
     assert s.doc.checksum() != before
     engine_editor.studio.run_action(mut s, engine_editor.studio.ACT_UNDO)
     assert s.doc.checksum() == before

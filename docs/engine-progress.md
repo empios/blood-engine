@@ -4,6 +4,8 @@ Baza 05e0cd0. [Audyt](engine-audit.md), [architektura i uruchomienie](architectu
 
 ## Zweryfikowany zakres
 
+- Studio Obsidian • biblioteka czterech obiektów, inspektor z próbką koloru, opcjonalna panorama. Blood 135/135, smoke WASM, 75 363 B (29 395 B gzip).
+
 - engine.gpu w Blood, G3D1 v1, macierz Camera3D, culling AABB, Camera2D i SpriteAtlas. Bez migracji BUI1 i M3D1.
 - Opcjonalny WebGL2 w Lab 3D, bufor głębi, CCW, mgła, szkielet, odtworzenie siatki po utracie urządzenia. Test techniczny używa indeksowanych instancji 2D, UV, alpha, warstw RGBA8 i renderowania do tekstury.
 - Lokalnie check i lint czyste, 134/134 testy, 46/46 wybranych w --seeds 24. Sześć buildów opt z i sześć smoke Node przeszło. Host Linux zbudowany, przy starcie brak obsługi okna Wayland/XCB/xkbcommon. Brak potwierdzenia renderowania natywnego.

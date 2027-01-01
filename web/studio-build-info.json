@@ -3,6 +3,6 @@
   "game": "engine_editor",
   "target": "wasm32-unknown-unknown",
   "opt": "z",
-  "rawBytes": 75349,
-  "gzipBytes": 29391
+  "rawBytes": 75363,
+  "gzipBytes": 29395
 }

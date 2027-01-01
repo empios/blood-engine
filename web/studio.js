@@ -16,6 +16,17 @@ function rgbaHex(c) {
 
 class StudioHost {
   constructor() {
+    this.sky = document.querySelector("#sky");
+    this.art = document.querySelector("#sky-art");
+    this.art.onload = () => { this.dirty = true; };
+    this.sky.onclick = () => {
+      this.sky.ariaPressed = String(this.sky.ariaPressed !== "true");
+      this.dirty = true;
+    };
+    this.library = document.querySelector("#library");
+    this.add = document.querySelector("#add");
+    this.add.onclick = () => this.showLibrary(this.library.hidden);
+    this.library.onclick = () => { if (!this.docked) this.showLibrary(false); };
     this.canvas = document.getElementById("studio-canvas");
     this.ctx = this.canvas.getContext("2d");
     this.sizeEl = document.getElementById("st-wasm");
@@ -150,9 +161,26 @@ class StudioHost {
     this._updateChronometer();
   }
 
+  showLibrary(open) {
+    this.library.hidden = !open;
+    this.add.setAttribute("aria-expanded", String(open));
+  }
+
   _updateChronometer() {
     const m = this.meta;
     if (!m) return;
+    const docked = m.vpH >= 300 + 30*m.nodeCount && m.vpX >= 190;
+    if (this.docked !== docked) {
+      this.docked = docked;
+      this.library.classList.toggle("floating", !docked);
+      this.showLibrary(docked);
+    }
+    const bounds = m.vpX + "/" + m.vpH;
+    if (bounds !== this.bounds) {
+      this.bounds = bounds;
+      this.library.style.width = (m.vpX-6)/12.8+"%";
+      this.library.style.bottom = (720-m.vpY-m.vpH)/7.2+"%";
+    }
     for (const button of document.querySelectorAll("[data-act]")) {
       const id = Number(button.dataset.act);
       if (id === 1) { button.textContent = m.playing ? "Stop" : "Start"; button.dataset.running=String(m.playing); }
@@ -381,6 +409,21 @@ class StudioHost {
     ctx.fillStyle = bg;
     ctx.fillRect(m.vpX, m.vpY, m.vpW, m.vpH);
 
+    // Workspace backdrop only. Never enters the scene or the export.
+    if (this.sky.ariaPressed === "true" && this.art.naturalWidth) {
+      const {vpX:x,vpY:y,vpW:w,vpH:h} = m;
+      const scale = Math.max(w/this.art.naturalWidth,h/this.art.naturalHeight);
+      const width = this.art.naturalWidth*scale;
+      ctx.globalAlpha = t * .79;
+      ctx.drawImage(this.art,x+(w-width)*.83,y,width,this.art.naturalHeight*scale);
+      ctx.globalAlpha = 1;
+      const shade = ctx.createLinearGradient(0,y,0,y+h);
+      shade.addColorStop(0,"#17121b33");
+      shade.addColorStop(.7,"#100e19aa");
+      shade.addColorStop(1,"#0e0e16ed");
+      ctx.fillStyle = shade;
+      ctx.fillRect(x,y,w,h);
+    }
     if (this.m3d) {
       const { f, u, drawn } = this.m3d;
       ctx.lineJoin = "round";
