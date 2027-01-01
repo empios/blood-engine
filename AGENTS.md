@@ -1,6 +1,6 @@
-# AGENTS.md — blood-engine
+# AGENTS.md — vampire-blood-engine
 
-Przewodnik dla kolejnych iteracji i agentów pracujących nad repozytorium `blood-engine`.
+Przewodnik dla kolejnych iteracji i agentów pracujących nad repozytorium `vampire-blood-engine`.
 
 ## Przypięty toolchain
 

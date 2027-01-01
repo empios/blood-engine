@@ -15,4 +15,6 @@ PR #1 scalony na 93fcedf. Ruch kamery i automatyczny obrót pomijają software s
 
 ## Kolejny krok
 
+[Plan rozwoju](plan.md) zaczyna się od testu indeksowanego quada z UV i dekodera zgodnego z G3D1 v1.
+
 Indeksowane siatki 3D z UV, materiały i instancje 3D, wspólny bufor poleceń Blood oraz test sprzętowy. Lab prezentuje obraz w 1280×720. Studio nadal używa Canvas. v0.20 w toku.

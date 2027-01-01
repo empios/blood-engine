@@ -1,4 +1,4 @@
-# Roadmapa `blood-engine` przed `1.0`
+# Roadmapa `vampire-blood-engine` przed `1.0`
 
 Ten dokument uczciwie oddziela to, co **już działa w czystym Blood (`caps: []`)**, od brakujących elementów wymaganych przed uznaniem silnika za gotowy do `1.0`.
 
@@ -56,6 +56,8 @@ Ten dokument uczciwie oddziela to, co **już działa w czystym Blood (`caps: []`
 - [x] **Pełny edytor na własnym `engine_ui` (`BUI1` `1..20`) + `M3D1`:** 3 przeciągane `SplitPane`, `TreeView`, `Inspector` (`DragNumber`, `Checkbox`, `Dropdown`), viewport 3D z orbitem/ray-pickiem, **`PLAY/PAUSE/STEP/STOP`** z bitowym przywracaniem sceny (1:1 CRC) oraz eksport/import `.bscn` (`75 451 B / 29 475 B gz`).
 
 ## Przed 1.0
+
+[Kolejność prac i kryteria odbioru](plan.md) obejmują wcześniejsze wdrożenie części Studio i CLI. Numery poniżej opisują pełny zakres wersji.
 
 Kolejne etapy wymagają testów jednostkowych, integracyjnych, buildów, smoke, weryfikacji runtime i aktualizacji [dziennika](engine-progress.md). Pomiary muszą wskazywać urządzenie i scenę.
 
