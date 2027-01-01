@@ -266,3 +266,7 @@ l3d_gpu_camera(handle, ptr, 16) zapisuje macierz view-projection w kolejności k
 ### Odroczona projekcja Lab 3D
 
 l3d_gpu_step(handle, dt_ms) obraca kamerę, l3d_gpu_set_camera(handle, yaw_mrad, pitch_mrad, dist_cm) ustawia parametry jak l3d_set_camera. Zwracają 1 po aktualizacji lub 0 dla nieprawidłowego uchwytu. Obie operacje unieważniają M3D1, pozostawiając siatkę G3D1. Pierwszy odczyt długości, treści lub sumy kontrolnej odtwarza projekcję. Dotychczasowe eksporty CPU zachowują semantykę. W Blood update_camera i advance_camera wymagają render_frame przed bezpośrednim odczytem proj_tris.
+
+## Studio • suma dokumentu
+
+ed_scene_checksum(handle) zwraca u64 SceneDoc.checksum() albo 0 dla nieprawidłowego uchwytu. Host używa BigInt.asUintN(64, …). ed_checksum i słowa 12–13 ed_meta_ptr pozostają sumą stanu edytora z historią, zaznaczeniem i trybem Play. Po Undo dokument może być identyczny mimo różnicy w historii Redo.

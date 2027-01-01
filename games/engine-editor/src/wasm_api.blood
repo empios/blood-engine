@@ -142,3 +142,9 @@ pub fn ed_load_bscn(handle: u64, src: [u8]) -> u32 {
 pub fn ed_checksum(handle: u64) -> u64 {
     std.hot.try_with_box<StudioSession, u64>(handle) { s => engine_editor.studio.checksum(s.state) } ?? 0
 }
+
+/// Only the BSCN document, independent of selection, play mode and command history.
+@export("ed_scene_checksum")
+pub fn ed_scene_checksum(handle: u64) -> u64 {
+    std.hot.try_with_box<StudioSession, u64>(handle) { s => s.state.doc.checksum() } ?? 0
+}

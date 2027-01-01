@@ -1,23 +1,38 @@
-<p align="center"><img src="docs/vampire.svg" width="100%" alt="Vampire Blood Engine"></p>
+<p align="center"><img src="web/mark.svg" width="70" alt=""></p>
+<h1 align="center">Vampire Blood Engine</h1>
+<p align="center">Silnik 2D i 3D z wizualnym edytorem scen w przeglądarce.</p>
 
-<h3 align="center">Edytuj scenę. Włącz symulację 60 Hz. Po zatrzymaniu sprawdź stan początkowy.</h3>
+<p align="center">
+  <a href="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml"><img alt="CI main" src="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="docs/engine-progress.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-e75a70"></a>
+  <a href="docs/plan.md"><img alt="v0.20 in development" src="https://img.shields.io/badge/roadmap-v0.20-626bb5"></a>
+  <a href="workspace.blood"><img alt="Blood 0.0.26" src="https://img.shields.io/badge/Blood-0.0.26-343743"></a>
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-328574"></a>
+</p>
 
-<p align="center"><a href="#szybki-start">Szybki start</a> · <a href="docs/architecture.md">Architektura</a> · <a href="docs/plan.md">Plan rozwoju</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="https://empios.github.io/vampire-blood-engine/">Strona projektu</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/studio.html">Otwórz Studio</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/lab3d.html?renderer=webgl2">Lab 3D</a> &nbsp; · &nbsp; <a href="README.md">English</a></p>
 
-**vampire-blood-engine** to lekki silnik 2D i 3D napisany w języku [Blood](https://github.com/anomalyco/blood). Wizualny edytor Engine Studio działa w przeglądarce. Biblioteki symulacji i UI nie potrzebują bezpośredniego dostępu do przeglądarki, plików ani zegara systemowego.
+[![Vampire Engine Studio](web/studio-preview.png)](https://empios.github.io/vampire-blood-engine/studio.html)
 
-**Pre-alpha** · baza v0.19 · v0.20 w budowie · Blood 0.0.26 · [MIT](LICENSE)
+## Pierwsza scena
 
-![Engine Studio z hierarchią sceny, widokiem 3D i inspektorem](docs/screenshots/engine-studio.png)
+[Otwórz Studio](https://empios.github.io/vampire-blood-engine/studio.html) na komputerze. Dodaj sześcian, przeciągnij wartość **Pozycja X** i cofnij zmianę. Naciśnij **Start**, a po kilku sekundach **Stop**. Edytor porówna sumę kontrolną sceny z wartością sprzed symulacji. **Zapisz** pobiera plik BSCN, który możesz otworzyć ponownie.
 
-**Pierwsza próba w Studio.** Dodaj węzeł, cofnij zmianę i ponów ją. Włącz **Play**, odczekaj kilka sekund i naciśnij **Stop**. Edytor porówna sumę kontrolną przywróconej sceny z wartością sprzed symulacji. Zapisz scenę w pliku BSCN i otwórz ją ponownie.
+| Narzędzie | Co możesz sprawdzić |
+|---|---|
+| [Studio](web/studio.js) | Hierarchia, inspektor, historia poleceń, symulacja 60 Hz i powrót do edycji |
+| [Lab 3D](web/lab3d.js) | Rzeźbienie w wokselach i porównanie Canvas z eksperymentalnym WebGL2 |
+| [Edytor poziomów](web/editor.js) | Zapisz mapę BLVL, następnie wczytaj ją w Lab 3D i obejrzyj wygenerowaną geometrię |
+| [Rdzeń Blood](engine/src) | Stały krok, generator z ziarnem, ECS, fizyka 2D i zapytania przestrzenne 3D |
+
+Studio ma osobny interfejs narzędziowy. Skórki Blood UI służą grom. [Plan](docs/plan.md) obejmuje indeksowane siatki z UV, import GLB i eksport projektów.
 
 ## Szybki start
 
 Na Linuksie przygotuj Git, curl, Clang 16+, LLD z wasm-ld, Node.js 22+ i Python 3. Poniższe polecenia instalują przypiętą wersję Blood i budują dwa moduły WASM.
 
 ```sh
-git clone https://github.com/empios/blood-engine.git vampire-blood-engine
+git clone https://github.com/empios/vampire-blood-engine.git
 cd vampire-blood-engine
 curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.26
 export PATH="$HOME/.blood/bin:$PATH"
@@ -28,21 +43,6 @@ python3 -m http.server 8787 --bind 127.0.0.1 --directory web
 ```
 
 Otwórz [Engine Studio](http://127.0.0.1:8787/studio.html) lub porównaj [Lab 3D na Canvas](http://127.0.0.1:8787/lab3d.html) z [Lab 3D na WebGL2](http://127.0.0.1:8787/lab3d.html?renderer=webgl2).
-
-| ![Ruiny i roślinność](docs/screenshots/lab-3d-ruins.png) | ![Edycja wokseli](docs/screenshots/lab-3d-voxel-csg.png) |
-|:---|:---|
-| **Geometria proceduralna** · Obracaj kamerę i oglądaj teren, ruiny i roślinność. | **Woksele** · Kliknięcie wycina otwór. Shift z kliknięciem dodaje materiał. |
-| ![Edytor poziomów](docs/screenshots/level-editor.png) | ![Biblioteka komponentów](docs/screenshots/bloodui-kit.png) |
-| **[Edytor poziomów](http://127.0.0.1:8787/editor.html)** · Wyeksportuj mapę BLVL, następnie wczytaj ją w Lab 3D. | **[UI Kit](http://127.0.0.1:8787/ui-kit.html)** · Obejrzyj kontrolki i motywy interfejsu. |
-
-## Co już działa
-
-- [Rdzeń](engine/src) udostępnia drzewo sceny, ECS, stały krok symulacji, generator losowy z ziarnem, fizykę 2D i zapytania przestrzenne 3D.
-- [Studio](games/engine-editor/src) łączy [własne UI](ui/src), historię poleceń i widok Canvas. BUI1 opisuje polecenia rysowania, M3D1 przenosi rzutowane trójkąty.
-- [WebGL2](web/webgl2.js) w Lab 3D odbiera siatkę i macierz kamery z Blood. Ruch kamery pomija sortowanie na CPU. Po utracie kontekstu obraz przejmuje Canvas.
-- [Host natywny](docs/native-host.md) kompiluje się na Linuksie. Okno wymaga bibliotek platformy. Wyniki SwiftShader opisują renderowanie programowe.
-
-Najbliższy etap obejmuje indeksowane siatki 3D z UV. Import GLB, wspólne polecenia Studio i CLI oraz eksport projektów są w [planie](docs/plan.md).
 
 ## Testy regresji
 

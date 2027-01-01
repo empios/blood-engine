@@ -78,6 +78,7 @@ jobs:
         run: |
           python3 -m pip install playwright==1.55.0
           python3 scripts/test-gpu.py
+          python3 scripts/test-studio.py
 
       - name: Build native desktop/headless host binary (pkg/ui)
         run: blood build native_host.main --opt 2 -o games/native-host/native_host

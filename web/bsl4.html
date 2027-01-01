@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Protokół Kwarantanny — Stół Wojenny BSL-4</title>
+  <meta name="description" content="Taktyczna karcianka BSL-4 na siatce 2x5 kolumn zbudowana na deterministycznym silniku vampire-blood-engine i WASM.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7' fill='%231b1612' stroke='%23e2b866' stroke-width='2'/%3E%3Cpolygon points='12,5 17,13 12,19 7,13' fill='%23b82927'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./ui/fonts.css">
+  <link rel="stylesheet" href="./ui/dd-fonts.css">
+  <link rel="stylesheet" href="./ui/dd-hs.css">
+  <link rel="stylesheet" href="./ui/dd-game.css">
+</head>
+<body class="dd-body">
+  <div class="dd-game-shell">
+    <header class="dd-topbar dd-game-topbar" aria-label="Pasek dowodzenia BSL-4">
+      <div class="dd-game-brand">
+        <a class="dd-brand" href="./hub.html">
+          <img src="./assets/dd/dd_wax_crest.webp" width="32" height="32" alt="">
+          <span class="dd-brand-name">Vampire Blood Engine</span>
+        </a>
+        <h1>Protokół BSL-4</h1>
+        <span id="turn-pill" class="dd-turn-badge" data-phase="title">OCZEKIWANIE</span>
+      </div>
+
+      <div class="dd-game-controls">
+        <a class="dd-plaque-btn ghost" href="./hub.html">Stół</a>
+        <a class="dd-plaque-btn ghost" href="./runner.html">Bunkier 2D</a>
+        <a class="dd-plaque-btn ghost" href="./classic.html">Kampania</a>
+        <button id="btn-mute" type="button" class="dd-plaque-btn" aria-pressed="false">Audio [M]</button>
+        <button id="btn-replay" type="button" class="dd-plaque-btn" disabled>Replay</button>
+        <button id="btn-new" type="button" class="dd-plaque-btn">Reset [R]</button>
+        <button id="btn-dev" type="button" class="dd-plaque-btn" aria-expanded="false" aria-controls="dev-drawer">[F1] Dev</button>
+      </div>
+    </header>
+
+    <aside id="dev-drawer" class="dd-dev-drawer" aria-label="Dane diagnostyczne silnika" hidden>
+      <div class="dd-dev-group">
+        <span class="dd-chip" id="info-blood">Blood 0.0.26</span>
+        <span class="dd-chip" id="info-wasm">WASM: ładowanie…</span>
+        <span class="dd-chip" id="info-seed">SEED: --</span>
+        <span class="dd-chip" id="info-cards">KARTY: --</span>
+        <span class="dd-chip" id="info-checksum">CRC: --</span>
+      </div>
+      <div class="dd-dev-group">
+        <span><kbd class="dd-kbd">1–8</kbd> Karty</span>
+        <span><kbd class="dd-kbd">H</kbd> Protokół</span>
+        <span><kbd class="dd-kbd">O</kbd> Overdrive</span>
+        <span><kbd class="dd-kbd">Q</kbd> Ruch</span>
+        <span><kbd class="dd-kbd">E</kbd> Koniec tury</span>
+        <span><kbd class="dd-kbd">Esc</kbd> Anuluj</span>
+      </div>
+    </aside>
+
+    <main class="dd-stage-main">
+      <div class="dd-stage-wrap">
+        <div class="dd-canvas-frame">
+          <canvas id="game-canvas" width="1280" height="720" aria-label="Stół dowodzenia BSL-4: 5 kolumn korytarza kwarantanny"></canvas>
+        </div>
+
+        <div id="overlay-controls" class="dd-overlay" aria-live="polite">
+          <div id="title-panel" class="dd-parchment dd-decree-panel" hidden>
+            <div class="dd-decree-head">
+              <h2>Protokół Kwarantanny</h2>
+              <p class="dd-decree-tag">5 kolumn BSL-4</p>
+            </div>
+            <p class="dd-decree-copy">
+              Zabezpiecz pięciokolumnowy korytarz przed <strong>Pacjentem Zero</strong> (30 HP).
+              Każdy mutant uderza wyłącznie w swoją kolumnę — pusta linia to bezpośredni <strong>wyłom</strong>.
+            </p>
+            <div class="dd-rules-grid">
+              <div class="dd-rule-cell ap"><strong>Zasilanie 4 AP</strong> + rezerwa 0–2 i Overdrive (+1 AP, +1 Hałas).</div>
+              <div class="dd-rule-cell bio"><strong>Zapłon aerozolu</strong>: ogień + skażenie = wybuch 2× i łańcuch.</div>
+              <div class="dd-rule-cell fire"><strong>Kolizje i cisza</strong>: strzelba odpycha (+2 DMG), maczeta gasi Odwet.</div>
+              <div class="dd-rule-cell alert"><strong>Hałas (0–10)</strong>: cicha tura −2, próg 10 wzywa Awatara Zero.</div>
+            </div>
+            <div class="dd-decree-actions">
+              <button id="btn-start" type="button" class="dd-plaque-btn crimson">Uruchom protokół</button>
+              <span class="dd-banner-btn-wrap"><a class="dd-banner-btn" href="./ui-kit.html">Kodeks UI</a></span>
+            </div>
+          </div>
+
+          <div id="end-panel" class="dd-parchment dd-decree-panel" hidden>
+            <div class="dd-decree-head">
+              <h2 id="end-title">Raport</h2>
+              <p id="end-eyebrow" class="dd-decree-tag">Raport końcowy</p>
+            </div>
+            <p id="end-copy" class="dd-decree-copy">Oczekiwanie na dane.</p>
+            <div class="dd-decree-actions">
+              <button id="btn-end-replay" type="button" class="dd-plaque-btn">Odtwórz replay</button>
+              <button id="btn-end-restart" type="button" class="dd-plaque-btn crimson">Nowa procedura</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="hand-a11y" class="dd-sr-only" aria-live="polite"></div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="./hs.js"></script>
+</body>
+</html>

@@ -18,3 +18,7 @@ PR #1 scalony na 93fcedf. Ruch kamery i automatyczny obrót pomijają software s
 [Plan rozwoju](plan.md) zaczyna się od testu indeksowanego quada z UV i dekodera zgodnego z G3D1 v1.
 
 Indeksowane siatki 3D z UV, materiały i instancje 3D, wspólny bufor poleceń Blood oraz test sprzętowy. Lab prezentuje obraz w 1280×720. Studio nadal używa Canvas. v0.20 w toku.
+
+## Studio i strona projektu
+
+Nowy interfejs Studio i strona główna działają w katalogu web. Stary cel index.html otwiera się jako bsl4.html. Graficzne zasoby UI gier pozostają poza Studio. Build Pages obejmuje sześć modułów WASM. Dalsza praca nad rendererem pozostaje w zakresie v0.20.

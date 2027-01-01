@@ -9,6 +9,7 @@ Przewodnik dla kolejnych iteracji i agentów pracujących nad repozytorium `vamp
 - **Host/linker WASM:** `clang` 16+, `lld` / `wasm-ld` (target: `wasm32-unknown-unknown --emit cdylib --opt z`).
 - **Workspace:** `workspace.blood` przypina `toolchain: "0.0.26"` dla członków `engine`, `ui` (`engine_ui` — biblioteka UI), `games/horror-cards`, `games/sektor-hs`, `games/sector-runner`.
 - **Skill UI:** `skills/game-ui-designer/SKILL.md` opisuje standardy diegetycznego UI, assetów 9-slice i architektury `BloodUI`.
+- **Studio:** Skórki Blood UI i assety DD są przeznaczone dla gier. Studio ma własny styl w web/studio.css i web/studio-panels.js. Wspólny dekoder BUI1 pozostaje w web/bui.js.
 
 ## Zasady architektury
 
