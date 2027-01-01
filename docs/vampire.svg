@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="286" viewBox="0 0 1200 286" role="img" aria-labelledby="name">
+<title id="name">Vampire Blood Engine</title>
+<defs>
+ <radialGradient id="bg" cx=".2" cy=".55" r=".75"><stop stop-color="#421122"/><stop offset=".54" stop-color="#181018"/><stop offset="1" stop-color="#0d0e14"/></radialGradient>
+ <linearGradient id="ruby" x2="0" y2="1"><stop stop-color="#ff7966"/><stop offset=".4" stop-color="#ed2341"/><stop offset="1" stop-color="#800b2c"/></linearGradient>
+ <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M0 40V0H40" fill="none" stroke="#bc8183" opacity=".09"/></pattern>
+ <g id="wing">
+  <path fill="url(#ruby)" d="M-163-72L-48-42L0 101L-63 25L-82 60L-92 0L-119 14L-116-24Z"/>
+  <path fill="#660e2c" d="M-163-72L-67-26L0 101L-48-42ZM-116-24L-67-26L-119 14ZM-92 0L-67-26L-82 60Z"/>
+  <path fill="#ffb59c" d="M-163-72L-48-42L-67-26L-62-39Z"/>
+ </g>
+</defs>
+<path fill="url(#bg)" d="M0 0H1200V286H0Z"/>
+<path fill="url(#grid)" d="M0 0H1200V286H0Z"/>
+<g transform="translate(226 142)">
+ <g fill="none" stroke="#a74955" opacity=".65"><circle r="114"/><circle r="104" stroke-dasharray="1 6"/><path d="M0-128V128M-184 0H184"/></g>
+ <use href="#wing"/><use href="#wing" transform="scale(-1 1)"/>
+ <path fill="#ffd7b1" d="M0-81L21-33L0 27L-21-33Z"/><path fill="#e52b43" d="M0-81L21-33L0 27Z"/>
+</g>
+<g text-anchor="middle" fill="#fff1db">
+ <text x="784" y="146" font-family="Georgia,DejaVu Serif,serif" font-size="116" letter-spacing="9">VAMPIRE</text>
+ <text x="785" y="209" font-family="DejaVu Sans,sans-serif" font-size="28" letter-spacing="14" fill="#ffa18d">BLOOD ENGINE</text>
+</g>
+<path stroke="#b7404b" d="M451 199H548M1008 199H1105"/>
+</svg>
