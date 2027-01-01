@@ -23,13 +23,25 @@ export function drawPanels(ctx,cmds,m,labels,message,pointer) {
   box(X+15,Y+14,138,26,"#14171ece",5);
   text(t("3D   /   Perspective","3D   /   Perspektywa"),X+26,Y+27,"#eef1f7","600 12px system-ui");
   text(t("Orbit  ·  drag       Zoom  ·  wheel","Obrót  ·  przeciągnij       Zoom  ·  kółko"),X+18,Y+H-18,"#c1c6d3","12px system-ui",W-32);
+  const selected = cmds.find(c=>c.op===18 && (c.auxB&1));
+  const gold = "#dfb48e";
+  const caption = "600 11px system-ui";
   let cursor="default";
   for(const {op,x,y,w,h,val,auxA:a,auxB:b} of cmds){
     const mid=y+h/2;
     const over=pointer && pointer.x>=x && pointer.x<x+w && pointer.y>=y && pointer.y<y+h;
-    if(op===1) box(x,y,w,h,"#1b1d23");
+    if(op===1) box(x,y,w,h,"#191820");
     if(op===8 && !b){
-      text(labels[a],x+8,mid,"#e8ebf3","600 13px system-ui");
+      box(x-6,y-6,w+12,h+11,"#211f28");
+      text(a===16?">_":"◆",x+8,mid,accent,mono);
+      text(labels[a].toUpperCase(),x+32,mid,gold,caption);
+      if(a===15 && H>=500){
+        box(x+6,y+38,34,34,"#412631",5);
+        ctx.save();ctx.translate(x+15,y+47);ctx.strokeStyle=accent;
+        ctx.lineWidth=1.5;ctx.stroke(icons.get(selected?.auxA)||icons.get(40));ctx.restore();
+        text(labels[selected?.auxA] || t("Selection","Zaznaczenie"),x+50,y+55,"#fff1e5","600 16px system-ui");
+        text(t("TRANSFORM","TRANSFORMACJA"),x+6,y+88,dim,caption);
+      }
       box(x-6,y+h+3,w+12,1,"#30333c");
       if(a===14) text(String(m.nodeCount),x+w-30,mid,dim,mono);
       if(a===15) text("#"+m.selectedId,x+w-40,mid,dim,mono);
@@ -42,12 +54,19 @@ export function drawPanels(ctx,cmds,m,labels,message,pointer) {
     if(op===12){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();}
     if(op===13) ctx.restore();
     if(op===16){
-      box(x,y,w,h,over?"#fa6979":"#101115");
+      box(x,y,w,h,over?"#fa6979":"#0e0d12");
       if(over) cursor=w>h?"row-resize":"col-resize";
     }
     if(op===18){
-      if(b&1 || b&8) box(x,y,w,h,b&1?"#53303e":"#2b2e37",4);
-      if(b&1) box(x,y+3,3,h-6,accent,2);
+      if(b&1 || b&8) box(x,y,w,h,b&1?"#532634":"#2b2e37",4);
+      if(b&1) {
+        box(x,y+3,3,h-6,accent,2);
+        text("◆",x+w-21,mid,accent,caption);
+      }
+      if(val>0){
+        box(x+11,y,1,h,"#51444d");
+        box(x+11,mid,10,1,"#51444d");
+      }
       if(b&2) text(b&4?"⌄":"›",x+5,mid-2,dim);
       const left=x+val+18;
       ctx.save();ctx.translate(left,mid-8);ctx.strokeStyle=b&1?accent:a===42?axes[1]:"#a1b5db";
@@ -58,21 +77,33 @@ export function drawPanels(ctx,cmds,m,labels,message,pointer) {
     if(op===20){
       const offset=Math.min(78,w*.44);
       text(labels[a],x,mid,axes[a-20],"600 12px system-ui");
-      box(x+offset,y,w-offset,h,b&3?"#393c49":"#111319",4);
+      box(x+offset,y,w-offset,h,b&3?"#393c49":"#100f16",4);
       text(val.toFixed(2),x+offset+10,mid,"#f0f2f7",mono);
       text("↔",x+w-20,mid,dim);
       if(over) cursor="ew-resize";
     }
     if(op===17){
-      box(x,y+1,18,18,val?accent:"#383b46",4);
-      if(val) text("✓",x+3,mid,"#191b20","bold 14px system-ui");
+      box(x,y+4,21,12,val?"#c33952":"#494755",6);
+      box(x+(val?11:2),y+6,8,8,"#fff3e5",4);
       text(labels[a],x+28,mid);
       if(over) cursor="pointer";
     }
     if(op===19 || (op===2 && a>=30)){
-      box(x,y,w,h,over?"#343843":"#111319",3);
+      box(x,y,w,h,over?"#343843":"#100f16",3);
       box(x+8,mid-6,12,12,palette[a-30],3);
       text(labels[a],x+28,mid,"#e0e3eb",mono,w-49);
+      if(op===19 && !(b&1) && y+190<Y+H){
+        const cx=x+w/2, cy=y+102;
+        box(x,y+44,w,113,"#111018",5);
+        const sphere=ctx.createRadialGradient(cx-15,cy-20,1,cx,cy,42);
+        sphere.addColorStop(0,"#fff6df");
+        sphere.addColorStop(.45,palette[a-30]);
+        sphere.addColorStop(.94,"#221826");
+        sphere.addColorStop(1,palette[a-30]);
+        box(cx-42,cy-42,84,84,sphere,42);
+        text(t("Color sample","Próbka koloru"),x+4,y+174,dim,caption);
+        text(palette[a-30].toUpperCase(),x+w-57,y+174,gold,mono);
+      }
       if(op===19) text(b&1?"⌃":"⌄",x+w-19,mid-2,dim);
       if(over) cursor="pointer";
     }

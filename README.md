@@ -3,7 +3,7 @@
 <p align="center">A 2D and 3D engine with a visual scene editor that runs in your browser.</p>
 
 <p align="center">
-  <a href="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml"><img alt="CI main" src="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml"><img alt="CI main" height="34" src="web/badges/ci.svg"><img alt="main workflow status" height="28" src="https://img.shields.io/github/actions/workflow/status/empios/vampire-blood-engine/ci.yml?branch=main&amp;style=flat-square&amp;label=&amp;color=541c29"></a>
   <a href="docs/engine-progress.md"><img alt="Pre-alpha" src="web/badges/stage.svg"></a>
   <a href="docs/plan.md"><img alt="v0.20 dev" src="web/badges/roadmap.svg"></a>
   <a href="workspace.blood"><img alt="Blood 0.0.26" src="web/badges/toolchain.svg"></a>

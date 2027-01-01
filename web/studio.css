@@ -42,3 +42,27 @@ form{float:right}
 [data-running="true"]::before{border:0;background:currentColor;width:.69em;height:.69em}
 .filename{max-width:36vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lang{font:inherit;background:#17191e;color:#d4d7e1;border:1px solid #3f424b;border-radius:4px;padding:4px;cursor:pointer}
+
+@font-face{font-family:Cinzel;src:url(assets/fonts/cinzel-normal-600-latin.woff2)}
+header{background:linear-gradient(110deg,#301a23,#15141b 36%);border-color:#57323b}
+a{font:18px Cinzel,serif;letter-spacing:.06em}
+a small,.history strong,#library strong{font:600 11px system-ui;letter-spacing:.16em;text-transform:uppercase;color:#e5b996}
+.filename{border-color:#62414a;color:#ddd2cd}
+.tools{background:#211f28;border-color:#08070b}
+.tools button{border-radius:3px}
+.tools [aria-pressed=true],#add[aria-expanded=true]{background:#45232e;border-color:#793949;color:#ffada5}
+.transport{background:#121116;padding:.17cqw;border:1px solid #39343f;border-radius:5px}
+.tools [data-act="1"]{background:linear-gradient(#da4257,#ac243d);border-color:#fa6370;color:white}
+[data-act="2"]:before{content:"";display:inline-block;width:.18em;height:.7em;border-inline:2px solid currentColor;margin-right:.45em}
+[data-act="3"]:before{content:"▸│";margin-right:.35em}
+.tools [data-act="15"],.tools [data-act="16"]{font-size:1.55cqw;padding-block:0}
+#btn-save-bscn{background:#3a2831;border-color:#83505a;color:#ffe5cf}
+#library:not([hidden]){display:grid}
+#library{position:absolute;left:0;grid-template-columns:repeat(2,1fr);padding:1cqw;gap:.55cqw;background:#191820;border-top:1px solid #453942}
+#library.floating{top:5.84%;bottom:auto!important;width:19cqw!important;box-shadow:0 12px 30px #0009}
+#library strong{grid-column:span 2;font-size:.86cqw;margin-bottom:.3cqw}
+#library button{display:grid;justify-items:center;gap:.45cqw;padding:.7cqw;font-size:.98cqw;background:radial-gradient(ellipse at 50% 70%,#322f3b,#212029);border-color:#3e3a45;color:#e6dfe2}
+#library button:hover:not(:disabled){background:#42252e;border-color:#e05a67}
+#library svg{height:3.75cqw;filter:drop-shadow(0 4px 4px #0007)}
+.history,footer{background:#17161d}
+footer{border-top:1px solid #38313a}

@@ -229,7 +229,7 @@ priv fn layout_docks(mut s: StudioState) {
 
     let iw = if r_r.w > 24.0 { r_r.w - 24.0 } else { 60.0 }
     let ix = r_r.x + 12.0
-    let iy = r_r.y + 38.0
+    let iy = r_r.y + (if r_r.h >= 500.0 { 108.0 } else { 38.0 })
     s.prop_x.rect = engine.physics.Rect2.new(ix, iy, iw, 28.0)
     s.prop_y.rect = engine.physics.Rect2.new(ix, iy + 36.0, iw, 28.0)
     s.prop_z.rect = engine.physics.Rect2.new(ix, iy + 72.0, iw, 28.0)
@@ -305,7 +305,7 @@ priv fn rebuild_scene_mesh(mut s: StudioState) {
         while gz < 6 {
             let x0 = -6.0 + gx.to_f32() * 2.0
             let z0 = -6.0 + gz.to_f32() * 2.0
-            let col: u32 = if ((gx + gz) % 2) == 0 { 0x24302BFF } else { 0x1B2521FF }
+            let col: u32 = if ((gx + gz) % 2) == 0 { 0x393844FF } else { 0x30303AFF }
             let t0 = s.mesh.tri_colors.len()
             s.mesh.add_flat_quad(
                 engine.math3d.Vec3.new(x0, 0.0, z0 + 2.0)
@@ -515,12 +515,12 @@ pub fn new_state(seed: u64) -> StudioState {
         wireframe: true
         yaw: 0.58
         pitch: 0.48
-        dist: 17.0
+        dist: 20.0
         last_msg: MSG_READY
         bottom_split: engine_ui.editor.SplitPane.new(engine.physics.Rect2.new(0.0, TOOLBAR_H, STUDIO_W, STUDIO_H - TOOLBAR_H), 0.87, 68.0, 6.0, false)
         left_split: engine_ui.editor.SplitPane.new(engine.physics.Rect2.new(0.0, TOOLBAR_H, STUDIO_W, 580.0), 0.19, 160.0, 6.0, true)
         right_split: engine_ui.editor.SplitPane.new(engine.physics.Rect2.new(248.0, TOOLBAR_H, 1032.0, 580.0), 0.77, 196.0, 6.0, true)
-        tree: engine_ui.editor.TreeView.new(engine.physics.Rect2.new(8.0, 76.0, 224.0, 480.0), 26.0, 14.0, 64)
+        tree: engine_ui.editor.TreeView.new(engine.physics.Rect2.new(8.0, 76.0, 224.0, 480.0), 30.0, 14.0, 64)
         prop_x: engine_ui.editor.DragNumber.new(engine.physics.Rect2.new(0.0, 0.0, 180.0, 28.0), LBL_PROP_X, 0.0, -12.0, 12.0, 0.12)
         prop_y: engine_ui.editor.DragNumber.new(engine.physics.Rect2.new(0.0, 0.0, 180.0, 28.0), LBL_PROP_Y, 0.0, -2.0, 12.0, 0.12)
         prop_z: engine_ui.editor.DragNumber.new(engine.physics.Rect2.new(0.0, 0.0, 180.0, 28.0), LBL_PROP_Z, 0.0, -12.0, 12.0, 0.12)

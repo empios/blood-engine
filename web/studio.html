@@ -6,7 +6,7 @@
 <link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="studio.css">
 <header>
-  <a href="./" title="Vampire Blood Engine"><img src="mark.svg" width="28" alt="">Engine Studio</a>
+  <a href="./" title="Vampire Blood Engine"><img src="mark.svg" width="28" alt="">Vampire <small>Studio</small></a>
   <span class="filename" id="filename">scene.bscn</span>
   <nav id="st-toolbar" aria-label="Plik" data-en-aria-label="File">
     <select id="lang" aria-label="Language / Język"><option value="en">EN</option><option value="pl">PL</option></select>
@@ -21,11 +21,19 @@
   <canvas width="1280" height="720" id="studio-canvas" aria-label="Hierarchia sceny, widok 3D i inspektor" data-en-aria-label="Scene hierarchy, 3D viewport and inspector"></canvas>
   <div class="tools" aria-label="Narzędzia sceny" data-en-aria-label="Scene tools">
     <div><button data-act="15" title="Cofnij (Ctrl+Z)" data-en-title="Undo (Ctrl+Z)">↶</button><button data-act="16" title="Ponów (Ctrl+Y)" data-en-title="Redo (Ctrl+Y)">↷</button>
-    <i></i><button data-act="10">＋ Box</button><button data-act="11" data-en="＋ Pine">＋ Sosna</button><button data-act="12" data-en="＋ Arch">＋ Łuk</button><button data-act="13" data-en="＋ Sphere">＋ Kula</button><button data-act="14" data-en="Delete">Usuń</button></div>
+    <i></i><button id="add" aria-expanded="true" aria-controls="library" data-en="+ Add node">+ Dodaj węzeł</button><button data-act="14" data-en="Delete">Usuń</button></div>
     <div class="transport"><button data-act="1">Start</button><button data-act="2" data-en="Pause">Pauza</button><button data-act="3" data-en="Step">Krok</button></div>
     <div><label><span data-en="Sky">Tło</span> <input type="range" id="st-torch" min="0" max="100" value="65"></label>
-    <button data-act="20" data-en="Fog">Mgła</button><button data-act="21" data-en="Wireframe">Krawędzie</button></div>
+    <button id="sky" aria-pressed="true" data-en="Panorama">Panorama</button><button data-act="20" data-en="Fog">Mgła</button><button data-act="21" data-en="Wireframe">Krawędzie</button></div>
   </div>
+  <img hidden id="sky-art" src="nightfall.webp" alt="">
+  <aside id="library">
+    <strong data-en="Add node">Dodaj węzeł</strong>
+    <button data-act="10"><svg viewBox="0 0 64 54"><path fill="#f3c383" d="M32 3 57 15 32 27 7 15Z"/><path fill="#b37341" d="M7 15 32 27V52L7 40Z"/><path fill="#814131" d="M57 15 32 27V52L57 40Z"/></svg>Box</button>
+    <button data-act="11"><svg viewBox="0 0 64 54"><path stroke="#b48b69" stroke-width="6" d="M32 35V52"/><path fill="#6faa99" d="M32 1 17 26H21L10 42 32 47 54 42 43 26H47Z"/><path fill="#325453" d="M32 1V47L54 42 43 26H47Z"/><path fill="#203132" opacity=".6" d="M21 26 32 29 43 26 46 31 32 34 18 31Z"/></svg><span data-en="Pine">Sosna</span></button>
+    <button data-act="12"><svg viewBox="0 0 64 54"><path fill="#aaa2b0" d="M6 5H49V50H38V16H17V50H6Z"/><path fill="#595665" d="M49 5 58 10V46L49 50ZM17 16H25V46L17 50Z"/><path fill="#d9cbd1" d="M6 5 15 1H49L58 5Z"/><path stroke="#423e49" d="M6 16H49"/></svg><span data-en="Arch">Łuk</span></button>
+    <button data-act="13"><svg viewBox="0 0 64 54"><defs><radialGradient id="orb" cx=".32" cy=".21" r=".8"><stop stop-color="#ffd1b6"/><stop offset=".46" stop-color="#db535a"/><stop offset=".92" stop-color="#581e36"/><stop offset="1" stop-color="#a43f52"/></radialGradient></defs><circle fill="url(#orb)" cx="32" cy="27" r="24"/></svg><span data-en="Sphere">Kula</span></button>
+  </aside>
 </section>
 <section class="history">
   <strong data-en="History">Historia</strong><span id="st-tape-summary"></span><div id="st-tape"></div>

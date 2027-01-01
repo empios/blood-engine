@@ -25,3 +25,7 @@ Polecenie python3 scripts/test-studio.py uruchamia test interakcji. Opcja --capt
 Studio starts in English. The language selector switches the existing WASM session between English and Polish. The explicit URL parameter `?lang=en` or `?lang=pl` takes precedence over the stored `vampire.studio.lang` preference. Shared BUI1 IDs remain unchanged. The labs still use Polish.
 
 The castle in web/nightfall.webp is original AI-generated site artwork, independent of the renderer. The tool previews are captures of the actual tools. The badges in web/badges describe project metadata. The separate GitHub Actions badge reports live CI status.
+
+### Studio Obsidian
+
+Blood owns the inspector layout. Docks at least 500 logical pixels tall reserve a selection header. The host docks the four creation commands below the tree when all rows fit above them. Otherwise Add node opens the same controls as a popup. Panorama toggles a screen-space backdrop from the website. It has no BSCN representation and does not affect picking, lighting or exports. The inspector sphere illustrates the palette swatch with a gradient.
