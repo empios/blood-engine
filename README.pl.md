@@ -4,19 +4,19 @@
 
 <p align="center">
   <a href="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml"><img alt="CI main" src="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="docs/engine-progress.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-e75a70"></a>
-  <a href="docs/plan.md"><img alt="v0.20 in development" src="https://img.shields.io/badge/roadmap-v0.20-626bb5"></a>
-  <a href="workspace.blood"><img alt="Blood 0.0.26" src="https://img.shields.io/badge/Blood-0.0.26-343743"></a>
-  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-328574"></a>
+  <a href="docs/engine-progress.md"><img alt="Pre-alpha" src="web/badges/stage.svg"></a>
+  <a href="docs/plan.md"><img alt="v0.20 dev" src="web/badges/roadmap.svg"></a>
+  <a href="workspace.blood"><img alt="Blood 0.0.26" src="web/badges/toolchain.svg"></a>
+  <a href="LICENSE"><img alt="MIT" src="web/badges/license.svg"></a>
 </p>
 
-<p align="center"><a href="https://empios.github.io/vampire-blood-engine/">Strona projektu</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/studio.html">Otwórz Studio</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/lab3d.html?renderer=webgl2">Lab 3D</a> &nbsp; · &nbsp; <a href="README.md">English</a></p>
+<p align="center"><a href="https://empios.github.io/vampire-blood-engine/">Strona projektu</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/studio.html?lang=pl">Otwórz Studio</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/lab3d.html?renderer=webgl2">Lab 3D</a> &nbsp; · &nbsp; <a href="README.md">English</a></p>
 
-[![Vampire Engine Studio](web/studio-preview.png)](https://empios.github.io/vampire-blood-engine/studio.html)
+[![Vampire Engine Studio](web/studio-preview.png)](https://empios.github.io/vampire-blood-engine/studio.html?lang=pl)
 
 ## Pierwsza scena
 
-[Otwórz Studio](https://empios.github.io/vampire-blood-engine/studio.html) na komputerze. Dodaj sześcian, przeciągnij wartość **Pozycja X** i cofnij zmianę. Naciśnij **Start**, a po kilku sekundach **Stop**. Edytor porówna sumę kontrolną sceny z wartością sprzed symulacji. **Zapisz** pobiera plik BSCN, który możesz otworzyć ponownie.
+[Otwórz Studio](https://empios.github.io/vampire-blood-engine/studio.html?lang=pl) na komputerze. Dodaj sześcian, przeciągnij wartość **Pozycja X** i cofnij zmianę. Naciśnij **Start**, a po kilku sekundach **Stop**. Edytor porówna sumę kontrolną sceny z wartością sprzed symulacji. **Zapisz** pobiera plik BSCN, który możesz otworzyć ponownie.
 
 | Narzędzie | Co możesz sprawdzić |
 |---|---|
@@ -42,7 +42,7 @@ blood pkg fetch
 python3 -m http.server 8787 --bind 127.0.0.1 --directory web
 ```
 
-Otwórz [Engine Studio](http://127.0.0.1:8787/studio.html) lub porównaj [Lab 3D na Canvas](http://127.0.0.1:8787/lab3d.html) z [Lab 3D na WebGL2](http://127.0.0.1:8787/lab3d.html?renderer=webgl2).
+Otwórz [Engine Studio](http://127.0.0.1:8787/studio.html?lang=pl) lub porównaj [Lab 3D na Canvas](http://127.0.0.1:8787/lab3d.html) z [Lab 3D na WebGL2](http://127.0.0.1:8787/lab3d.html?renderer=webgl2).
 
 ## Testy regresji
 

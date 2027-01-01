@@ -4,19 +4,19 @@
 
 <p align="center">
   <a href="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml"><img alt="CI main" src="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="docs/engine-progress.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-e75a70"></a>
-  <a href="docs/plan.md"><img alt="v0.20 in development" src="https://img.shields.io/badge/roadmap-v0.20-626bb5"></a>
-  <a href="workspace.blood"><img alt="Blood 0.0.26" src="https://img.shields.io/badge/Blood-0.0.26-343743"></a>
-  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-328574"></a>
+  <a href="docs/engine-progress.md"><img alt="Pre-alpha" src="web/badges/stage.svg"></a>
+  <a href="docs/plan.md"><img alt="v0.20 dev" src="web/badges/roadmap.svg"></a>
+  <a href="workspace.blood"><img alt="Blood 0.0.26" src="web/badges/toolchain.svg"></a>
+  <a href="LICENSE"><img alt="MIT" src="web/badges/license.svg"></a>
 </p>
 
-<p align="center"><a href="https://empios.github.io/vampire-blood-engine/">Website</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/studio.html">Open Studio</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/lab3d.html?renderer=webgl2">WebGL2 lab</a> &nbsp; · &nbsp; <a href="README.pl.md">Polski</a></p>
+<p align="center"><a href="https://empios.github.io/vampire-blood-engine/">Website</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/studio.html?lang=en">Open Studio</a> &nbsp; · &nbsp; <a href="https://empios.github.io/vampire-blood-engine/lab3d.html?renderer=webgl2">WebGL2 lab</a> &nbsp; · &nbsp; <a href="README.pl.md">Polski</a></p>
 
-[![Vampire Engine Studio](web/studio-preview.png)](https://empios.github.io/vampire-blood-engine/studio.html)
+[![Vampire Engine Studio](web/studio-preview.png)](https://empios.github.io/vampire-blood-engine/studio.html?lang=en)
 
 ## Try a scene
 
-[Open Studio](https://empios.github.io/vampire-blood-engine/studio.html) on a desktop browser. Add a **Box**, drag **Pozycja X** to move it, then undo the change. Press **Start**, wait a few seconds and press **Stop**. Studio compares the scene checksum with its value before playback. **Zapisz** downloads a BSCN scene you can reopen with **Otwórz**.
+[Open Studio](https://empios.github.io/vampire-blood-engine/studio.html?lang=en) on a desktop browser. Add a **Box**, drag **Position X** to move it, then undo the change. Press **Start**, wait a few seconds and press **Stop**. Studio compares the scene checksum with its value before playback. **Save** downloads a BSCN scene you can reopen with **Open**.
 
 | Tool | What to explore |
 |---|---|
@@ -42,7 +42,7 @@ blood pkg fetch
 python3 -m http.server 8787 --bind 127.0.0.1 --directory web
 ```
 
-Open [Engine Studio](http://127.0.0.1:8787/studio.html) or compare [Lab 3D on Canvas](http://127.0.0.1:8787/lab3d.html) with [Lab 3D on WebGL2](http://127.0.0.1:8787/lab3d.html?renderer=webgl2). The interface and technical notes are in Polish.
+Open [Engine Studio](http://127.0.0.1:8787/studio.html?lang=en) or compare [Lab 3D on Canvas](http://127.0.0.1:8787/lab3d.html) with [Lab 3D on WebGL2](http://127.0.0.1:8787/lab3d.html?renderer=webgl2). Studio supports English and Polish. The labs and technical notes are in Polish.
 
 ## Verify a change
 

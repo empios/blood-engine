@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="34" viewBox="0 0 160 34">
+<title>Blood 0.0.26</title>
+<defs>
+<linearGradient id="frame" x2="0" y2="1"><stop stop-color="#ecb992"/><stop offset=".48" stop-color="#805246"/><stop offset="1" stop-color="#ba8669"/></linearGradient>
+<linearGradient id="enamel" x2="0" y2="1"><stop stop-color="#512027"/><stop offset="1" stop-color="#160e15"/></linearGradient>
+</defs>
+<path fill="url(#enamel)" stroke="url(#frame)" d="M1 17 10 3H150l9 14-9 14H10Z"/>
+<path fill="#130f15" stroke="#7d4545" d="M31 17 37 6H148l7 11-7 11H37Z"/>
+<path transform="translate(5 2)" fill-rule="evenodd" fill="#ff6372" d="M2 15l8-8v4l-4 4 4 4v4Z M26 15l-8-8v4l4 4-4 4v4Z M16 5h2l-6 20h-2Z"/>
+<path fill="#e1ae83" d="M145 17l3-4 3 4-3 4Z"/>
+<text x="89.0" y="21.5" text-anchor="middle" fill="#ffe4c2" font-family="Georgia,serif" font-size="13" font-weight="bold">Blood 0.0.26</text>
+</svg>

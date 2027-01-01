@@ -3,40 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vampire Blood Engine · 2D and 3D in Blood</title>
-<meta name="description" content="Explore a deterministic 2D and 3D engine written in Blood. Open the visual scene editor, run a simulation and inspect the restored scene in your browser.">
-<meta property="og:image" content="https://empios.github.io/vampire-blood-engine/studio-preview.png">
+<title>Vampire Blood Engine · A 2D and 3D engine in Blood</title>
+<meta name="description" content="Open a visual scene editor in your browser. Explore deterministic simulation, procedural geometry and WebAssembly in Vampire Blood Engine.">
+<meta property="og:image" content="https://empios.github.io/vampire-blood-engine/nightfall.webp">
 <link rel="icon" href="mark.svg">
+<link rel="preload" href="nightfall.webp" as="image">
 <link rel="stylesheet" href="project.css">
 </head>
 <body>
 <header><nav>
-<a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Vampire <span>Blood Engine</span></a>
-<a href="#inside">Engine</a><a href="https://github.com/empios/vampire-blood-engine#quick-start">Docs</a>
-<a href="https://github.com/empios/vampire-blood-engine">GitHub <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></a>
+<a class="brand" href="./"><img src="mark.svg" width="38" height="36" alt="">Vampire</a>
+<a href="#tools">Tools</a><a href="https://github.com/empios/vampire-blood-engine#quick-start">Docs</a>
+<a class="road" href="https://github.com/empios/vampire-blood-engine/blob/main/docs/plan.md">Roadmap</a>
+<a class="github" href="https://github.com/empios/vampire-blood-engine">GitHub <svg width="13" height="13" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></a>
 </nav></header>
 <main>
 <section class="hero">
 <div class="intro">
-<p class="status"><i></i>Pre-alpha &nbsp; / &nbsp; v0.20 in development</p>
-<h1>Vampire<br><em>Blood Engine</em></h1>
-<p class="summary">A deterministic 2D and 3D engine written in Blood. Edit a scene, run it at 60 Hz and check what changed, all in your browser.</p>
-<div class="actions"><a class="primary" href="studio.html">Open Studio <span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span></a><a href="lab3d.html?renderer=webgl2">Try WebGL2 <span>→</span></a></div>
+<div class="badges">
+<a href="https://github.com/empios/vampire-blood-engine/blob/main/docs/engine-progress.md"><img src="badges/stage.svg" alt="Pre-alpha"></a>
+<a href="https://github.com/empios/vampire-blood-engine/blob/main/docs/plan.md"><img src="badges/roadmap.svg" alt="v0.20 in development"></a>
 </div>
-<figure>
-<a href="studio.html"><img src="studio-preview.png" width="1280" height="846" alt="Open Engine Studio with a 3D arch, two trees and a selected box"></a>
-<figcaption><span>01 &nbsp; / &nbsp; Engine Studio</span><span>WebAssembly &nbsp; · &nbsp; Polish UI</span></figcaption>
-</figure>
+<h1>Vampire<span>Blood Engine</span></h1>
+<p>A 2D and 3D engine written in Blood. Build a scene in your browser, run it at 60 Hz and verify its state when you stop.</p>
+<div class="actions"><a class="primary" href="studio.html"><svg width="15" height="16" viewBox="0 0 15 16"><path d="M2 1 14 8 2 15Z" fill="currentColor"/></svg>Open Studio</a><a href="lab3d.html?renderer=webgl2">Explore 3D Lab</a></div>
+</div>
 </section>
-<section id="inside">
-<p class="kicker">Inside the engine</p>
-<h2>Three things to try</h2>
-<div class="grid">
-<article><span>01 / SCENE</span><h3>Rewind a simulation</h3><p>Add a box, press Start, then Stop. Studio compares the scene checksum before and after playback. Save the result as a BSCN file.</p><a href="studio.html">Edit a scene →</a></article>
-<article><span>02 / GEOMETRY</span><h3>Carve a voxel mesh</h3><p>Choose Woksele in Lab 3D. Click to carve out material or Shift-click to add it. Watch the triangle count change.</p><a href="lab3d.html">Explore Lab 3D →</a></article>
-<article><span>03 / LEVELS</span><h3>Turn tiles into geometry</h3><p>Paint a 2D map in the level editor. Export a BLVL file, then load it into Lab 3D to inspect the extruded mesh.</p><a href="editor.html">Design a level →</a></article>
+<section id="tools">
+<div class="divider"><img src="mark.svg" width="34" height="32" alt=""></div>
+<h2>Inside the engine</h2>
+<div class="switch" aria-label="Select tool" role="group">
+<button aria-pressed="true" aria-controls="studio">Engine Studio</button>
+<button aria-pressed="false" aria-controls="lab">3D Lab</button>
+<button aria-pressed="false" aria-controls="level">Level Editor</button>
 </div>
+<article id="studio">
+<div><h3>Edit and rewind</h3><p>Move a box in the inspector. Press Start, then Stop. Studio checks the restored scene against the original and keeps your edit history intact.</p>
+<a href="studio.html">Launch Studio →</a><small>Desktop browser · English / Polski</small></div>
+<a href="studio.html"><img src="studio-preview.png" alt="Studio hierarchy, 3D viewport and inspector" width="1280" height="846"></a>
+</article>
+<article id="lab">
+<div><h3>Carve a mesh</h3><p>Choose Woksele. Click to carve out material or Shift-click to add it. Watch the triangle count change and compare WebGL2 with Canvas.</p>
+<a href="lab3d.html?renderer=webgl2">Launch WebGL2 →</a><a href="lab3d.html">Use Canvas →</a><small>Experimental renderer · Polish UI</small></div>
+<a href="lab3d.html"><img src="lab-preview.png" alt="Procedural ruins in Lab 3D"></a>
+</article>
+<article id="level">
+<div><h3>Turn tiles into geometry</h3><p>Paint a 2D map and export it as a BLVL file. Open it in the 3D Lab to see the walls extruded from your layout.</p>
+<a href="editor.html">Launch Level Editor →</a><small>Desktop browser · Polish UI</small></div>
+<a href="editor.html"><img src="level-preview.png" alt="Tile editor and level layout"></a>
+</article>
 </section>
 </main>
-<footer><span>Vampire Blood Engine · MIT</span><a href="https://github.com/empios/vampire-blood-engine/blob/main/docs/plan.md">Roadmap</a><a href="hub.html">Demo archive</a><a href="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml">Build status <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></a></footer>
+<footer><span>Vampire Blood Engine · MIT</span><a href="hub.html">Demo archive</a><a href="https://github.com/empios/vampire-blood-engine/actions/workflows/ci.yml">Build status</a><a href="https://github.com/empios/vampire-blood-engine">Source code</a></footer>
+<script type="module">
+const buttons = document.querySelectorAll(".switch button");
+function show(active) {
+  for (const button of buttons) {
+    button.setAttribute("aria-pressed",button===active);
+    document.getElementById(button.getAttribute("aria-controls")).hidden=button!==active;
+  }
+}
+for (const button of buttons) button.onclick=()=>show(button);
+show(buttons[0]);
+</script>
 </body></html>

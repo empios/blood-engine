@@ -1,4 +1,5 @@
 import { decodeBuiSnapshot } from "./bui.js";
+import { labels, setupLanguage, t } from "./studio-locale.js";
 import { drawPanels } from "./studio-panels.js";
 
 const BUI_CAP = 2048;
@@ -8,43 +9,6 @@ const ACT_PLAY = 1;
 const ACT_DELETE = 14;
 const ACT_UNDO = 15;
 const ACT_REDO = 16;
-
-const LABELS = {
-  14: "Hierarchia",
-  15: "Inspektor",
-  16: "Konsola",
-  20: "Pozycja X",
-  21: "Pozycja Y",
-  22: "Pozycja Z",
-  23: "Skala",
-  24: "Widoczny",
-  25: "Animuj (PLAY)",
-  30: "Amber #E2A03F",
-  31: "Bio #4BC48A",
-  32: "Steel #55645E",
-  33: "Danger #E8645A",
-  34: "Bone #DFD9C5",
-  40: "Scena",
-  41: "Box3D",
-  42: "Sosna",
-  43: "Łuk",
-  44: "Kula",
-  45: "Cylinder",
-};
-
-const MSGS = {
-  100: "Scena gotowa. Wybierz obiekt w hierarchii lub w widoku 3D.",
-  101: "Dodano nowy węzeł 3D (zapisano na taśmie UndoStack).",
-  102: "Usunięto zaznaczony węzeł (UNDO przywróci go bitowo).",
-  103: "Cofnięto ostatnią komendę (UNDO).",
-  104: "Ponowiono komendę (REDO).",
-  105: "PLAY aktywny: symulacja 60 Hz. STOP przywróci bitową pieczęć sprzed uruchomienia.",
-  106: "STOP: przywrócono stan sceny sprzed PLAY (FNV-1a).",
-  107: "Wyeksportowano plik sceny .bscn (FNV-1a).",
-  108: "Wczytano scenę .bscn (FNV-1a OK).",
-  109: "BŁĄD: odrzucono plik .bscn (zły magic/długość lub suma FNV-1a).",
-  110: "Zaznaczono węzeł (Raycast / SceneTree).",
-};
 
 function rgbaHex(c) {
   return `rgb(${(c >>> 24) & 0xff},${(c >>> 16) & 0xff},${(c >>> 8) & 0xff})`;
@@ -82,7 +46,11 @@ class StudioHost {
   }
 
   async init() {
-    this._syncTorch();
+    setupLanguage(() => {
+      this.tapeSig = "";
+      this._syncTorch();
+      this._updateChronometer();
+    });
 
     const [wasmRes, infoRes] = await Promise.all([
       fetch("./engine_editor.wasm"),
@@ -128,7 +96,7 @@ class StudioHost {
     this.torchEl.style.setProperty("--attr-min", this.torchEl.min || "0");
     this.torchEl.style.setProperty("--attr-max", this.torchEl.max || "100");
     this.torchEl.style.setProperty("--control-value", String(v));
-    this.torchEl.setAttribute("aria-valuetext", `${v} procent jasności tła`);
+    this.torchEl.setAttribute("aria-valuetext", `${v} ${t("percent background brightness", "procent jasności tła")}`);
     this.dirty = true;
   }
 
@@ -159,7 +127,7 @@ class StudioHost {
     } else if (this.wasPlaying && !playing) {
       if (crc === this.prePlayCrc) {
         this.restoreFlashUntil = performance.now() + 2600;
-        this._announce("Przywrócono scenę. Suma FNV-1a zgodna.");
+        this._announce(t("Scene restored. FNV-1a checksums match.", "Przywrócono scenę. Suma FNV-1a zgodna."));
       }
     }
     this.wasPlaying = playing;
@@ -188,7 +156,7 @@ class StudioHost {
     for (const button of document.querySelectorAll("[data-act]")) {
       const id = Number(button.dataset.act);
       if (id === 1) { button.textContent = m.playing ? "Stop" : "Start"; button.dataset.running=String(m.playing); }
-      if (id === 2) button.textContent = m.paused ? "▷ Wznów" : "Ⅱ Pauza";
+      if (id === 2) button.textContent = m.paused ? t("Resume", "Wznów") : t("Pause", "Pauza");
       if (id === 20 || id === 21) button.setAttribute("aria-pressed",id===20?m.fog:m.wire);
       button.disabled = (id===2 || id===3) ? !m.playing :
         (id>=10 && id<=16) && (m.playing || (id===15 && !m.undoLen) || (id===16 && !m.redoLen));
@@ -204,22 +172,22 @@ class StudioHost {
     if (m.playing) {
       const diverged = m.crc !== this.prePlayCrc;
       this.sealEl.dataset.mode = "live";
-      this.sealTextEl.textContent = m.paused ? "Pauza · Live" : (diverged ? "Play · Δ Live" : "Play · 1:1");
+      this.sealTextEl.textContent = m.paused ? t("Paused", "Pauza · Live") : (diverged ? "Play · Δ Live" : "Play · 1:1");
       this.crcLabelEl.textContent = diverged
-        ? `Δ od pieczęci ${this.prePlayCrc.toString(16).padStart(16, "0").slice(0, 6)}`
-        : "BSCN FNV-1a (zgodny)";
+        ? `${t("Δ from", "Δ od pieczęci")} ${this.prePlayCrc.toString(16).padStart(16, "0").slice(0, 6)}`
+        : t("BSCN FNV-1a (match)", "BSCN FNV-1a (zgodny)");
       this.phaseBadgeEl.dataset.phase = "enemy";
-      this.phaseBadgeEl.textContent = m.paused ? "PLAY // PAUZA" : "PLAY // 60 HZ";
+      this.phaseBadgeEl.textContent = m.paused ? t("PLAY // PAUSED", "PLAY // PAUZA") : "PLAY // 60 HZ";
     } else if (restored) {
       this.sealEl.dataset.mode = "restored";
-      this.sealTextEl.textContent = "1:1 Przywrócono";
-      this.crcLabelEl.textContent = "Pieczęć FNV-1a zgodna";
+      this.sealTextEl.textContent = t("1:1 Restored", "1:1 Przywrócono");
+      this.crcLabelEl.textContent = t("FNV-1a match", "Pieczęć FNV-1a zgodna");
       this.phaseBadgeEl.dataset.phase = "end";
-      this.phaseBadgeEl.textContent = "Stan zgodny";
+      this.phaseBadgeEl.textContent = t("State verified", "Stan zgodny");
     } else {
       this.sealEl.dataset.mode = "edit";
-      this.sealTextEl.textContent = "Edycja";
-      this.crcLabelEl.textContent = "Scena FNV-1a";
+      this.sealTextEl.textContent = t("Editing", "Edycja");
+      this.crcLabelEl.textContent = t("Scene FNV-1a", "Scena FNV-1a");
       this.phaseBadgeEl.dataset.phase = "player";
       this.phaseBadgeEl.textContent = "BSCN v1";
     }
@@ -234,7 +202,7 @@ class StudioHost {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = i === m.undoLen ? "st-notch is-origin" : "st-notch";
-        btn.title = `Cofnij o ${i} komend${i === 1 ? "ę" : ""}`;
+        btn.title = t(`Undo · ${i}`, `Cofnij · ${i}`);
         btn.setAttribute("aria-label", btn.title);
         btn.disabled = m.playing;
         btn.addEventListener("click", () => this._scrubDelta(-i));
@@ -244,7 +212,7 @@ class StudioHost {
       head.type = "button";
       head.className = "st-notch is-head";
       head.dataset.play = String(m.playing);
-      head.title = m.playing ? "Aktywna klatka PLAY" : "Bieżący stan sceny";
+      head.title = m.playing ? t("Active frame", "Aktywna klatka PLAY") : t("Current scene state", "Bieżący stan sceny");
       head.setAttribute("aria-label", head.title);
       head.setAttribute("aria-current", "step");
       this.tapeEl.appendChild(head);
@@ -252,7 +220,7 @@ class StudioHost {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "st-notch is-redo";
-        btn.title = `Ponów o ${i} komend${i === 1 ? "ę" : ""}`;
+        btn.title = t(`Redo · ${i}`, `Ponów · ${i}`);
         btn.setAttribute("aria-label", btn.title);
         btn.disabled = m.playing;
         btn.addEventListener("click", () => this._scrubDelta(i));
@@ -267,7 +235,7 @@ class StudioHost {
     const act = delta < 0 ? ACT_UNDO : ACT_REDO;
     for (let i = 0; i < steps; i++) this.ex.ed_action(this.handle, act, 0);
     this._pull();
-    this._announce(`${delta < 0 ? "Cofnięto" : "Ponowiono"} ${steps} kroków na taśmie determinizmu.`);
+    this._announce(t(`History moved by ${delta}.`, `Przesunięto historię o ${delta}.`));
   }
 
   _canvasPos(e) {
@@ -290,7 +258,7 @@ class StudioHost {
       a.href = url; a.download = "scene.bscn";
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      this._announce(`Zapisano scene.bscn (${len} bajtów).`);
+      this._announce(`${t("Saved scene.bscn", "Zapisano scene.bscn")} (${len} ${t("bytes", "bajtów")}).`);
     } finally {
       this.ex.blood_free(ptr, len);
     }
@@ -305,7 +273,7 @@ class StudioHost {
       const count = this.ex.ed_load_bscn(this.handle, ptr, bytes.length) >>> 0;
       this._pull();
       if (count) document.getElementById("filename").textContent=file.name;
-      this._announce(count > 0 ? `Wczytano scenę .bscn (${count} węzłów).` : "Odrzucono uszkodzony plik .bscn.");
+      this._announce(count > 0 ? `${t("Loaded BSCN scene", "Wczytano scenę .bscn")} (${count} ${t("nodes", "węzłów")}).` : t("Invalid BSCN file.", "Odrzucono uszkodzony plik .bscn."));
     } finally {
       this.ex.blood_free(ptr, bytes.length);
     }
@@ -348,7 +316,7 @@ class StudioHost {
     window.addEventListener("keydown", (e) => {
       if (document.querySelector("dialog").open) return;
       const tag = (document.activeElement?.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "textarea") return;
+      if (tag === "select" || tag === "input" || tag === "textarea") return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         this.ex.ed_action(this.handle, e.shiftKey ? ACT_REDO : ACT_UNDO, 0);
@@ -382,9 +350,9 @@ class StudioHost {
         const hex = this.meta.crc.toString(16).padStart(16, "0");
         try {
           await navigator.clipboard.writeText(hex);
-          this._announce(`Skopiowano sumę ${hex}`);
+          this._announce(`${t("Copied checksum", "Skopiowano sumę")} ${hex}`);
         } catch {
-          this._announce("Nie udało się skopiować sumy.");
+          this._announce(t("Could not copy the checksum.", "Nie udało się skopiować sumy."));
         }
       });
     }
@@ -434,7 +402,7 @@ class StudioHost {
     }
 
     ctx.restore();
-    drawPanels(ctx,this.bui.cmds,m,LABELS,MSGS[m.msgId] || "",this.pointer);
+    drawPanels(ctx,this.bui.cmds,m,labels,labels[m.msgId] || "",this.pointer);
   }
 
   _loop(ts) {
@@ -454,5 +422,5 @@ class StudioHost {
 
 new StudioHost().init().catch((err) => {
   const el = document.getElementById("st-wasm");
-  if (el) el.textContent = `BŁĄD: ${err.message}`;
+  if (el) el.textContent = `${t("ERROR", "BŁĄD")}: ${err.message}`;
 });

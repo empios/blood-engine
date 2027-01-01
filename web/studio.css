@@ -41,3 +41,4 @@ form{float:right}
 [data-act="1"]::before{content:"";display:inline-block;border:solid transparent;border-width:.36em 0 .36em .58em;border-left-color:currentColor;margin-right:.55em}
 [data-running="true"]::before{border:0;background:currentColor;width:.69em;height:.69em}
 .filename{max-width:36vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lang{font:inherit;background:#17191e;color:#d4d7e1;border:1px solid #3f424b;border-radius:4px;padding:4px;cursor:pointer}

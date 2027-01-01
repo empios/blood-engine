@@ -22,3 +22,7 @@ Indeksowane siatki 3D z UV, materiały i instancje 3D, wspólny bufor poleceń B
 ## Studio i strona projektu
 
 Nowy interfejs Studio i strona główna działają w katalogu web. Stary cel index.html otwiera się jako bsl4.html. Graficzne zasoby UI gier pozostają poza Studio. Build Pages obejmuje sześć modułów WASM. Dalsza praca nad rendererem pozostaje w zakresie v0.20.
+
+## Witryna i lokalizacja Studio
+
+Dodano wybór EN/PL bez przeładowania sceny. Test scripts/test-studio.py sprawdza zmianę języka, Undo po przełączeniu i zawartość trzech zakładek strony w szerokościach 390 i 1440 px. Odznaki projektu są lokalnymi SVG. Stan CI pochodzi z GitHub Actions. Laboratoria pozostają po polsku.
